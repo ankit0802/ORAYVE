@@ -914,16 +914,19 @@ export default function App() {
       .then(res => {
         if (res.success && Array.isArray(res.data) && res.data.length > 0) {
           const sanitized = res.data.map(c => {
-            let maxVal = Number(c.max);
-            let minVal = Number(c.min);
-            if (c.code === 'WELCOME15') {
-              if (!maxVal || maxVal >= 100000) maxVal = 500;
-              if (!minVal) minVal = 500;
-            } else if (c.code === 'ORAYVE200') {
-              if (!maxVal || maxVal >= 100000) maxVal = 200;
-              if (!minVal) minVal = 999;
+            const valNum = Number(c.val) || 0;
+            const minNum = Number(c.min) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 999 : 0);
+            let maxNum = Number(c.max);
+            if (!maxNum || maxNum >= 100000) {
+              maxNum = c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 200 : (c.type === 'P' ? 500 : valNum);
             }
-            return { ...c, max: maxVal || (c.type === 'P' ? 500 : c.val), min: minVal || 0 };
+            return {
+              ...c,
+              val: valNum,
+              min: minNum,
+              max: maxNum,
+              on: Boolean(c.on !== undefined ? c.on : c.is_active)
+            };
           });
           setCoupons(sanitized);
         }
@@ -1058,6 +1061,11 @@ export default function App() {
   useEffect(() => {
     isCarouselUserPausedRef.current = isCarouselUserPaused;
   }, [isCarouselUserPaused]);
+
+  // Coupon Ticker Drag, Scroll & Manual Interaction Refs
+  const couponTickerRef = useRef(null);
+  const isDraggingTickerRef = useRef(false);
+  const hasDraggedTickerRef = useRef(false);
 
   // Manual scroll trigger for left/right controls
   const scrollCarouselManual = (dir) => {
@@ -1212,6 +1220,19 @@ export default function App() {
       .catch(() => {});
 
     refreshLiveCoupons(adminLoggedIn);
+  }, []);
+
+  // Live polling for active backend coupons every 25 seconds & on window focus
+  useEffect(() => {
+    const handleFocus = () => refreshLiveCoupons();
+    window.addEventListener('focus', handleFocus);
+    const interval = setInterval(() => {
+      refreshLiveCoupons();
+    }, 25000);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
   }, []);
 
   // Persist Admin Session & View across page refreshes
@@ -2489,6 +2510,235 @@ export default function App() {
     };
   }, [categories, view]);
 
+  // Coupon Ticker interactive loop (smooth auto-scroll, pause on hover, wheel scroll, drag scrubbing)
+  useEffect(() => {
+    const el = couponTickerRef.current;
+    if (!el) return;
+
+    let isHover = false;
+    let isDrag = false;
+    let startX = 0;
+    let startScroll = 0;
+    let lastDragX = 0;
+    let lastDragTime = 0;
+    let dragVelocity = 0;
+    let wheelMomentum = 0;
+    let animId = null;
+    let lastTime = 0;
+    let isUserInteracting = false;
+    let interactionTimer = null;
+
+    const singleSetWidth = () => {
+      const kids = el.firstElementChild?.children;
+      if (!kids || kids.length < 3) return 0;
+      const span = kids[1]?.offsetLeft - kids[0]?.offsetLeft;
+      return span > 0 ? span : 0;
+    };
+
+    const wrap = () => {
+      const s = singleSetWidth();
+      if (!s) return;
+      if (el.scrollLeft < s * 0.4) {
+        el.scrollLeft += s;
+      } else if (el.scrollLeft > s * 1.6) {
+        el.scrollLeft -= s;
+      }
+    };
+
+    const onMouseOver = () => { isHover = true; };
+    const onMouseOut = (e) => {
+      if (!el.contains(e.relatedTarget)) {
+        isHover = false;
+        if (!isDrag) {
+          el.classList.remove('dragging');
+        }
+      }
+    };
+
+    const onMouseDown = (e) => {
+      if (e.button !== 0) return;
+      isDrag = true;
+      isDraggingTickerRef.current = true;
+      hasDraggedTickerRef.current = false;
+      startX = e.pageX;
+      startScroll = el.scrollLeft;
+      lastDragX = e.pageX;
+      lastDragTime = performance.now();
+      dragVelocity = 0;
+      wheelMomentum = 0;
+      isUserInteracting = true;
+      el.classList.add('dragging');
+    };
+
+    const onMouseMove = (e) => {
+      if (!isDrag) return;
+      const currentX = e.pageX;
+      const dist = currentX - startX;
+      if (Math.abs(dist) > 5) {
+        hasDraggedTickerRef.current = true;
+      }
+      el.scrollLeft = startScroll - dist;
+      wrap();
+
+      const now = performance.now();
+      const dt = now - lastDragTime;
+      if (dt > 8) {
+        dragVelocity = -(currentX - lastDragX) / dt * 16;
+        lastDragX = currentX;
+        lastDragTime = now;
+      }
+    };
+
+    const onMouseUp = () => {
+      if (!isDrag) return;
+      isDrag = false;
+      isDraggingTickerRef.current = false;
+      el.classList.remove('dragging');
+
+      if (hasDraggedTickerRef.current && Math.abs(dragVelocity) > 0.4) {
+        wheelMomentum = Math.max(-25, Math.min(25, dragVelocity));
+      }
+
+      if (hasDraggedTickerRef.current) {
+        setTimeout(() => {
+          hasDraggedTickerRef.current = false;
+        }, 120);
+      }
+
+      clearTimeout(interactionTimer);
+      interactionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 2000);
+    };
+
+    // Wheel event: scrolls ticker horizontally with smooth momentum
+    const onWheel = (e) => {
+      e.preventDefault();
+      let rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (e.deltaMode === 1) rawDelta *= 28;
+      else if (e.deltaMode === 2) rawDelta *= 400;
+
+      const clamped = Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), 100);
+      wheelMomentum += clamped * 0.18;
+      wheelMomentum = Math.max(-26, Math.min(26, wheelMomentum));
+
+      isUserInteracting = true;
+      clearTimeout(interactionTimer);
+      interactionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 1800);
+    };
+
+    // Touch events for mobile/tablet screens
+    let touchStartX = 0;
+    let touchStartScroll = 0;
+    let lastTouchX = 0;
+    let lastTouchTime = 0;
+    let touchVelocity = 0;
+
+    const onTouchStart = (e) => {
+      if (e.touches.length !== 1) return;
+      isDrag = true;
+      isDraggingTickerRef.current = true;
+      hasDraggedTickerRef.current = false;
+      touchStartX = e.touches[0].pageX;
+      touchStartScroll = el.scrollLeft;
+      lastTouchX = e.touches[0].pageX;
+      lastTouchTime = performance.now();
+      touchVelocity = 0;
+      wheelMomentum = 0;
+      isUserInteracting = true;
+    };
+
+    const onTouchMove = (e) => {
+      if (!isDrag || e.touches.length !== 1) return;
+      const currentX = e.touches[0].pageX;
+      const dist = currentX - touchStartX;
+      if (Math.abs(dist) > 5) {
+        hasDraggedTickerRef.current = true;
+      }
+      el.scrollLeft = touchStartScroll - dist;
+      wrap();
+
+      const now = performance.now();
+      const dt = now - lastTouchTime;
+      if (dt > 8) {
+        touchVelocity = -(currentX - lastTouchX) / dt * 16;
+        lastTouchX = currentX;
+        lastTouchTime = now;
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (!isDrag) return;
+      isDrag = false;
+      isDraggingTickerRef.current = false;
+      if (hasDraggedTickerRef.current && Math.abs(touchVelocity) > 0.4) {
+        wheelMomentum = Math.max(-25, Math.min(25, touchVelocity));
+      }
+      if (hasDraggedTickerRef.current) {
+        setTimeout(() => {
+          hasDraggedTickerRef.current = false;
+        }, 120);
+      }
+      clearTimeout(interactionTimer);
+      interactionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 2000);
+    };
+
+    el.addEventListener('mouseover', onMouseOver);
+    el.addEventListener('mouseout', onMouseOut);
+    el.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+
+    // Initial center position into middle set
+    const initTimer = setTimeout(() => {
+      const s = singleSetWidth();
+      if (s && el) el.scrollLeft = s;
+    }, 60);
+
+    const tick = (t) => {
+      // 1. Momentum
+      if (Math.abs(wheelMomentum) > 0.04) {
+        el.scrollLeft += wheelMomentum;
+        wheelMomentum *= 0.90;
+        wrap();
+      }
+
+      // 2. Continuous auto-scroll when not hovered, not dragged, not actively wheeling
+      if (!isHover && !isDrag && !isUserInteracting && Math.abs(wheelMomentum) <= 0.04) {
+        const dt = Math.min(50, t - lastTime || 16);
+        el.scrollLeft += dt * 0.038;
+        wrap();
+      }
+
+      lastTime = t;
+      animId = requestAnimationFrame(tick);
+    };
+    animId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      clearTimeout(initTimer);
+      clearTimeout(interactionTimer);
+      el.removeEventListener('mouseover', onMouseOver);
+      el.removeEventListener('mouseout', onMouseOut);
+      el.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [coupons, view]);
+
   // Actions
   const addToCart = (pid, vid = null) => {
     const prod = products.find(p => p.id === pid);
@@ -3272,57 +3522,63 @@ export default function App() {
       {view === 'store' && (
         <main className="flex-1">
           
-          {/* Running Ticker Marquee with Coupons and Guarantees */}
+          {/* Running Ticker Marquee with Coupons and Guarantees - Interactive Mouse Scroll & Drag */}
           <div className="bg-ink text-bone">
             <div 
-              className="mq bg-brass/15 border-y border-brass/30 py-1.5 transition-colors hover:bg-brass/25 cursor-pointer"
-              title="Hover mouse to pause ticker · Click coupon to copy code"
+              className="mq bg-brass/15 border-y border-brass/30 py-1.5 transition-colors hover:bg-brass/25"
+              title="Hover to pause · Mouse scroll or drag to slide · Click code to copy"
             >
-              <div className="tk-t flex width-max-content">
-                {[...Array(2)].map((_, loopIdx) => (
-                  <React.Fragment key={loopIdx}>
-                    {coupons.filter(c => c.on).map(c => {
-                      const minReq = Number(c.min) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 999 : 0);
-                      const maxCap = Number(c.max) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 200 : 0);
-                      const isPercent = c.type === 'P';
+              <div className="mq-ticker" ref={couponTickerRef}>
+                <div className="flex width-max-content items-center py-0.5">
+                  {[...Array(3)].map((_, loopIdx) => (
+                    <div key={loopIdx} className="flex items-center shrink-0">
+                      {coupons.filter(c => c.on).map(c => {
+                        const minReq = Number(c.min) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 999 : 0);
+                        const maxCap = Number(c.max) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 200 : 0);
+                        const isPercent = c.type === 'P';
 
-                      return (
-                        <React.Fragment key={c.code + loopIdx}>
-                          <span 
-                            onClick={() => {
-                              navigator.clipboard?.writeText(c.code);
-                              showToast(`Coupon ${c.code} copied to clipboard!`);
-                            }}
-                            className="mx-6 text-[11px] font-semibold whitespace-nowrap cursor-pointer hover:text-gold transition-colors inline-flex items-center gap-1.5 select-none"
-                            title={`Click to copy code ${c.code}`}
-                          >
-                            <b className="text-ink bg-gold px-2 py-0.5 rounded font-bold mr-1 hover:brightness-110 active:scale-95 transition-all shadow-2xs">
-                              {c.code}
-                            </b>
-                            <span>
-                              {isPercent 
-                                ? `${c.val}% OFF${maxCap > 0 && maxCap < 100000 ? ` (up to ${inr(maxCap)})` : ''}` 
-                                : `Flat ${inr(c.val)} OFF`}
-                              {minReq > 0 ? ` on orders above ${inr(minReq)}` : ' on all orders'}
+                        return (
+                          <React.Fragment key={c.code + loopIdx}>
+                            <span 
+                              onClick={(e) => {
+                                if (hasDraggedTickerRef.current) {
+                                  e.preventDefault();
+                                  return;
+                                }
+                                navigator.clipboard?.writeText(c.code);
+                                showToast(`Coupon ${c.code} copied to clipboard!`);
+                              }}
+                              className="mx-6 text-[11px] font-semibold whitespace-nowrap cursor-pointer hover:text-gold transition-colors inline-flex items-center gap-1.5 select-none"
+                              title={`Click to copy code ${c.code}`}
+                            >
+                              <b className="text-ink bg-gold px-2 py-0.5 rounded font-bold mr-1 hover:brightness-110 active:scale-95 transition-all shadow-2xs">
+                                {c.code}
+                              </b>
+                              <span>
+                                {isPercent 
+                                  ? `${c.val}% OFF${maxCap > 0 && maxCap < 100000 ? ` (up to ${inr(maxCap)})` : ''}` 
+                                  : `Flat ${inr(c.val)} OFF`}
+                                {minReq > 0 ? ` on orders above ${inr(minReq)}` : ' on all orders'}
+                              </span>
+                              <span className="text-[9px] bg-white/10 text-gold px-1.5 py-0.2 rounded border border-gold/30 font-mono">
+                                COPY
+                              </span>
                             </span>
-                            <span className="text-[9px] bg-white/10 text-gold px-1.5 py-0.2 rounded border border-gold/30 font-mono">
-                              COPY
-                            </span>
-                          </span>
-                          <span className="text-gold">◆</span>
-                        </React.Fragment>
-                      );
-                    })}
-                    <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🚚 7-Day Return &amp; Replacement</span>
-                    <span className="text-gold">◆</span>
-                    <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🔥 Up to 40% OFF across 13 collections</span>
-                    <span className="text-gold">◆</span>
-                    <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🎁 Free gift packaging on watches &amp; rings</span>
-                    <span className="text-gold">◆</span>
-                    <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">✨ New offers added every week</span>
-                    <span className="text-gold">◆</span>
-                  </React.Fragment>
-                ))}
+                            <span className="text-gold">◆</span>
+                          </React.Fragment>
+                        );
+                      })}
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🚚 7-Day Return &amp; Replacement</span>
+                      <span className="text-gold">◆</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🔥 Up to 40% OFF across 13 collections</span>
+                      <span className="text-gold">◆</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🎁 Free gift packaging on watches &amp; rings</span>
+                      <span className="text-gold">◆</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">✨ New offers added every week</span>
+                      <span className="text-gold">◆</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 

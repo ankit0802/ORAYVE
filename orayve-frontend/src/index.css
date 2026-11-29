@@ -180,6 +180,30 @@ body {
   display: none;
 }
 
+.mq-ticker {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  scroll-behavior: auto;
+}
+
+.mq-ticker::-webkit-scrollbar {
+  display: none;
+}
+
+.mq-ticker.drag, .mq-ticker.dragging {
+  cursor: grabbing !important;
+}
+
+.mq-ticker.dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
 .mq-s.drag, .mq-s.dragging {
   cursor: grabbing !important;
 }
