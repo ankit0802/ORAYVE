@@ -214,7 +214,17 @@ app.get('/api/catalog/products/:id', (req, res) => {
 app.get('/api/coupons', async (req, res) => {
   if (pool) {
     try {
-      const q = await pool.query('SELECT code, type, val, max_discount, min_order, is_active FROM public.coupons WHERE is_active = TRUE ORDER BY created_at DESC;');
+      const q = await pool.query(`
+        SELECT code, 
+               COALESCE(type, discount_type, 'P') as type, 
+               COALESCE(val, discount_value, 0) as val, 
+               COALESCE(max_discount, max_discount_cap, 1000000) as max_discount, 
+               COALESCE(min_order, min_order_amount, 0) as min_order, 
+               is_active 
+        FROM public.coupons 
+        WHERE is_active = TRUE 
+        ORDER BY created_at DESC;
+      `);
       if (q.rows.length > 0) {
         const activeList = q.rows.map(r => ({
           code: r.code,
@@ -2842,7 +2852,16 @@ app.delete('/api/admin/notifications', guardSuperAdminWrite, async (req, res) =>
 app.get('/api/admin/coupons', async (req, res) => {
   if (pool) {
     try {
-      const q = await pool.query('SELECT code, type, val, max_discount, min_order, is_active FROM public.coupons ORDER BY created_at DESC;');
+      const q = await pool.query(`
+        SELECT code, 
+               COALESCE(type, discount_type, 'P') as type, 
+               COALESCE(val, discount_value, 0) as val, 
+               COALESCE(max_discount, max_discount_cap, 1000000) as max_discount, 
+               COALESCE(min_order, min_order_amount, 0) as min_order, 
+               is_active 
+        FROM public.coupons 
+        ORDER BY created_at DESC;
+      `);
       if (q.rows.length > 0) {
         const allList = q.rows.map(r => ({
           code: r.code,
@@ -2886,16 +2905,20 @@ app.post('/api/admin/coupons', guardSuperAdminWrite, async (req, res) => {
   if (pool) {
     try {
       await pool.query(`
-        INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, NOW())
+        INSERT INTO public.coupons (code, type, val, max_discount, min_order, discount_type, discount_value, max_discount_cap, min_order_amount, is_active, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
         ON CONFLICT (code) DO UPDATE SET
           type = EXCLUDED.type,
           val = EXCLUDED.val,
           max_discount = EXCLUDED.max_discount,
           min_order = EXCLUDED.min_order,
+          discount_type = EXCLUDED.discount_type,
+          discount_value = EXCLUDED.discount_value,
+          max_discount_cap = EXCLUDED.max_discount_cap,
+          min_order_amount = EXCLUDED.min_order_amount,
           is_active = EXCLUDED.is_active,
           updated_at = NOW();
-      `, [cd, couponType, valNum, maxNum, minNum, isOn]);
+      `, [cd, couponType, valNum, maxNum, minNum, couponType === 'P' ? 'PERCENT' : 'FLAT', valNum, maxNum, minNum, isOn]);
 
       pool.query(`
         INSERT INTO order_schema.coupons (code, discount_type, discount_value, min_order_amount, max_discount_cap, is_active)
@@ -2942,16 +2965,20 @@ app.put('/api/admin/coupons/:code', guardSuperAdminWrite, async (req, res) => {
         await pool.query('DELETE FROM public.coupons WHERE code = $1;', [oldCode]);
       }
       await pool.query(`
-        INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, NOW())
+        INSERT INTO public.coupons (code, type, val, max_discount, min_order, discount_type, discount_value, max_discount_cap, min_order_amount, is_active, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
         ON CONFLICT (code) DO UPDATE SET
           type = EXCLUDED.type,
           val = EXCLUDED.val,
           max_discount = EXCLUDED.max_discount,
           min_order = EXCLUDED.min_order,
+          discount_type = EXCLUDED.discount_type,
+          discount_value = EXCLUDED.discount_value,
+          max_discount_cap = EXCLUDED.max_discount_cap,
+          min_order_amount = EXCLUDED.min_order_amount,
           is_active = EXCLUDED.is_active,
           updated_at = NOW();
-      `, [newCode, couponType, valNum, maxNum, minNum, isOn]);
+      `, [newCode, couponType, valNum, maxNum, minNum, couponType === 'P' ? 'PERCENT' : 'FLAT', valNum, maxNum, minNum, isOn]);
     } catch (e) {
       console.error('[DB] Error updating coupon in DB:', e.message);
     }
@@ -3126,7 +3153,16 @@ async function loadCategoriesFromDatabase() {
 async function loadCouponsFromDatabase() {
   if (!pool) return;
   try {
-    const q = await pool.query('SELECT code, type, val, max_discount, min_order, is_active FROM public.coupons ORDER BY created_at ASC;');
+    const q = await pool.query(`
+      SELECT code, 
+             COALESCE(type, discount_type, 'P') as type, 
+             COALESCE(val, discount_value, 0) as val, 
+             COALESCE(max_discount, max_discount_cap, 1000000) as max_discount, 
+             COALESCE(min_order, min_order_amount, 0) as min_order, 
+             is_active 
+      FROM public.coupons 
+      ORDER BY created_at ASC;
+    `);
     if (q.rows.length > 0) {
       COUPONS = q.rows.map(r => ({
         code: r.code,
@@ -3140,10 +3176,10 @@ async function loadCouponsFromDatabase() {
     } else {
       for (const c of COUPONS) {
         await pool.query(`
-          INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
-          VALUES ($1, $2, $3, $4, $5, $6)
+          INSERT INTO public.coupons (code, type, val, max_discount, min_order, discount_type, discount_value, max_discount_cap, min_order_amount, is_active)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
           ON CONFLICT (code) DO NOTHING;
-        `, [c.code, c.type, c.val, c.max, c.min, c.on]);
+        `, [c.code, c.type, c.val, c.max, c.min, c.type === 'P' ? 'PERCENT' : 'FLAT', c.val, c.max, c.min, c.on]);
       }
     }
   } catch (e) {

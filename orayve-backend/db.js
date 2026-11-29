@@ -243,10 +243,25 @@ export async function initDatabase() {
         val DECIMAL(10, 2) NOT NULL,
         max_discount DECIMAL(10, 2) DEFAULT 1000000,
         min_order DECIMAL(10, 2) DEFAULT 0,
+        discount_type VARCHAR(15),
+        discount_value DECIMAL(10, 2),
+        min_order_amount DECIMAL(10, 2),
+        max_discount_cap DECIMAL(10, 2),
         is_active BOOLEAN DEFAULT TRUE,
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
+
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS type VARCHAR(10);
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS val DECIMAL(10, 2);
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS max_discount DECIMAL(10, 2) DEFAULT 1000000;
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS min_order DECIMAL(10, 2) DEFAULT 0;
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS discount_type VARCHAR(15);
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS discount_value DECIMAL(10, 2);
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS min_order_amount DECIMAL(10, 2);
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS max_discount_cap DECIMAL(10, 2);
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+      ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
       CREATE TABLE IF NOT EXISTS public.categories (
         category_id SERIAL PRIMARY KEY,
