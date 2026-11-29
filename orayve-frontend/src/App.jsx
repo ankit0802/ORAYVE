@@ -3564,7 +3564,7 @@ export default function App() {
           /* ================================================================= */
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
-          <div className="w-full max-w-[1400px] mx-auto px-4 py-2 flex flex-wrap items-center gap-3 justify-between">
+          <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
             {/* Logo */}
             <button
               onClick={() => {
@@ -3574,9 +3574,9 @@ export default function App() {
                 setView('store');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="serif text-xl tracking-wide flex items-center gap-2 hover:opacity-90"
+              className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0"
             >
-              <svg width="30" height="30" viewBox="0 0 64 64" fill="none">
+              <svg width="26" height="26" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
                 <circle cx="25" cy="32" r="16" stroke="#D6B98C" strokeWidth="3.2" />
                 <circle cx="39" cy="32" r="16" stroke="#F3EFE7" strokeWidth="3.2" />
               </svg>
@@ -3593,14 +3593,14 @@ export default function App() {
                 if (view !== 'store') setView('store');
               }}
               placeholder="Search 260 wallets, watches, shoes, ties, rings..."
-              className="header-search order-last sm:order-none flex-1 min-w-full sm:min-w-0 sm:max-w-md !bg-white/10 !border-brass/40 !rounded-full !px-4 py-2 text-bone placeholder-bone/50 focus:outline-none focus:ring-1 focus:ring-gold"
+              className="header-search order-last sm:order-none flex-1 min-w-full sm:min-w-0 sm:max-w-md !bg-white/10 !border-brass/40 !rounded-full !px-4 py-2 text-bone placeholder-bone/50 focus:outline-none focus:ring-1 focus:ring-gold text-xs sm:text-sm"
             />
 
             {/* Header Action Buttons */}
-            <div className="flex items-center gap-2 text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2 text-xs font-semibold justify-end ml-auto">
               {/* Real-time Data Sync Status Pill */}
               <div
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-bone/80 border border-brass/30 text-[11px] font-mono whitespace-nowrap shadow-sm"
+                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-bone/80 border border-brass/30 text-[11px] font-mono whitespace-nowrap shadow-sm"
                 title="Live database synchronization"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -3613,12 +3613,13 @@ export default function App() {
                   setShowAiStylist(true);
                   if (!stylistBundle) fetchStylistRecommendation('black-tie');
                 }}
-                className="px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold hover:bg-gold hover:text-ink transition flex items-center gap-1.5 shadow-sm text-xs font-bold cursor-pointer"
+                className="px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold hover:bg-gold hover:text-ink transition flex items-center gap-1 sm:gap-1.5 shadow-sm text-xs font-bold cursor-pointer shrink-0"
                 title="AI Luxury Stylist & Curated Look Bundles"
               >
-                <span className="text-amber-300 animate-pulse">✨</span>
+                <span className="text-amber-300 animate-pulse text-[11px]">✨</span>
                 <span className="hidden sm:inline">AI Stylist</span>
-                <span className="bg-gold text-ink text-[9px] px-1 py-0.2 rounded font-black tracking-wide">15% OFF</span>
+                <span className="sm:hidden">Stylist</span>
+                <span className="bg-gold text-ink text-[9px] px-1 py-0.2 rounded font-black tracking-wide hidden xs:inline sm:inline">15% OFF</span>
               </button>
 
               {/* VIP Club Tier Button */}
@@ -3627,7 +3628,7 @@ export default function App() {
                   setShowVipModal(true);
                   if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
                 }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-full border transition flex items-center gap-1.5 shadow-xs text-xs font-bold cursor-pointer ${
+                className={`px-2 sm:px-3 py-1.5 rounded-full border transition flex items-center gap-1 sm:gap-1.5 shadow-xs text-xs font-bold cursor-pointer shrink-0 ${
                   vipData?.tier === 'OBSIDIAN'
                     ? 'border-purple-400 bg-purple-950/40 text-purple-200'
                     : vipData?.tier === 'GOLD'
@@ -3637,7 +3638,8 @@ export default function App() {
                 title="Aura Prestige VIP Club"
               >
                 <span>{vipData?.tier === 'OBSIDIAN' ? '👑' : vipData?.tier === 'GOLD' ? '★' : '✦'}</span>
-                <span className="hidden md:inline">{vipData?.tier ? `${vipData.tier} VIP` : 'VIP Club'}</span>
+                <span className="hidden sm:inline">{vipData?.tier ? `${vipData.tier} VIP` : 'VIP Club'}</span>
+                <span className="sm:hidden">VIP</span>
               </button>
 
               {/* Wishlist Button */}
@@ -3647,7 +3649,7 @@ export default function App() {
                   setView('store');
                   setCurrentPage(1);
                 }}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-full border border-brass/40 transition flex items-center gap-1.5 text-xs ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
+                className={`px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
                 title="Wishlist"
               >
                 <span>♥</span>
@@ -3659,7 +3661,7 @@ export default function App() {
                 <button
                   onClick={() => setShowWalletPassbook(true)}
                   title="Orayve Aura Wallet · 1 Pt = ₹1"
-                  className="px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold hover:bg-gold/25 transition flex items-center gap-1.5 shadow-xs text-xs"
+                  className="px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold hover:bg-gold/25 transition flex items-center gap-1 sm:gap-1.5 shadow-xs text-xs shrink-0 cursor-pointer"
                 >
                   <span className="text-amber-300 font-bold">✦</span>
                   <span className="font-bold">{walletPoints.toLocaleString('en-IN')}</span>
@@ -3673,7 +3675,7 @@ export default function App() {
                   setView('cart');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-2.5 sm:px-3 py-1.5 rounded-full border border-brass/40 hover:bg-white/10 transition flex items-center gap-1.5 text-xs"
+                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 hover:bg-white/10 transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer"
                 title="Shopping Bag"
               >
                 <span>Bag</span>
@@ -3689,11 +3691,11 @@ export default function App() {
                     setAuthModal('login');
                   }
                 }}
-                className="px-2.5 sm:px-3 py-1.5 rounded-full border border-brass/50 bg-white/5 hover:bg-white/15 transition text-xs flex items-center gap-1 font-bold shrink-0 text-bone hover:border-gold shadow-2xs cursor-pointer"
+                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/50 bg-white/5 hover:bg-white/15 transition text-xs flex items-center gap-1 font-bold shrink-0 text-bone hover:border-gold shadow-2xs cursor-pointer"
                 title={currentUser ? 'My Account & Orders' : 'Sign in to Orayve'}
               >
                 <span>👤</span>
-                <span className="whitespace-nowrap max-w-[70px] sm:max-w-none truncate">
+                <span className="whitespace-nowrap max-w-[65px] sm:max-w-none truncate">
                   {currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}
                 </span>
               </button>
@@ -4072,14 +4074,14 @@ export default function App() {
                   Hand-numbered, mastercrafted atelier accessories reserved exclusively for Aura Gold &amp; Obsidian VIP Patrons. Each piece is authenticated with cryptographic artisan seal.
                 </p>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setShowVaultCollection(true);
                     fetchVaultCollection();
                   }}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-amber-600 text-bone text-xs font-bold hover:brightness-110 transition shadow-lg flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-amber-600 text-bone text-xs font-bold hover:brightness-110 transition shadow-lg flex items-center gap-1.5 cursor-pointer text-center"
                 >
                   <span>🗝️</span> Explore The Private Vault →
                 </button>
@@ -4089,7 +4091,7 @@ export default function App() {
                     setShowAiStylist(true);
                     if (!stylistBundle) fetchStylistRecommendation('black-tie');
                   }}
-                  className="px-3.5 py-2 rounded-xl border border-gold/60 bg-gold/15 text-gold text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 rounded-xl border border-gold/60 bg-gold/15 text-gold text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer text-center whitespace-nowrap"
                 >
                   <span>✨</span> AI Look Stylist
                 </button>
@@ -8892,7 +8894,7 @@ export default function App() {
             setView('cart');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="fixed bottom-4 right-4 z-30 flex items-center gap-2 px-5 py-2.5 rounded-full bg-ink text-bone shadow-2xl border border-brass/50 text-xs font-bold hover:bg-brass hover:text-ink whitespace-nowrap transition transform hover:scale-105"
+          className="fixed bottom-4 right-4 z-30 max-w-[calc(100vw-2rem)] flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full bg-ink text-bone shadow-2xl border border-brass/50 text-xs font-bold hover:bg-brass hover:text-ink whitespace-nowrap transition transform hover:scale-105 cursor-pointer truncate"
         >
           <span>🛍 Go to Cart · {cartSummary.count} {cartSummary.count > 1 ? 'items' : 'item'} · {inr(cartSummary.total)} →</span>
         </button>
@@ -10537,7 +10539,7 @@ export default function App() {
       {/* ==================================================================== */}
       {orderSelectReviewModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-brass/40 my-8">
+          <div className="bg-white rounded-2xl max-w-lg w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-5 shadow-2xl border border-brass/40 my-auto">
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div>
                 <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 uppercase">
@@ -10713,7 +10715,7 @@ export default function App() {
         >
           <div
             onClick={e => e.stopPropagation()}
-            className="relative bg-ink text-bone rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl border border-brass/40"
+            className="relative bg-ink text-bone rounded-2xl max-w-xl w-[95vw] sm:w-full overflow-hidden shadow-2xl border border-brass/40 my-auto"
           >
             {/* Close Button */}
             <button
@@ -11379,7 +11381,7 @@ export default function App() {
       {/* ==================================================================== */}
       {showWalletPassbook && (
         <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-brass/40 my-8 space-y-4 animate-in zoom-in-95 duration-150 relative overflow-hidden">
+          <div className="bg-white rounded-3xl max-w-lg w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-brass/40 my-auto space-y-4 animate-in zoom-in-95 duration-150 relative">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="flex items-center gap-3">
@@ -11867,7 +11869,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowAiStylist(false); }}
         >
-          <div className="bg-[#14121E] text-bone rounded-3xl max-w-3xl w-full p-5 sm:p-8 shadow-2xl border-2 border-gold/50 my-auto animate-in zoom-in-95 duration-150 relative overflow-hidden space-y-6">
+          <div className="bg-[#14121E] text-bone rounded-3xl max-w-3xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-gold/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
             {/* Header */}
             <div className="flex items-start justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
@@ -11958,18 +11960,18 @@ export default function App() {
                 </div>
 
                 {/* 3 Accessory Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                   {stylistBundle.items.map((item, idx) => (
-                    <div key={idx} className="bg-[#181624] border border-white/10 rounded-xl p-3 flex flex-col justify-between space-y-2 shadow-sm">
-                      <div className="aspect-square w-full rounded-lg bg-neutral-900 overflow-hidden relative">
+                    <div key={idx} className="bg-[#181624] border border-white/10 rounded-xl p-2.5 sm:p-3 flex sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0 justify-between sm:space-y-2 shadow-sm">
+                      <div className="w-16 h-16 sm:w-full sm:aspect-square shrink-0 rounded-lg bg-neutral-900 overflow-hidden relative">
                         <img src={imgUrl(item)} alt={item.title} className="w-full h-full object-cover" />
-                        <span className="absolute top-1.5 left-1.5 bg-ink/80 text-gold text-[9px] font-bold px-1.5 py-0.5 rounded backdrop-blur-xs">
+                        <span className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 bg-ink/80 text-gold text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded backdrop-blur-xs">
                           {item.cat}
                         </span>
                       </div>
-                      <div>
-                        <h4 className="font-bold text-xs text-bone line-clamp-1">{item.title}</h4>
-                        <p className="text-[10px] text-bone/60">{item.color}</p>
+                      <div className="flex-1 sm:flex-initial min-w-0">
+                        <h4 className="font-bold text-xs text-bone truncate sm:line-clamp-1">{item.title}</h4>
+                        <p className="text-[10px] text-bone/60 truncate">{item.color}</p>
                         <div className="flex items-center gap-1.5 mt-1">
                           <b className="text-xs text-gold">{inr(item.price)}</b>
                           {item.mrp > item.price && (
@@ -11998,7 +12000,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => addCuratedBundleToBag(stylistBundle.items)}
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 text-ink font-black text-xs uppercase tracking-wider hover:brightness-110 transition shadow-xl cursor-pointer flex items-center gap-2"
+                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 text-ink font-black text-xs uppercase tracking-wider hover:brightness-110 transition shadow-xl cursor-pointer flex items-center justify-center gap-2"
                   >
                     <span>🛍️</span> Add Curated Look to Bag (15% OFF)
                   </button>
@@ -12017,7 +12019,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setCertModalOrder(null); }}
         >
-          <div className="bg-gradient-to-b from-[#181624] to-[#0E0D17] text-bone rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl border-2 border-gold/60 my-auto animate-in zoom-in-95 duration-150 relative space-y-5">
+          <div className="bg-gradient-to-b from-[#181624] to-[#0E0D17] text-bone rounded-3xl max-w-2xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-gold/60 my-auto animate-in zoom-in-95 duration-150 relative space-y-4 sm:space-y-5">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-white/10">
               <div className="space-y-1">
@@ -12184,7 +12186,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget && !isClaimingWarranty) setClaimWarrantyModalCert(null); }}
         >
-          <div className="bg-[#181624] text-bone rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gold/50 space-y-4 my-auto">
+          <div className="bg-[#181624] text-bone rounded-3xl max-w-md w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gold/50 space-y-4 my-auto">
             <div className="flex items-start justify-between pb-2 border-b border-white/10">
               <div>
                 <h3 className="font-bold text-base text-bone">Claim 1-Year Warranty Service</h3>
@@ -12259,7 +12261,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setTransitModalOrder(null); }}
         >
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-brass/40 my-auto animate-in zoom-in-95 duration-150 space-y-5">
+          <div className="bg-white rounded-3xl max-w-xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-7 shadow-2xl border border-brass/40 my-auto animate-in zoom-in-95 duration-150 space-y-4 sm:space-y-5">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="space-y-1">
@@ -12341,7 +12343,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget && !isSubmittingSwap) setDoorstepSwapOrder(null); }}
         >
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border-2 border-purple-600/50 my-auto animate-in zoom-in-95 duration-150 space-y-4">
+          <div className="bg-white rounded-3xl max-w-xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-7 shadow-2xl border-2 border-purple-600/50 my-auto animate-in zoom-in-95 duration-150 space-y-4">
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-black uppercase tracking-wider">
@@ -12433,18 +12435,18 @@ export default function App() {
                 <b className="text-ink text-xs">Tomorrow, 10:00 AM - 01:00 PM</b>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-ink/10">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-ink/10">
                 <button
                   type="button"
                   onClick={() => setDoorstepSwapOrder(null)}
-                  className="px-4 py-2 rounded-xl border border-ink/20 hover:bg-bone text-ink font-bold cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2 rounded-xl border border-ink/20 hover:bg-bone text-ink font-bold cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingSwap}
-                  className="px-5 py-2 rounded-xl bg-purple-900 text-gold font-bold hover:bg-purple-800 transition shadow-md cursor-pointer flex items-center gap-1.5"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-purple-900 text-gold font-bold hover:bg-purple-800 transition shadow-md cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   {isSubmittingSwap ? 'Confirming...' : 'Confirm 1-Minute Doorstep Swap →'}
                 </button>
@@ -12462,7 +12464,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowVipModal(false); }}
         >
-          <div className="bg-gradient-to-b from-[#14121E] via-[#1D192B] to-[#120F1C] text-bone rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-gold/50 my-auto animate-in zoom-in-95 duration-150 space-y-6">
+          <div className="bg-gradient-to-b from-[#14121E] via-[#1D192B] to-[#120F1C] text-bone rounded-3xl max-w-xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border border-gold/50 my-auto animate-in zoom-in-95 duration-150 space-y-5 sm:space-y-6">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-white/10">
               <div className="space-y-1">
@@ -12549,7 +12551,7 @@ export default function App() {
             </div>
 
             {/* Bottom Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-2 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => {
@@ -12557,14 +12559,14 @@ export default function App() {
                   setShowVaultCollection(true);
                   fetchVaultCollection();
                 }}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 text-bone text-xs font-bold hover:brightness-110 transition shadow-md flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 text-bone text-xs font-bold hover:brightness-110 transition shadow-md flex items-center gap-1.5 cursor-pointer text-center"
               >
                 <span>🗝️</span> Open The Private Vault →
               </button>
               <button
                 type="button"
                 onClick={() => setShowVipModal(false)}
-                className="px-4 py-2 rounded-xl border border-white/20 text-xs font-bold hover:bg-white/10 text-bone cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl border border-white/20 text-xs font-bold hover:bg-white/10 text-bone cursor-pointer text-center"
               >
                 Close
               </button>
@@ -12579,7 +12581,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowVaultCollection(false); }}
         >
-          <div className="bg-[#0F0D17] text-bone rounded-3xl max-w-4xl w-[94vw] p-5 sm:p-8 shadow-2xl border-2 border-purple-500/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-6 overflow-hidden">
+          <div className="bg-[#0F0D17] text-bone rounded-3xl max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-purple-500/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
             {/* Header */}
             <div className="flex items-start justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
@@ -12606,7 +12608,7 @@ export default function App() {
             {isVaultLoading ? (
               <div className="py-20 text-center text-xs text-bone/60">Unlocking Private Vault...</div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 max-h-[60vh] overflow-y-auto p-1">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-h-[58vh] overflow-y-auto p-1">
                 {(vaultProducts.length ? vaultProducts : products.slice(0, 8)).map((p, idx) => {
                   const v = p.v?.[0] || {};
                   return (
@@ -12653,8 +12655,8 @@ export default function App() {
       {/* TOAST NOTIFICATION                                                   */}
       {/* ==================================================================== */}
       {toastMsg && (
-        <div className="fixed bottom-5 left-5 z-[60] animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <div className={`px-4 py-3 rounded-xl shadow-xl text-xs font-bold ${
+        <div className="fixed bottom-5 left-5 z-[60] max-w-[calc(100vw-2.5rem)] animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className={`px-4 py-3 rounded-xl shadow-xl text-xs font-bold break-words ${
             toastMsg.isError ? 'bg-rose-700 text-white' : 'bg-ink text-gold border border-brass/50'
           }`}>
             {toastMsg.text}
