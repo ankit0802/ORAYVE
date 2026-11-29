@@ -11962,11 +11962,7 @@ export default function App() {
                   {stylistBundle.items.map((item, idx) => (
                     <div key={idx} className="bg-[#181624] border border-white/10 rounded-xl p-3 flex flex-col justify-between space-y-2 shadow-sm">
                       <div className="aspect-square w-full rounded-lg bg-neutral-900 overflow-hidden relative">
-                        {item.photo ? (
-                          <img src={item.photo} alt={item.title} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-bone/40 text-xs">Atelier Piece</div>
-                        )}
+                        <img src={imgUrl(item)} alt={item.title} className="w-full h-full object-cover" />
                         <span className="absolute top-1.5 left-1.5 bg-ink/80 text-gold text-[9px] font-bold px-1.5 py-0.5 rounded backdrop-blur-xs">
                           {item.cat}
                         </span>
@@ -12521,13 +12517,13 @@ export default function App() {
                     style={{ width: `${vipData?.progressPct || 25}%` }}
                   />
                 </div>
-                {vipData?.amountNeededForNext > 0 ? (
-                  <p className="text-[11px] text-gold/80 font-medium">
-                    Spend <b>{inr(vipData.amountNeededForNext)}</b> more to unlock <b>{vipData.nextTier} Tier</b> privileges!
-                  </p>
-                ) : (
+                {vipData?.tier === 'OBSIDIAN' ? (
                   <p className="text-[11px] text-purple-300 font-bold">
                     👑 Maximum Tier Reached! You enjoy full unlimited Obsidian VIP privileges.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-gold/80 font-medium">
+                    Spend <b>{inr(vipData?.amountNeededForNext ?? 4000)}</b> more to unlock <b>{vipData?.nextTier || 'GOLD'} Tier</b> privileges!
                   </p>
                 )}
               </div>
@@ -12583,7 +12579,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowVaultCollection(false); }}
         >
-          <div className="bg-[#0F0D17] text-bone rounded-3xl max-w-4xl w-full p-5 sm:p-8 shadow-2xl border-2 border-purple-500/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-6">
+          <div className="bg-[#0F0D17] text-bone rounded-3xl max-w-4xl w-[94vw] p-5 sm:p-8 shadow-2xl border-2 border-purple-500/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-6 overflow-hidden">
             {/* Header */}
             <div className="flex items-start justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
@@ -12616,11 +12612,7 @@ export default function App() {
                   return (
                     <div key={p.id} className="bg-[#171424] border border-purple-500/30 rounded-2xl p-3 flex flex-col justify-between space-y-2.5 shadow-lg relative group">
                       <div className="aspect-square w-full rounded-xl bg-neutral-900 overflow-hidden relative">
-                        {p.photo || (p.imgs && p.imgs[0]) ? (
-                          <img src={p.photo || p.imgs[0]} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-bone/40 text-xs">Atelier Exclusive</div>
-                        )}
+                        <img src={imgUrl(v.photo ? v : (p.v && p.v[0]) ? p.v[0] : p)} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                         <span className="absolute top-2 left-2 bg-black/80 text-purple-300 text-[9px] font-black px-1.5 py-0.5 rounded border border-purple-400/30">
                           {p.editionNumber || `No. 0${idx + 1} of 12`}
                         </span>
