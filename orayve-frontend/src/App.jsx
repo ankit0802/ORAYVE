@@ -4074,14 +4074,14 @@ export default function App() {
                   Hand-numbered, mastercrafted atelier accessories reserved exclusively for Aura Gold &amp; Obsidian VIP Patrons. Each piece is authenticated with cryptographic artisan seal.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setShowVaultCollection(true);
                     fetchVaultCollection();
                   }}
-                  className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-amber-600 text-bone text-xs font-bold hover:brightness-110 transition shadow-lg flex items-center gap-1.5 cursor-pointer text-center"
+                  className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-amber-600 text-bone text-xs font-bold hover:brightness-110 transition shadow-lg flex items-center gap-1.5 cursor-pointer text-center"
                 >
                   <span>🗝️</span> Explore The Private Vault →
                 </button>
@@ -4091,7 +4091,7 @@ export default function App() {
                     setShowAiStylist(true);
                     if (!stylistBundle) fetchStylistRecommendation('black-tie');
                   }}
-                  className="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 rounded-xl border border-gold/60 bg-gold/15 text-gold text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer text-center whitespace-nowrap"
+                  className="w-full sm:w-auto justify-center px-3.5 py-2.5 rounded-xl border border-gold/60 bg-gold/15 text-gold text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer text-center whitespace-nowrap"
                 >
                   <span>✨</span> AI Look Stylist
                 </button>
@@ -5919,6 +5919,14 @@ export default function App() {
                                     title="View Atelier Cryptographic Certificate & 1-Year Warranty"
                                   >
                                     <span>🛡️</span> Authenticity &amp; Warranty
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openTransitModal(o)}
+                                    className="px-3 py-1.5 rounded-lg border border-blue-400 bg-blue-50 text-blue-900 text-xs font-bold hover:bg-blue-900 hover:text-white transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                                    title="Visual Blue Dart Transit Tracking & Milestones"
+                                  >
+                                    <span>🛰️</span> Visual Journey Map
                                   </button>
 
                                   {/* Cancel Button (Available until Delivered) */}
