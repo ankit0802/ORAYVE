@@ -148,14 +148,21 @@ body {
   animation: mqR var(--d, 70s) linear infinite;
 }
 
-.mq:hover .mq-t, .mq:focus-within .mq-t {
-  animation-play-state: paused;
+.mq:hover .mq-t, 
+.mq:focus-within .mq-t,
+.mq:hover .tk-t, 
+.mq:focus-within .tk-t,
+.tk-t:hover, 
+.tk-t:focus-within {
+  animation-play-state: paused !important;
 }
 
 .tk-t {
   display: flex;
   width: max-content;
   animation: mqR 40s linear infinite;
+  cursor: pointer;
+  user-select: none;
 }
 
 .mq-s {

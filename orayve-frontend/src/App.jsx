@@ -912,8 +912,20 @@ export default function App() {
     })
       .then(r => r.json())
       .then(res => {
-        if (res.success && Array.isArray(res.data)) {
-          setCoupons(res.data);
+        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          const sanitized = res.data.map(c => {
+            let maxVal = Number(c.max);
+            let minVal = Number(c.min);
+            if (c.code === 'WELCOME15') {
+              if (!maxVal || maxVal >= 100000) maxVal = 500;
+              if (!minVal) minVal = 500;
+            } else if (c.code === 'ORAYVE200') {
+              if (!maxVal || maxVal >= 100000) maxVal = 200;
+              if (!minVal) minVal = 999;
+            }
+            return { ...c, max: maxVal || (c.type === 'P' ? 500 : c.val), min: minVal || 0 };
+          });
+          setCoupons(sanitized);
         }
       })
       .catch(() => {});
@@ -3262,19 +3274,45 @@ export default function App() {
           
           {/* Running Ticker Marquee with Coupons and Guarantees */}
           <div className="bg-ink text-bone">
-            <div className="mq bg-brass/15 border-y border-brass/30 py-1.5">
+            <div 
+              className="mq bg-brass/15 border-y border-brass/30 py-1.5 transition-colors hover:bg-brass/25 cursor-pointer"
+              title="Hover mouse to pause ticker · Click coupon to copy code"
+            >
               <div className="tk-t flex width-max-content">
                 {[...Array(2)].map((_, loopIdx) => (
                   <React.Fragment key={loopIdx}>
-                    {coupons.filter(c => c.on).map(c => (
-                      <React.Fragment key={c.code + loopIdx}>
-                        <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">
-                          <b className="text-ink bg-gold px-2 py-0.5 rounded font-bold mr-1.5">{c.code}</b>
-                          {c.type === 'P' ? `${c.val}% off (up to ${inr(c.max)})` : `${inr(c.val)} off`} on orders above {inr(c.min)}
-                        </span>
-                        <span className="text-gold">◆</span>
-                      </React.Fragment>
-                    ))}
+                    {coupons.filter(c => c.on).map(c => {
+                      const minReq = Number(c.min) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 999 : 0);
+                      const maxCap = Number(c.max) || (c.code === 'WELCOME15' ? 500 : c.code === 'ORAYVE200' ? 200 : 0);
+                      const isPercent = c.type === 'P';
+
+                      return (
+                        <React.Fragment key={c.code + loopIdx}>
+                          <span 
+                            onClick={() => {
+                              navigator.clipboard?.writeText(c.code);
+                              showToast(`Coupon ${c.code} copied to clipboard!`);
+                            }}
+                            className="mx-6 text-[11px] font-semibold whitespace-nowrap cursor-pointer hover:text-gold transition-colors inline-flex items-center gap-1.5 select-none"
+                            title={`Click to copy code ${c.code}`}
+                          >
+                            <b className="text-ink bg-gold px-2 py-0.5 rounded font-bold mr-1 hover:brightness-110 active:scale-95 transition-all shadow-2xs">
+                              {c.code}
+                            </b>
+                            <span>
+                              {isPercent 
+                                ? `${c.val}% OFF${maxCap > 0 && maxCap < 100000 ? ` (up to ${inr(maxCap)})` : ''}` 
+                                : `Flat ${inr(c.val)} OFF`}
+                              {minReq > 0 ? ` on orders above ${inr(minReq)}` : ' on all orders'}
+                            </span>
+                            <span className="text-[9px] bg-white/10 text-gold px-1.5 py-0.2 rounded border border-gold/30 font-mono">
+                              COPY
+                            </span>
+                          </span>
+                          <span className="text-gold">◆</span>
+                        </React.Fragment>
+                      );
+                    })}
                     <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🚚 7-Day Return &amp; Replacement</span>
                     <span className="text-gold">◆</span>
                     <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🔥 Up to 40% OFF across 13 collections</span>

@@ -218,8 +218,8 @@ app.get('/api/coupons', async (req, res) => {
         SELECT code, 
                COALESCE(type, discount_type, 'P') as type, 
                COALESCE(val, discount_value, 0) as val, 
-               COALESCE(max_discount, max_discount_cap, 1000000) as max_discount, 
-               COALESCE(min_order, min_order_amount, 0) as min_order, 
+               COALESCE(NULLIF(max_discount, 1000000), NULLIF(max_discount_cap, 1000000), max_discount, max_discount_cap, 500) as max_discount, 
+               COALESCE(NULLIF(min_order, 0), NULLIF(min_order_amount, 0), min_order, min_order_amount, 0) as min_order, 
                is_active 
         FROM public.coupons 
         WHERE is_active = TRUE 
@@ -230,7 +230,7 @@ app.get('/api/coupons', async (req, res) => {
           code: r.code,
           type: r.type,
           val: parseFloat(r.val),
-          max: r.max_discount ? parseFloat(r.max_discount) : (r.type === 'P' ? 1e9 : parseFloat(r.val)),
+          max: parseFloat(r.max_discount || (r.type === 'P' ? 500 : r.val)),
           min: parseFloat(r.min_order || 0),
           on: true
         }));
@@ -2856,8 +2856,8 @@ app.get('/api/admin/coupons', async (req, res) => {
         SELECT code, 
                COALESCE(type, discount_type, 'P') as type, 
                COALESCE(val, discount_value, 0) as val, 
-               COALESCE(max_discount, max_discount_cap, 1000000) as max_discount, 
-               COALESCE(min_order, min_order_amount, 0) as min_order, 
+               COALESCE(NULLIF(max_discount, 1000000), NULLIF(max_discount_cap, 1000000), max_discount, max_discount_cap, 500) as max_discount, 
+               COALESCE(NULLIF(min_order, 0), NULLIF(min_order_amount, 0), min_order, min_order_amount, 0) as min_order, 
                is_active 
         FROM public.coupons 
         ORDER BY created_at DESC;
@@ -2867,7 +2867,7 @@ app.get('/api/admin/coupons', async (req, res) => {
           code: r.code,
           type: r.type,
           val: parseFloat(r.val),
-          max: r.max_discount ? parseFloat(r.max_discount) : (r.type === 'P' ? 1e9 : parseFloat(r.val)),
+          max: parseFloat(r.max_discount || (r.type === 'P' ? 500 : r.val)),
           min: parseFloat(r.min_order || 0),
           on: Boolean(r.is_active)
         }));
@@ -3157,8 +3157,8 @@ async function loadCouponsFromDatabase() {
       SELECT code, 
              COALESCE(type, discount_type, 'P') as type, 
              COALESCE(val, discount_value, 0) as val, 
-             COALESCE(max_discount, max_discount_cap, 1000000) as max_discount, 
-             COALESCE(min_order, min_order_amount, 0) as min_order, 
+             COALESCE(NULLIF(max_discount, 1000000), NULLIF(max_discount_cap, 1000000), max_discount, max_discount_cap, 500) as max_discount, 
+             COALESCE(NULLIF(min_order, 0), NULLIF(min_order_amount, 0), min_order, min_order_amount, 0) as min_order, 
              is_active 
       FROM public.coupons 
       ORDER BY created_at ASC;
@@ -3168,7 +3168,7 @@ async function loadCouponsFromDatabase() {
         code: r.code,
         type: r.type,
         val: parseFloat(r.val),
-        max: r.max_discount ? parseFloat(r.max_discount) : (r.type === 'P' ? 1e9 : parseFloat(r.val)),
+        max: parseFloat(r.max_discount || (r.type === 'P' ? 500 : r.val)),
         min: parseFloat(r.min_order || 0),
         on: Boolean(r.is_active)
       }));
