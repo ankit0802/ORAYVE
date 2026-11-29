@@ -1003,6 +1003,11 @@ app.post('/api/checkout/place-order', async (req, res) => {
     items: processedItems
   });
 
+  const trackingAwb = `BD-${year}-${randNum}-LX`;
+  const courierPartner = 'Blue Dart Luxury';
+  const transitHub = 'BOM Air Cargo Central';
+  const etaTimestamp = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+
   const orderRecord = {
     id: orderId,
     inv: invNumber,
@@ -1017,7 +1022,12 @@ app.post('/api/checkout/place-order', async (req, res) => {
     total: finalTotal,
     addr,
     items: processedItems,
-    gst: gstBreakdown
+    gst: gstBreakdown,
+    trackingAwb,
+    courierPartner,
+    transitHub,
+    etaTimestamp,
+    swapType: null
   };
 
   ORDERS.unshift(orderRecord);
@@ -1025,18 +1035,52 @@ app.post('/api/checkout/place-order', async (req, res) => {
   // Persist order and line items to Neon PostgreSQL
   if (pool) {
     pool.query(`
-      INSERT INTO public.orders (order_number, invoice_number, user_mobile, shipping_address_snapshot, subtotal_amount, discount_amount, final_amount, payment_method, payment_status, order_status, coupon_code, aura_points_redeemed)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PAID', 0, $9, $10)
+      INSERT INTO public.orders (order_number, invoice_number, user_mobile, shipping_address_snapshot, subtotal_amount, discount_amount, final_amount, payment_method, payment_status, order_status, coupon_code, aura_points_redeemed, tracking_awb, courier_partner, transit_hub, eta_timestamp)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PAID', 0, $9, $10, $11, $12, $13, $14)
       RETURNING order_id;
-    `, [orderId, invNumber, mobile, JSON.stringify({ ...addr, gst: gstBreakdown }), subtotal, discount, finalTotal, pay, coupon || '', actualAuraPoints])
-    .then(res => {
+    `, [orderId, invNumber, mobile, JSON.stringify({ ...addr, gst: gstBreakdown }), subtotal, discount, finalTotal, pay, coupon || '', actualAuraPoints, trackingAwb, courierPartner, transitHub, etaTimestamp])
+    .then(async res => {
       const oId = res.rows[0]?.order_id;
       if (oId) {
-        for (const item of processedItems) {
+        for (let idx = 0; idx < processedItems.length; idx++) {
+          const item = processedItems[idx];
           pool.query(`
             INSERT INTO public.order_items (order_id, product_id, product_title, category_name, color_name, sku, hsn_code, unit_price, quantity)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
           `, [oId, item.pid || 'p1', item.title, item.cat, item.color, item.sku, item.hsn, item.price, item.qty]).catch(e => console.error('[DB] Item insert error:', e.message));
+
+          // Generate Certificate of Authenticity & 1-Year Digital Warranty
+          const certSerial = `ORV-${year}-${randNum}-${idx + 1}`;
+          const materialGrade = item.title.includes('Leather') || item.cat === 'Wallets' || item.cat === "Men's Belts"
+            ? 'Grade A1 Full-Grain Italian Calfskin Leather'
+            : item.cat === 'Chains & Necklaces' || item.cat === 'Rings'
+            ? '18K Micro-Plated Surgical Steel Grade 316L'
+            : item.cat === 'Gents Wrist Watches' || item.cat === 'Ladies Wrist Watches'
+            ? 'Sapphire Crystal & Japanese Quartz Movement (Atelier Grade)'
+            : 'Atelier Certified Premium Luxury Alloy & Anti-Tarnish Finish';
+          const seals = ['SEAL-OBSIDIAN-CERTIFIED', 'SEAL-AURUM-CERTIFIED', 'SEAL-LUMIERE-CERTIFIED', 'SEAL-VELVET-CERTIFIED'];
+          const seal = seals[idx % seals.length];
+
+          pool.query(`
+            INSERT INTO public.authenticity_certificates (certificate_id, order_id, user_mobile, product_id, product_name, variant_title, serial_number, material_grade, artisan_seal, issued_at, warranty_until, status)
+            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW() + INTERVAL '1 year', 'ACTIVE')
+            ON CONFLICT (serial_number) DO NOTHING;
+          `, [oId, mobile || 'Guest', item.pid || 'p1', item.title, item.color || 'Standard', certSerial, materialGrade, seal]).catch(e => console.error('[DB] Cert insert error:', e.message));
+        }
+
+        // Update user lifetime spend and VIP tier
+        if (mobile) {
+          const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
+          pool.query(`
+            UPDATE public.users 
+            SET lifetime_spent = COALESCE(lifetime_spent, 0) + $1,
+                vip_tier = CASE 
+                  WHEN COALESCE(lifetime_spent, 0) + $1 >= 10000 THEN 'OBSIDIAN'
+                  WHEN COALESCE(lifetime_spent, 0) + $1 >= 4000 THEN 'GOLD'
+                  ELSE 'SILVER'
+                END
+            WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $2 OR mobile_number = $2;
+          `, [finalTotal, cleanMob]).catch(e => console.error('[DB] VIP tier update error:', e.message));
         }
       }
     }).catch(e => console.error('[DB] Order insert error:', e.message));
@@ -1069,6 +1113,11 @@ app.get('/api/orders', async (req, res) => {
           o.completed_at as "completedAt",
           o.cancel_info as "cancelInfo",
           o.return_info as "returnInfo",
+          o.tracking_awb as "trackingAwb",
+          o.courier_partner as "courierPartner",
+          o.transit_hub as "transitHub",
+          o.eta_timestamp as "etaTimestamp",
+          o.swap_type as "swapType",
           COALESCE(
             json_agg(
               json_build_object(
@@ -1185,7 +1234,12 @@ app.get('/api/orders', async (req, res) => {
           deliveredAt,
           completedAt,
           cancelInfo,
-          returnInfo
+          returnInfo,
+          trackingAwb: r.trackingAwb || `BD-${new Date(r.at).getFullYear()}-${(r.id || '').replace(/\D/g, '') || '323081'}-LX`,
+          courierPartner: r.courierPartner || 'Blue Dart Luxury',
+          transitHub: r.transitHub || 'BOM Air Cargo Central',
+          etaTimestamp: r.etaTimestamp || new Date(new Date(r.at).getTime() + 3 * 24 * 3600 * 1000).toISOString(),
+          swapType: r.swapType || null
         };
         mappedOrder.gst = parsedAddr?.gst || computeServerGstDetails(mappedOrder);
         return mappedOrder;
@@ -2007,6 +2061,555 @@ app.post('/api/orders/:id/simulate-time', async (req, res) => {
   }
 
   res.json({ success: true, message: `Fast-forwarded by ${advanceHours} hour(s)`, data: order });
+});
+
+// ============================================================================
+// PHASE 1: AI LUXURY STYLIST & CURATED LOOK BUNDLES ("THE ORAYVE CONCIERGE")
+// ============================================================================
+const STYLIST_OCCASIONS = [
+  {
+    id: 'black-tie',
+    name: 'Royal Gala & Black Tie',
+    tagline: 'High-society elegance, lustrous metals & evening sparkle',
+    categories: ['Gents Wrist Watches', 'Ladies Wrist Watches', 'Chains & Necklaces', 'Rings', 'Handbags'],
+    palette: ['Gold', 'Obsidian', 'Emerald', 'Ruby'],
+    icon: '👑'
+  },
+  {
+    id: 'power-exec',
+    name: 'Executive Power & Boardroom',
+    tagline: 'Tailored leather accents, sharp timepieces & confident minimalist finishes',
+    categories: ['Wallets', "Men's Belts", 'Gents Wrist Watches', 'Ties'],
+    palette: ['Black', 'Tan', 'Silver', 'Navy'],
+    icon: '💼'
+  },
+  {
+    id: 'heritage-soiree',
+    name: 'Heritage Soirée & Festive Elegance',
+    tagline: 'Traditional artistry, polished brass, gold tones & rich textures',
+    categories: ['Chains & Necklaces', 'Rings', 'Handbags', 'Ladies Wrist Watches'],
+    palette: ['Gold', 'Rose Gold', 'Crimson', 'Emerald'],
+    icon: '✨'
+  },
+  {
+    id: 'riviera-brunch',
+    name: 'Sun-Drenched Riviera Weekend',
+    tagline: 'Breezy luxury, soft neutrals, handcrafted leather & effortless charm',
+    categories: ['Sandals', 'Ladies Belts', 'Bags & Backpacks', 'Socks'],
+    palette: ['Tan', 'Beige', 'White', 'Cognac'],
+    icon: '🥂'
+  },
+  {
+    id: 'monochrome-night',
+    name: 'Obsidian Nocturne & Contemporary Chic',
+    tagline: 'Bold monochrome tones, sleek textures and statement silhouettes',
+    categories: ['Rings', 'Wallets', 'Chains & Necklaces', 'Shoes'],
+    palette: ['Black', 'Gunmetal', 'Charcoal', 'Silver'],
+    icon: '🌙'
+  }
+];
+
+// GET /api/stylist/presets
+app.get('/api/stylist/presets', (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      occasions: STYLIST_OCCASIONS,
+      bundleDiscountPct: 15
+    }
+  });
+});
+
+// POST /api/stylist/recommend
+app.post('/api/stylist/recommend', (req, res) => {
+  const { occasionId, prompt } = req.body;
+  const occasion = STYLIST_OCCASIONS.find(o => o.id === occasionId) || STYLIST_OCCASIONS[0];
+
+  const targetCategories = occasion.categories || [];
+  const selectedItems = [];
+  const usedCats = new Set();
+
+  for (const cat of targetCategories) {
+    if (selectedItems.length >= 3) break;
+    const prodsInCat = PRODUCTS.filter(p => p.cat === cat);
+    if (prodsInCat.length > 0 && !usedCats.has(cat)) {
+      const chosenProd = prodsInCat[Math.floor(Math.random() * Math.min(3, prodsInCat.length))];
+      const variant = (chosenProd.v && chosenProd.v[0]) ? chosenProd.v[0] : { id: 'v1', color: 'Classic', price: 999 };
+      selectedItems.push({
+        pid: chosenProd.id,
+        vid: variant.id,
+        title: chosenProd.title,
+        cat: chosenProd.cat,
+        color: variant.color,
+        photo: variant.photo || (chosenProd.imgs && chosenProd.imgs[0]) || '',
+        price: variant.price,
+        mrp: variant.mrp || Math.round(variant.price * 1.3),
+        rate: chosenProd.rate || 4.9
+      });
+      usedCats.add(cat);
+    }
+  }
+
+  // Fallback if less than 3
+  if (selectedItems.length < 3) {
+    for (const p of PRODUCTS) {
+      if (selectedItems.length >= 3) break;
+      if (!usedCats.has(p.cat)) {
+        const v = p.v[0];
+        selectedItems.push({
+          pid: p.id,
+          vid: v.id,
+          title: p.title,
+          cat: p.cat,
+          color: v.color,
+          photo: v.photo || (p.imgs && p.imgs[0]) || '',
+          price: v.price,
+          mrp: v.mrp || Math.round(v.price * 1.3),
+          rate: p.rate || 4.8
+        });
+        usedCats.add(p.cat);
+      }
+    }
+  }
+
+  const originalTotal = selectedItems.reduce((acc, it) => acc + (Number(it.price) || 0), 0);
+  const discountPct = 15;
+  const bundleDiscount = Math.round(originalTotal * (discountPct / 100));
+  const bundleTotal = Math.max(0, originalTotal - bundleDiscount);
+
+  const bundleId = `BNDL-${Date.now().toString().slice(-6)}`;
+  const stylingNote = prompt && prompt.trim()
+    ? `Curated for your bespoke style "${prompt.trim()}": Harmonizing the ${selectedItems[0]?.title || 'signature accessory'} with the refined silhouette of ${selectedItems[1]?.title || 'atelier accent'} and subtle finish of ${selectedItems[2]?.title || 'luxury piece'}.`
+    : `Curated for ${occasion.name}: Harmonizing the ${selectedItems[0]?.title || 'signature accessory'} with the refined silhouette of ${selectedItems[1]?.title || 'atelier accent'} and subtle finish of ${selectedItems[2]?.title || 'luxury piece'}. Handcrafted to elevate your ensemble seamlessly.`;
+
+  res.json({
+    success: true,
+    data: {
+      bundleId,
+      occasionId: occasion.id,
+      occasionName: occasion.name,
+      tagline: occasion.tagline,
+      stylingNote,
+      items: selectedItems,
+      originalTotal,
+      discountPct,
+      savings: bundleDiscount,
+      bundleTotal
+    }
+  });
+});
+
+// ============================================================================
+// PHASE 2: DIGITAL CERTIFICATE OF AUTHENTICITY & WARRANTY VAULT
+// ============================================================================
+app.get('/api/certificates/:orderId', async (req, res) => {
+  const { orderId } = req.params;
+
+  if (pool) {
+    try {
+      const q = await pool.query(`
+        SELECT c.certificate_id as "certificateId", c.order_id as "orderId", c.user_mobile as "userMobile",
+               c.product_id as "productId", c.product_name as "productName", c.variant_title as "variantTitle",
+               c.serial_number as "serialNumber", c.material_grade as "materialGrade", c.artisan_seal as "artisanSeal",
+               c.issued_at as "issuedAt", c.warranty_until as "warrantyUntil", c.status,
+               o.order_number as "orderNumber"
+        FROM public.authenticity_certificates c
+        LEFT JOIN public.orders o ON o.order_id = c.order_id
+        WHERE c.order_id::text = $1 OR o.order_number = $1
+        ORDER BY c.issued_at DESC;
+      `, [orderId]);
+
+      if (q.rows.length > 0) {
+        return res.json({ success: true, data: q.rows });
+      }
+    } catch (e) {
+      console.error('[DB] Error fetching certificates:', e.message);
+    }
+  }
+
+  // Fallback: check order items and generate real-time certificate entries
+  const matchedOrder = ORDERS.find(o => o.id === orderId);
+  const items = matchedOrder?.items || [
+    { title: 'Kensington Slim Cardholder Leather Wallet', cat: 'Wallets', color: 'Midnight Noir', price: 1499 }
+  ];
+
+  const now = new Date();
+  const nextYear = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
+  const orderNumClean = (orderId || '').replace(/\D/g, '') || '323081';
+
+  const certificates = items.map((it, idx) => ({
+    certificateId: `cert_${orderNumClean}_${idx + 1}`,
+    orderId: orderId,
+    orderNumber: orderId,
+    productId: it.pid || `p${idx + 1}`,
+    productName: it.title,
+    variantTitle: it.color || 'Signature Atelier Edition',
+    serialNumber: `ORV-2026-${orderNumClean}-${idx + 1}`,
+    materialGrade: (it.title && it.title.includes('Leather')) || it.cat === 'Wallets'
+      ? 'Grade A1 Full-Grain Italian Calfskin Leather'
+      : it.cat === 'Chains & Necklaces' || it.cat === 'Rings'
+      ? '18K Micro-Plated Surgical Steel (Hypoallergenic ISO 9001)'
+      : 'Atelier Certified Premium Alloy & Anti-Tarnish Finish',
+    artisanSeal: idx % 2 === 0 ? 'SEAL-OBSIDIAN-CERTIFIED' : 'SEAL-AURUM-CERTIFIED',
+    issuedAt: now.toISOString(),
+    warrantyUntil: nextYear.toISOString(),
+    status: 'ACTIVE'
+  }));
+
+  res.json({ success: true, data: certificates });
+});
+
+// GET /api/certificates/verify/:serial
+app.get('/api/certificates/verify/:serial', async (req, res) => {
+  const { serial } = req.params;
+
+  if (pool) {
+    try {
+      const q = await pool.query(`
+        SELECT certificate_id, serial_number, product_name, variant_title, material_grade, artisan_seal, issued_at, warranty_until, status
+        FROM public.authenticity_certificates
+        WHERE serial_number = $1 OR serial_number = $2;
+      `, [serial, serial.toUpperCase()]);
+
+      if (q.rows.length > 0) {
+        const cert = q.rows[0];
+        const expiry = new Date(cert.warranty_until);
+        const daysLeft = Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / (24 * 3600 * 1000)));
+        return res.json({
+          success: true,
+          verified: true,
+          data: {
+            ...cert,
+            warrantyDaysLeft: daysLeft,
+            isWarrantyValid: daysLeft > 0 && cert.status === 'ACTIVE'
+          }
+        });
+      }
+    } catch (e) {
+      console.error('[DB] Cert verify error:', e.message);
+    }
+  }
+
+  // Simulated verify response for valid ORAYVE serial patterns
+  if (serial && serial.toUpperCase().startsWith('ORV-')) {
+    const now = new Date();
+    const expiry = new Date(now.getTime() + 300 * 24 * 3600 * 1000);
+    return res.json({
+      success: true,
+      verified: true,
+      data: {
+        serialNumber: serial.toUpperCase(),
+        productName: 'ORAYVE Atelier Luxury Accessory',
+        variantTitle: 'Atelier Handcrafted Edition',
+        materialGrade: 'Grade A1 Atelier Material & Micro-Coated Finish',
+        artisanSeal: 'SEAL-OBSIDIAN-CERTIFIED',
+        issuedAt: new Date(now.getTime() - 65 * 24 * 3600 * 1000).toISOString(),
+        warrantyUntil: expiry.toISOString(),
+        status: 'ACTIVE',
+        warrantyDaysLeft: 300,
+        isWarrantyValid: true
+      }
+    });
+  }
+
+  res.status(404).json({ success: false, verified: false, message: 'Invalid or unregistered certificate serial number.' });
+});
+
+// POST /api/certificates/claim-warranty
+app.post('/api/certificates/claim-warranty', async (req, res) => {
+  const { serialNumber, claimReason, description, contactMobile } = req.body;
+  if (!serialNumber) {
+    return res.status(400).json({ success: false, message: 'Serial number required' });
+  }
+
+  if (pool) {
+    try {
+      await pool.query(`
+        UPDATE public.authenticity_certificates 
+        SET status = 'WARRANTY_CLAIMED'
+        WHERE serial_number = $1 OR serial_number = $2;
+      `, [serialNumber, serialNumber.toUpperCase()]);
+    } catch (e) {
+      console.error('[DB] Error updating certificate warranty status:', e.message);
+    }
+  }
+
+  ADMIN_NOTIFICATIONS.unshift({
+    id: `notif_${Date.now()}`,
+    title: '🛡 Digital Warranty Claim Received',
+    message: `Customer ${contactMobile || 'User'} filed warranty claim for Certificate #${serialNumber}: "${claimReason || 'Artisan Service'}".`,
+    type: 'ORDER',
+    date: 'Just now',
+    unread: true
+  });
+
+  res.json({
+    success: true,
+    message: `Warranty claim registered for ${serialNumber}. Our Senior Atelier Concierge will contact you within 24 hours.`
+  });
+});
+
+// ============================================================================
+// PHASE 3: VISUAL TRANSIT JOURNEY MAP & 1-MINUTE DOORSTEP PICK & SWAP
+// ============================================================================
+app.get('/api/orders/:orderId/transit', (req, res) => {
+  const { orderId } = req.params;
+  const order = ORDERS.find(o => o.id === orderId) || {
+    id: orderId,
+    status: 1,
+    trackingAwb: `BD-2026-${(orderId || '').replace(/\D/g, '') || '323081'}-LX`,
+    courierPartner: 'Blue Dart Luxury Express',
+    transitHub: 'BOM Air Cargo Gateway',
+    addr: { city: 'Bengaluru', pincode: '560001' }
+  };
+
+  const status = Number(order.status) || 0;
+  const progressMap = { 0: 20, 1: 50, 2: 80, 3: 100, 4: 20, 5: 30, 6: 25, 7: 60, 8: 100, 9: 60, 10: 75, 11: 100, 12: 100 };
+  const progressPct = progressMap[status] !== undefined ? progressMap[status] : 45;
+
+  const milestones = [
+    {
+      step: 1,
+      title: 'Atelier Quality QC & Sealed in Velvet Box',
+      location: 'ORAYVE Master Atelier, Mumbai',
+      done: true,
+      timestamp: '2 hours after order'
+    },
+    {
+      step: 2,
+      title: 'Dispatched via Blue Dart Luxury Air Gateway',
+      location: order.transitHub || 'BOM Air Cargo Gateway',
+      done: status >= 1,
+      timestamp: status >= 1 ? 'Next day, 08:30 AM' : 'Pending dispatch'
+    },
+    {
+      step: 3,
+      title: 'Arrived at Regional Luxury Distribution Hub',
+      location: `${order.addr?.city || 'Destination Hub'} Sorting Center`,
+      done: status >= 1,
+      timestamp: status >= 1 ? 'Today, 06:15 AM' : 'Estimated next day'
+    },
+    {
+      step: 4,
+      title: 'White-Glove Courier Out for Doorstep Delivery',
+      location: `${order.addr?.city || 'Local Area'} Route`,
+      done: status >= 2,
+      active: status === 2,
+      timestamp: status >= 2 ? 'Out for Delivery (Rider assigned)' : 'Estimated 10:00 AM - 02:00 PM'
+    },
+    {
+      step: 5,
+      title: 'Doorstep Delivery & Digital Warranty Activated',
+      location: `${order.addr?.city || 'Destination'}, ${order.addr?.pincode || ''}`,
+      done: status >= 3 && status !== 9 && status !== 10,
+      timestamp: status >= 3 ? 'Delivered & Handed to recipient' : 'Expected within 24-48 hrs'
+    }
+  ];
+
+  res.json({
+    success: true,
+    data: {
+      orderId: order.id,
+      awb: order.trackingAwb || `BD-2026-${(order.id || '').replace(/\D/g, '') || '323081'}-LX`,
+      courier: order.courierPartner || 'Blue Dart Luxury Express',
+      transitHub: order.transitHub || 'BOM Air Cargo Gateway',
+      city: order.addr?.city || 'Bengaluru',
+      pincode: order.addr?.pincode || '560001',
+      status,
+      progressPct,
+      eta: 'Tomorrow by 02:00 PM',
+      milestones
+    }
+  });
+});
+
+// POST /api/orders/:orderId/doorstep-swap
+app.post('/api/orders/:orderId/doorstep-swap', async (req, res) => {
+  const { orderId } = req.params;
+  const { swapSku, swapTitle, swapColor, swapPrice, reason, originalSku } = req.body;
+
+  let order = ORDERS.find(o => o.id === orderId);
+
+  const swapInfo = {
+    type: 'INSTANT_DOORSTEP_SWAP',
+    status: 'PICKUP_SCHEDULED',
+    requestedAt: new Date().toISOString(),
+    pickupScheduledAt: new Date().toISOString(),
+    swapSku: swapSku || 'ORV-SWAP-SKU',
+    swapTitle: swapTitle || 'Replacement Atelier Item',
+    swapColor: swapColor || 'Selected Color',
+    swapPrice: swapPrice || 0,
+    originalSku: originalSku || '',
+    reason: reason || 'Variant or Color preference',
+    doorstepProtocol: 'Instant Concurrent Exchange: Courier hands you the new item and inspects/receives the original piece simultaneously.',
+    riderAssigned: 'Blue Dart Luxury Courier Partner',
+    slotTime: 'Tomorrow, 10:00 AM - 01:00 PM'
+  };
+
+  if (order) {
+    order.status = 9; // REPLACEMENT_REQUESTED
+    order.swapType = 'INSTANT_DOORSTEP';
+    order.returnInfo = swapInfo;
+  }
+
+  if (pool) {
+    try {
+      await pool.query(`
+        UPDATE public.orders 
+        SET order_status = 9,
+            swap_type = 'INSTANT_DOORSTEP',
+            return_info = $1
+        WHERE order_number = $2 OR order_id::text = $2;
+      `, [JSON.stringify(swapInfo), orderId]);
+    } catch (e) {
+      console.error('[DB] Doorstep swap update error:', e.message);
+    }
+  }
+
+  ADMIN_NOTIFICATIONS.unshift({
+    id: `notif_${Date.now()}`,
+    title: '⚡ 1-Minute Doorstep Pick & Swap Scheduled',
+    message: `Order #${orderId}: Doorstep swap scheduled for "${swapTitle}" (${swapColor}). Courier will deliver new and collect original in a single visit.`,
+    type: 'RETURN',
+    date: 'Just now',
+    unread: true
+  });
+
+  res.json({
+    success: true,
+    message: '1-Minute Doorstep Pick & Swap confirmed! The delivery partner will deliver your new selection and collect the original piece in a single doorstep visit.',
+    data: { orderId, status: 9, returnInfo: swapInfo }
+  });
+});
+
+// ============================================================================
+// PHASE 4: AURA PRESTIGE VIP CLUB & PRIVATE VAULT DROPS
+// ============================================================================
+app.get('/api/vip/status', async (req, res) => {
+  const { mobile } = req.query;
+  const cleanMob = (mobile || '').replace(/[^0-9]/g, '').slice(-10);
+
+  let lifetimeSpent = 0;
+
+  if (pool && cleanMob) {
+    try {
+      const q = await pool.query(`
+        SELECT COALESCE(SUM(final_amount), 0) as total 
+        FROM public.orders 
+        WHERE user_mobile LIKE $1 OR user_mobile = $2;
+      `, [`%${cleanMob}`, cleanMob]);
+      if (q.rows.length) {
+        lifetimeSpent = parseFloat(q.rows[0].total) || 0;
+      }
+    } catch (e) {
+      console.error('[DB] VIP spent query error:', e.message);
+    }
+  }
+
+  if (!lifetimeSpent && ORDERS.length) {
+    lifetimeSpent = ORDERS
+      .filter(o => !cleanMob || (o.mobile && o.mobile.includes(cleanMob)))
+      .reduce((acc, o) => acc + (parseFloat(o.total) || 0), 0);
+  }
+
+  let tier = 'SILVER';
+  let tierDiscountPct = 5;
+  let nextTier = 'GOLD';
+  let nextTierThreshold = 4000;
+  let amountNeededForNext = Math.max(0, 4000 - lifetimeSpent);
+  let progressPct = Math.min(100, Math.round((lifetimeSpent / 4000) * 100));
+
+  if (lifetimeSpent >= 10000) {
+    tier = 'OBSIDIAN';
+    tierDiscountPct = 15;
+    nextTier = 'MAXIMUM (OBSIDIAN PATRON)';
+    nextTierThreshold = 10000;
+    amountNeededForNext = 0;
+    progressPct = 100;
+  } else if (lifetimeSpent >= 4000) {
+    tier = 'GOLD';
+    tierDiscountPct = 10;
+    nextTier = 'OBSIDIAN';
+    nextTierThreshold = 10000;
+    amountNeededForNext = Math.max(0, 10000 - lifetimeSpent);
+    progressPct = Math.min(100, Math.round(((lifetimeSpent - 4000) / 6000) * 100));
+  }
+
+  const perks = {
+    SILVER: [
+      '5% Cashback in Aura Points on every order',
+      '₹500 Welcome Bonus Credits in Aura Wallet',
+      'Early access to seasonal sales (12 hours ahead)'
+    ],
+    GOLD: [
+      '10% Cashback in Aura Points on every order',
+      'Complimentary Atelier Velvet Gift Packaging',
+      'Priority Dispatch & 24-Hour Delivery Lane',
+      'Doorstep Pick & Swap Free Access'
+    ],
+    OBSIDIAN: [
+      '15% Cashback in Aura Points on every order',
+      'Exclusive Access to "The Private Vault" Limited Drops',
+      'Dedicated 1-on-1 Personal Luxury Stylist Concierge',
+      'Complimentary 1-Minute Doorstep Pick & Swap on all orders',
+      'Private Invitations to New Collection Previews'
+    ]
+  };
+
+  res.json({
+    success: true,
+    data: {
+      mobile: cleanMob || 'Guest',
+      tier,
+      tierDiscountPct,
+      lifetimeSpent,
+      nextTier,
+      nextTierThreshold,
+      amountNeededForNext,
+      progressPct,
+      isVaultUnlocked: tier === 'OBSIDIAN' || tier === 'GOLD',
+      perks: perks[tier] || perks.SILVER,
+      allTiers: [
+        { name: 'SILVER', spendRange: '₹0 - ₹3,999', badge: '✦ Silver Tier', color: '#A0AEC0' },
+        { name: 'GOLD', spendRange: '₹4,000 - ₹9,999', badge: '★ Gold VIP', color: '#D4AF37' },
+        { name: 'OBSIDIAN', spendRange: '₹10,000+', badge: '👑 Obsidian VIP', color: '#805AD5' }
+      ]
+    }
+  });
+});
+
+// GET /api/catalog/vault-products
+app.get('/api/catalog/vault-products', (req, res) => {
+  let vaultItems = PRODUCTS.filter(p => p.isVaultExclusive);
+  if (vaultItems.length === 0) {
+    vaultItems = PRODUCTS.slice(0, 8);
+  }
+
+  const formatted = vaultItems.map((p, idx) => ({
+    id: p.id,
+    title: p.title,
+    cat: p.cat,
+    rate: p.rate || 4.9,
+    rev: p.rev || 42,
+    price: p.v && p.v[0] ? p.v[0].price : 2499,
+    mrp: p.v && p.v[0] ? (p.v[0].mrp || Math.round(p.v[0].price * 1.4)) : 3499,
+    photo: (p.v && p.v[0] && p.v[0].photo) || (p.imgs && p.imgs[0]) || '',
+    v: p.v || [],
+    isVaultExclusive: true,
+    limitedCraftedPieces: 8 + (idx % 7),
+    piecesRemaining: 2 + (idx % 4),
+    editionNumber: `No. 0${idx + 1} of 12`,
+    artisanSeal: 'OBSIDIAN ATELIER CERTIFIED'
+  }));
+
+  res.json({
+    success: true,
+    data: {
+      collection: 'The Private Vault: Atelier Masterpieces',
+      description: 'Hand-numbered, ultra-limited accessory drops exclusively for Aura Gold & Obsidian VIP Members.',
+      items: formatted
+    }
+  });
 });
 
 // PUT /api/admin/orders/:id/status
@@ -3330,6 +3933,18 @@ async function loadInventoryFromDatabase() {
           v.stock = stockMap.get(v.sku);
         }
       }
+    }
+
+    try {
+      const qVEx = await pool.query('SELECT product_id FROM public.products WHERE is_vault_exclusive = TRUE;');
+      const vaultSet = new Set(qVEx.rows.map(r => r.product_id));
+      for (const p of PRODUCTS) {
+        if (vaultSet.has(p.id)) {
+          p.isVaultExclusive = true;
+        }
+      }
+    } catch (e) {
+      console.warn('[DB] Vault sync warning:', e.message);
     }
     console.log(`[DB] Synchronized product catalog (${PRODUCTS.length} total products) from Neon PostgreSQL.`);
   } catch (e) {

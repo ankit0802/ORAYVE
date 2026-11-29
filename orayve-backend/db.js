@@ -272,6 +272,33 @@ export async function initDatabase() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
+      CREATE TABLE IF NOT EXISTS public.authenticity_certificates (
+        certificate_id VARCHAR(64) PRIMARY KEY,
+        order_id VARCHAR(64) NOT NULL,
+        user_id VARCHAR(64),
+        product_id VARCHAR(64),
+        product_name VARCHAR(255),
+        variant_title VARCHAR(120),
+        serial_number VARCHAR(100) UNIQUE NOT NULL,
+        material_grade VARCHAR(120) DEFAULT 'Grade 1 Certified Luxury Spec',
+        artisan_seal VARCHAR(100) DEFAULT 'Master Seal · Orayve Atelier',
+        issued_at TIMESTAMPTZ DEFAULT NOW(),
+        warranty_until TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '365 days'),
+        status VARCHAR(30) DEFAULT 'ACTIVE',
+        metadata JSONB DEFAULT '{}'
+      );
+
+      ALTER TABLE public.users ADD COLUMN IF NOT EXISTS lifetime_spent DECIMAL(12, 2) DEFAULT 0;
+      ALTER TABLE public.users ADD COLUMN IF NOT EXISTS vip_tier VARCHAR(20) DEFAULT 'SILVER';
+
+      ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS swap_type VARCHAR(30);
+      ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS tracking_awb VARCHAR(50);
+      ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS courier_partner VARCHAR(50) DEFAULT 'Blue Dart Luxury';
+      ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS transit_hub VARCHAR(100) DEFAULT 'Orayve Luxury Central Hub · Mumbai';
+      ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS eta_timestamp TIMESTAMPTZ;
+
+      ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_vault_exclusive BOOLEAN DEFAULT FALSE;
+
       INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
       VALUES 
         ('WELCOME15', 'P', 15, 500, 500, TRUE),
