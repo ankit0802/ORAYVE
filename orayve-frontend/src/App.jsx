@@ -1037,8 +1037,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Offer Carousel Drag & Scroll Ref
+  // Offer Carousel Drag, Scroll & Manual Control Refs & State
   const carouselRef = useRef(null);
+  const isDraggingCarouselRef = useRef(false);
+  const hasDraggedCarouselRef = useRef(false);
+  const [isCarouselUserPaused, setIsCarouselUserPaused] = useState(false);
+  const isCarouselUserPausedRef = useRef(false);
+  useEffect(() => {
+    isCarouselUserPausedRef.current = isCarouselUserPaused;
+  }, [isCarouselUserPaused]);
+
+  // Manual scroll trigger for left/right controls
+  const scrollCarouselManual = (dir) => {
+    if (!carouselRef.current) return;
+    carouselRef.current.dispatchEvent(new CustomEvent('orayve:glide', { detail: { step: dir * 340 } }));
+  };
 
   // Toast Helper
   const showToast = (msg, isError = false) => {
@@ -2217,7 +2230,7 @@ export default function App() {
     }
   };
 
-  // Carousel interactive loop (auto left->right, pause on hover, wheel, drag)
+  // Carousel interactive loop (manual mouse drag, momentum wheel, pause on hover, infinite wrapping)
   useEffect(() => {
     const el = carouselRef.current;
     if (!el) return;
@@ -2226,48 +2239,188 @@ export default function App() {
     let isDrag = false;
     let startX = 0;
     let startScroll = 0;
+    let lastDragX = 0;
+    let lastDragTime = 0;
+    let dragVelocity = 0;
+    let wheelMomentum = 0;
     let animId = null;
     let lastTime = 0;
+    let isUserInteracting = false;
+    let userInteractionTimer = null;
 
-    const half = () => {
+    const singleSetWidth = () => {
       const kids = el.firstElementChild?.children;
-      return kids && kids.length > 1 ? kids[kids.length / 2].offsetLeft - kids[0].offsetLeft : 0;
+      if (!kids || kids.length < 26) return 0;
+      const setLen = Math.floor(kids.length / 3);
+      const span = kids[setLen].offsetLeft - kids[0].offsetLeft;
+      return span > 0 ? span : 0;
     };
 
     const wrap = () => {
-      const h = half();
-      if (!h) return;
-      if (el.scrollLeft <= 0) el.scrollLeft += h;
-      else if (el.scrollLeft >= h * 2 - el.clientWidth) el.scrollLeft -= h;
+      const s = singleSetWidth();
+      if (!s) return;
+      if (el.scrollLeft < s * 0.4) {
+        el.scrollLeft += s;
+      } else if (el.scrollLeft > s * 1.6) {
+        el.scrollLeft -= s;
+      }
     };
 
     const onMouseOver = () => { isHover = true; };
     const onMouseOut = (e) => {
       if (!el.contains(e.relatedTarget)) {
         isHover = false;
-        isDrag = false;
-        el.classList.remove('drag');
+        if (!isDrag) {
+          el.classList.remove('dragging');
+          el.classList.remove('drag');
+        }
       }
     };
+
     const onMouseDown = (e) => {
+      if (e.button !== 0) return;
       isDrag = true;
-      startX = e.clientX;
+      isDraggingCarouselRef.current = true;
+      hasDraggedCarouselRef.current = false;
+      startX = e.pageX;
       startScroll = el.scrollLeft;
+      lastDragX = e.pageX;
+      lastDragTime = performance.now();
+      dragVelocity = 0;
+      wheelMomentum = 0;
+      isUserInteracting = true;
+      el.classList.add('dragging');
       el.classList.add('drag');
     };
+
     const onMouseMove = (e) => {
       if (!isDrag) return;
-      el.scrollLeft = startScroll - (e.clientX - startX);
+      const currentX = e.pageX;
+      const dist = currentX - startX;
+      if (Math.abs(dist) > 5) {
+        hasDraggedCarouselRef.current = true;
+      }
+      el.scrollLeft = startScroll - dist;
       wrap();
+
+      const now = performance.now();
+      const dt = now - lastDragTime;
+      if (dt > 8) {
+        dragVelocity = -(currentX - lastDragX) / dt * 16;
+        lastDragX = currentX;
+        lastDragTime = now;
+      }
     };
+
     const onMouseUp = () => {
+      if (!isDrag) return;
       isDrag = false;
+      isDraggingCarouselRef.current = false;
+      el.classList.remove('dragging');
       el.classList.remove('drag');
+
+      if (hasDraggedCarouselRef.current && Math.abs(dragVelocity) > 0.4) {
+        wheelMomentum = Math.max(-25, Math.min(25, dragVelocity));
+      }
+
+      if (hasDraggedCarouselRef.current) {
+        setTimeout(() => {
+          hasDraggedCarouselRef.current = false;
+        }, 120);
+      }
+
+      clearTimeout(userInteractionTimer);
+      userInteractionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 2000);
     };
+
+    // Wheel event with smooth momentum & normalization
     const onWheel = (e) => {
       e.preventDefault();
-      el.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      let rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (e.deltaMode === 1) rawDelta *= 28;
+      else if (e.deltaMode === 2) rawDelta *= 400;
+
+      const clamped = Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), 100);
+      wheelMomentum += clamped * 0.18;
+      wheelMomentum = Math.max(-28, Math.min(28, wheelMomentum));
+
+      isUserInteracting = true;
+      clearTimeout(userInteractionTimer);
+      userInteractionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 1800);
+    };
+
+    // Touch events for mobile/tablet screens
+    let touchStartX = 0;
+    let touchStartScroll = 0;
+    let lastTouchX = 0;
+    let lastTouchTime = 0;
+    let touchVelocity = 0;
+
+    const onTouchStart = (e) => {
+      if (e.touches.length !== 1) return;
+      isDrag = true;
+      isDraggingCarouselRef.current = true;
+      hasDraggedCarouselRef.current = false;
+      touchStartX = e.touches[0].pageX;
+      touchStartScroll = el.scrollLeft;
+      lastTouchX = e.touches[0].pageX;
+      lastTouchTime = performance.now();
+      touchVelocity = 0;
+      wheelMomentum = 0;
+      isUserInteracting = true;
+    };
+
+    const onTouchMove = (e) => {
+      if (!isDrag || e.touches.length !== 1) return;
+      const currentX = e.touches[0].pageX;
+      const dist = currentX - touchStartX;
+      if (Math.abs(dist) > 5) {
+        hasDraggedCarouselRef.current = true;
+      }
+      el.scrollLeft = touchStartScroll - dist;
       wrap();
+
+      const now = performance.now();
+      const dt = now - lastTouchTime;
+      if (dt > 8) {
+        touchVelocity = -(currentX - lastTouchX) / dt * 16;
+        lastTouchX = currentX;
+        lastTouchTime = now;
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (!isDrag) return;
+      isDrag = false;
+      isDraggingCarouselRef.current = false;
+      if (hasDraggedCarouselRef.current && Math.abs(touchVelocity) > 0.4) {
+        wheelMomentum = Math.max(-25, Math.min(25, touchVelocity));
+      }
+      if (hasDraggedCarouselRef.current) {
+        setTimeout(() => {
+          hasDraggedCarouselRef.current = false;
+        }, 120);
+      }
+      clearTimeout(userInteractionTimer);
+      userInteractionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 2000);
+    };
+
+    // Custom event to handle manual button clicks (< and >)
+    const onManualGlide = (e) => {
+      const step = e.detail?.step || 0;
+      wheelMomentum += step * 0.05;
+      wheelMomentum = Math.max(-28, Math.min(28, wheelMomentum));
+      isUserInteracting = true;
+      clearTimeout(userInteractionTimer);
+      userInteractionTimer = setTimeout(() => {
+        isUserInteracting = false;
+      }, 2500);
     };
 
     el.addEventListener('mouseover', onMouseOver);
@@ -2276,17 +2429,32 @@ export default function App() {
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
     el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('orayve:glide', onManualGlide);
 
-    // Center wrap initialization
-    const h = half();
-    if (h) el.scrollLeft = h;
+    // Initial positioning into middle set
+    const initTimer = setTimeout(() => {
+      const s = singleSetWidth();
+      if (s && el) el.scrollLeft = s;
+    }, 50);
 
     const tick = (t) => {
-      if (!isHover && !isDrag) {
-        const dt = Math.min(50, t - lastTime || 16);
-        el.scrollLeft -= dt * 0.04;
+      // 1. Apply momentum (wheel / drag flick / manual glide)
+      if (Math.abs(wheelMomentum) > 0.04) {
+        el.scrollLeft += wheelMomentum;
+        wheelMomentum *= 0.90;
         wrap();
       }
+
+      // 2. Auto-scroll when not hovered, dragged, wheeling, or user-paused
+      if (!isHover && !isDrag && !isUserInteracting && !isCarouselUserPausedRef.current && Math.abs(wheelMomentum) <= 0.04) {
+        const dt = Math.min(50, t - lastTime || 16);
+        el.scrollLeft += dt * 0.045;
+        wrap();
+      }
+
       lastTime = t;
       animId = requestAnimationFrame(tick);
     };
@@ -2294,12 +2462,18 @@ export default function App() {
 
     return () => {
       cancelAnimationFrame(animId);
+      clearTimeout(initTimer);
+      clearTimeout(userInteractionTimer);
       el.removeEventListener('mouseover', onMouseOver);
       el.removeEventListener('mouseout', onMouseOut);
       el.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('orayve:glide', onManualGlide);
     };
   }, [categories, view]);
 
@@ -3116,62 +3290,135 @@ export default function App() {
 
             {/* Hero Section */}
             <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5">
-              <p className="text-[11px] uppercase tracking-[.28em] text-gold font-bold">Small Details. Big Presence.</p>
-              <h1 className="serif text-xl sm:text-3xl font-medium mt-1 max-w-2xl">
-                260 curated essentials across 13 signature collections.
-              </h1>
-              <p className="text-xs text-bone/75 mt-1.5 max-w-xl">
-                Wallets, belts, bags, watches, footwear, ties, rings and more — each backed by our 7-day return &amp; replacement guarantee.
-              </p>
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+                <div>
+                  <p className="text-[11px] uppercase tracking-[.28em] text-gold font-bold">Small Details. Big Presence.</p>
+                  <h1 className="serif text-xl sm:text-3xl font-medium mt-1 max-w-2xl">
+                    260 curated essentials across 13 signature collections.
+                  </h1>
+                  <p className="text-xs text-bone/75 mt-1.5 max-w-xl">
+                    Wallets, belts, bags, watches, footwear, ties, rings and more — each backed by our 7-day return &amp; replacement guarantee.
+                  </p>
+                </div>
+
+                {/* Manual Carousel Controls Toolbar */}
+                <div className="flex items-center gap-2 self-start md:self-end mt-2 md:mt-0 flex-wrap">
+                  <span className="text-[11px] text-bone/70 hidden lg:inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1 rounded-full">
+                    <span>🖱</span> Drag or mouse-wheel to scroll
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCarouselUserPaused(prev => !prev)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 ${
+                      isCarouselUserPaused
+                        ? 'bg-gold text-ink border-gold font-bold ring-2 ring-gold/30'
+                        : 'bg-white/10 hover:bg-white/20 text-bone border-white/20'
+                    }`}
+                    title={isCarouselUserPaused ? 'Resume auto-movement' : 'Pause moving carousel'}
+                  >
+                    <span>{isCarouselUserPaused ? '▶ Resume' : '⏸ Pause'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCarouselManual(-1)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-gold hover:text-ink text-bone border border-white/20 hover:border-gold transition-all flex items-center justify-center cursor-pointer shadow-sm active:scale-90"
+                    title="Scroll carousel left"
+                    aria-label="Scroll left"
+                  >
+                    <span className="text-base font-bold leading-none">‹</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCarouselManual(1)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-gold hover:text-ink text-bone border border-white/20 hover:border-gold transition-all flex items-center justify-center cursor-pointer shadow-sm active:scale-90"
+                    title="Scroll carousel right"
+                    aria-label="Scroll right"
+                  >
+                    <span className="text-base font-bold leading-none">›</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
-            {/* Interactive Category Offers Carousel */}
-            <div className="mq mt-4">
-              <div className="mq-s" ref={carouselRef}>
-                <div className="mq-t flex">
-                  {[...categories, ...categories].map((c, idx) => {
-                    const ps = products.filter(p => p.cat === c.name);
-                    if (!ps.length) return null;
-                    const mx = Math.max(...ps.map(p => Math.max(...p.v.map(v => v.d))));
-                    const mn = Math.min(...ps.map(p => Math.min(...p.v.map(v => v.price))));
-                    const o = OFFERS[c.name] || ['Special Offer Inside', '🔥 Deal'];
-                    const v = ps[0].v[0];
+            {/* Interactive Category Offers Carousel with Manual Chevrons */}
+            <div className="relative group/carousel mt-4">
+              {/* Floating Left Manual Chevron */}
+              <button
+                type="button"
+                onClick={() => scrollCarouselManual(-1)}
+                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-ink/90 hover:bg-ink text-gold border border-gold/40 hover:border-gold shadow-2xl backdrop-blur-md flex items-center justify-center transition-all opacity-85 sm:opacity-0 group-hover/carousel:opacity-100 hover:scale-110 active:scale-95 cursor-pointer"
+                aria-label="Previous offers"
+                title="Scroll left"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
 
-                    return (
-                      <button
-                        key={c.name + idx}
-                        onClick={() => {
-                          setSelectedCat(c.name);
-                          setSearchQuery('');
-                          setCurrentPage(1);
-                          window.scrollTo({ top: 380, behavior: 'smooth' });
-                        }}
-                        className="ocard"
-                        aria-label={`${c.name} offers`}
-                      >
-                        <img
-                          src={imgUrl(v)}
-                          alt={c.name}
-                          loading="lazy"
-                          onError={e => { e.currentTarget.src = FB; }}
-                        />
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-brass text-ink text-[10px] font-extrabold">
-                          UP TO {mx}% OFF
-                        </span>
-                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-ink/80 text-gold text-[9px] font-bold">
-                          {o[1]}
-                        </span>
-                        <span
-                          className="absolute left-2 right-2 block text-center"
-                          style={{ top: '62%', transform: 'translateY(-50%)' }}
+              {/* Floating Right Manual Chevron */}
+              <button
+                type="button"
+                onClick={() => scrollCarouselManual(1)}
+                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-ink/90 hover:bg-ink text-gold border border-gold/40 hover:border-gold shadow-2xl backdrop-blur-md flex items-center justify-center transition-all opacity-85 sm:opacity-0 group-hover/carousel:opacity-100 hover:scale-110 active:scale-95 cursor-pointer"
+                aria-label="Next offers"
+                title="Scroll right"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              <div className="mq">
+                <div className="mq-s" ref={carouselRef}>
+                  <div className="mq-t flex">
+                    {[...categories, ...categories, ...categories].map((c, idx) => {
+                      const ps = products.filter(p => p.cat === c.name);
+                      if (!ps.length) return null;
+                      const mx = Math.max(...ps.map(p => Math.max(...p.v.map(v => v.d))));
+                      const mn = Math.min(...ps.map(p => Math.min(...p.v.map(v => v.price))));
+                      const o = OFFERS[c.name] || ['Special Offer Inside', '🔥 Deal'];
+                      const v = ps[0].v[0];
+
+                      return (
+                        <button
+                          key={c.name + idx}
+                          onClick={(e) => {
+                            if (hasDraggedCarouselRef.current) {
+                              e.preventDefault();
+                              return;
+                            }
+                            setSelectedCat(c.name);
+                            setSearchQuery('');
+                            setCurrentPage(1);
+                            window.scrollTo({ top: 380, behavior: 'smooth' });
+                          }}
+                          className="ocard"
+                          aria-label={`${c.name} offers`}
                         >
-                          <span className="serif block text-sm text-bone leading-tight">{c.name}</span>
-                          <span className="block text-[10px] text-gold font-semibold">{o[0]}</span>
-                          <span className="block text-[10px] text-bone/70">Starting {inr(mn)} · Shop now →</span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <img
+                            src={imgUrl(v)}
+                            alt={c.name}
+                            loading="lazy"
+                            onError={e => { e.currentTarget.src = FB; }}
+                          />
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-brass text-ink text-[10px] font-extrabold">
+                            UP TO {mx}% OFF
+                          </span>
+                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-ink/80 text-gold text-[9px] font-bold">
+                            {o[1]}
+                          </span>
+                          <span
+                            className="absolute left-2 right-2 block text-center"
+                            style={{ top: '62%', transform: 'translateY(-50%)' }}
+                          >
+                            <span className="serif block text-sm text-bone leading-tight">{c.name}</span>
+                            <span className="block text-[10px] text-gold font-semibold">{o[0]}</span>
+                            <span className="block text-[10px] text-bone/70">Starting {inr(mn)} · Shop now →</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

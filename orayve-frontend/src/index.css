@@ -163,14 +163,29 @@ body {
   overflow-y: hidden;
   scrollbar-width: none;
   cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  scroll-behavior: auto;
 }
 
 .mq-s::-webkit-scrollbar {
   display: none;
 }
 
-.mq-s.drag {
-  cursor: grabbing;
+.mq-s.drag, .mq-s.dragging {
+  cursor: grabbing !important;
+}
+
+.mq-s.dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.mq-s .ocard img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .mq-s .mq-t {
