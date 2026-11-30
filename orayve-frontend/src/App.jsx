@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
 // ============================================================================
 // 1. STATIC CATALOG CONSTANTS & REAL PHOTOGRAPHY (13 Categories x 20 = 260 Items)
@@ -609,6 +609,13 @@ export default function App() {
   // Navigation & Views (Keeps admin view on page refresh)
   const [view, setView] = useState(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlProduct = params.get('product');
+      const urlView = params.get('view');
+      if (urlProduct) return 'product';
+      if (urlView && ['store', 'product', 'cart', 'checkout', 'orders', 'info', 'admin'].includes(urlView)) {
+        return urlView;
+      }
       const savedAdmin = localStorage.getItem('orv_admin_auth') === 'true';
       const savedView = localStorage.getItem('orv_view');
       if (savedAdmin) return savedView || 'admin';
@@ -712,14 +719,35 @@ export default function App() {
   const [activeVariants, setActiveVariants] = useState({});
 
   // Product Detail State
-  const [detailProduct, setDetailProduct] = useState(null);
+  const [detailProduct, setDetailProduct] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlProduct = params.get('product');
+      if (urlProduct) {
+        const local = localStorage.getItem('orv_P');
+        const prods = local ? JSON.parse(local) : generateInitialProducts();
+        const found = prods.find(p => p.id === urlProduct);
+        if (found) return found;
+      }
+    } catch {}
+    return null;
+  });
 
-  // Fallback to store if product view has no active detailProduct
+  // Fallback to store if product view has no active detailProduct after products loaded
   useEffect(() => {
-    if (view === 'product' && !detailProduct) {
+    if (view === 'product' && !detailProduct && products.length > 0) {
+      const params = new URLSearchParams(window.location.search);
+      const urlProduct = params.get('product');
+      if (urlProduct) {
+        const found = products.find(p => p.id === urlProduct);
+        if (found) {
+          setDetailProduct(found);
+          return;
+        }
+      }
       setView('store');
     }
-  }, [view, detailProduct]);
+  }, [view, detailProduct, products]);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [isGalleryPaused, setIsGalleryPaused] = useState(false);
   const [detailTab, setDetailTab] = useState('spec'); // 'spec' | 'mfg'
@@ -770,7 +798,14 @@ export default function App() {
   const [isVaultLoading, setIsVaultLoading] = useState(false);
 
   // Checkout State
-  const [checkoutStep, setCheckoutStep] = useState(1);
+  const [checkoutStep, setCheckoutStep] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const step = parseInt(params.get('step'), 10);
+      if (step >= 1 && step <= 3) return step;
+    } catch {}
+    return 1;
+  });
   const [selectedAddrId, setSelectedAddrId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [lastPlacedOrder, setLastPlacedOrder] = useState(null);
@@ -783,7 +818,14 @@ export default function App() {
   const [authAfterRedirect, setAuthAfterRedirect] = useState(false);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [welcomeCelebrationUser, setWelcomeCelebrationUser] = useState(null);
-  const [infoTopic, setInfoTopic] = useState(null);
+  const [infoTopic, setInfoTopic] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('topic') || null;
+    } catch {
+      return null;
+    }
+  });
   const [invoiceModalOrder, setInvoiceModalOrder] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
 
@@ -812,6 +854,11 @@ export default function App() {
   const [isUpdatingStaffPass, setIsUpdatingStaffPass] = useState(false);
   const [adminTab, setAdminTab] = useState(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = params.get('tab');
+      if (urlTab && ['analytics', 'orders', 'products', 'categories', 'users', 'wallets', 'coupons', 'notifications', 'feedbacks', 'staff'].includes(urlTab)) {
+        return urlTab;
+      }
       return localStorage.getItem('orv_admin_tab') || 'analytics';
     } catch {
       return 'analytics';
@@ -1267,6 +1314,251 @@ export default function App() {
       setIsVaultLoading(false);
     }
   };
+
+  // ============================================================================
+  // UNIFIED BROWSER HISTORY & MOBILE HARDWARE / GESTURE BACK NAVIGATION ENGINE
+  // Prevents Chrome/Safari tab exit on Android back button, iOS swipe & PC browser Back
+  // ============================================================================
+  const isPopNavigatingRef = useRef(false);
+  const prevNavSnapshotRef = useRef(null);
+  const initialNavMountRef = useRef(true);
+
+  // Helper to get active modal identifier
+  const getActiveModalName = useCallback(() => {
+    if (showFeedbackModal) return 'feedback';
+    if (showVaultCollection) return 'vault';
+    if (showAiStylist) return 'stylist';
+    if (showVipModal) return 'vip';
+    if (showWalletPassbook) return 'passbook';
+    if (authModal) return `auth_${authModal}`;
+    if (shareModalData) return 'share';
+    if (infoTopic) return `info_${infoTopic}`;
+    if (certModalOrder) return `cert_${certModalOrder.id}`;
+    if (claimWarrantyModalCert) return `warranty_${claimWarrantyModalCert.serialNumber || 'claim'}`;
+    if (transitModalOrder) return `transit_${transitModalOrder.id}`;
+    if (doorstepSwapOrder) return `swap_${doorstepSwapOrder.id}`;
+    if (invoiceModalOrder) return `invoice_${invoiceModalOrder.id}`;
+    if (cancelModalOrder) return `cancel_${cancelModalOrder.id}`;
+    if (returnModalOrder) return `return_${returnModalOrder.id}`;
+    if (reviewModalProduct) return `review_${reviewModalProduct.id}`;
+    if (orderSelectReviewModal) return `reviewSelect_${orderSelectReviewModal.id}`;
+    if (lightboxMedia) return 'lightbox';
+    if (activePhotoModalUrl) return 'photo';
+    if (userDeleteModalUser) return 'delete_user';
+    if (staffPasswordModalAdmin) return 'staff_pass';
+    if (adminWalletAdjustModal) return 'wallet_adjust';
+    return null;
+  }, [
+    showFeedbackModal, showVaultCollection, showAiStylist, showVipModal, showWalletPassbook,
+    authModal, shareModalData, infoTopic, certModalOrder, claimWarrantyModalCert,
+    transitModalOrder, doorstepSwapOrder, invoiceModalOrder, cancelModalOrder, returnModalOrder,
+    reviewModalProduct, orderSelectReviewModal, lightboxMedia, activePhotoModalUrl,
+    userDeleteModalUser, staffPasswordModalAdmin, adminWalletAdjustModal
+  ]);
+
+  // Snapshot of current state for history entry
+  const getNavSnapshot = useCallback((activeModal = null) => {
+    const modal = activeModal !== null ? activeModal : getActiveModalName();
+    return {
+      view,
+      productId: view === 'product' && detailProduct ? detailProduct.id : null,
+      checkoutStep: view === 'checkout' ? checkoutStep : null,
+      adminTab: view === 'admin' ? adminTab : null,
+      modal,
+      scrollY: window.scrollY || 0,
+      depth: (window.history.state && typeof window.history.state.depth === 'number') ? window.history.state.depth : 0
+    };
+  }, [view, detailProduct, checkoutStep, adminTab, getActiveModalName]);
+
+  // Build clean URL matching snapshot state
+  const buildNavUrl = useCallback((snapshot) => {
+    const params = new URLSearchParams();
+    if (snapshot.view === 'product' && snapshot.productId) {
+      params.set('product', snapshot.productId);
+    } else if (snapshot.view && snapshot.view !== 'store') {
+      params.set('view', snapshot.view);
+    }
+    if (snapshot.view === 'checkout' && snapshot.checkoutStep) {
+      params.set('step', String(snapshot.checkoutStep));
+    }
+    if (snapshot.view === 'admin' && snapshot.adminTab) {
+      params.set('tab', snapshot.adminTab);
+    }
+    if (snapshot.modal) {
+      if (snapshot.modal.startsWith('info_')) {
+        params.set('topic', snapshot.modal.replace('info_', ''));
+      } else {
+        params.set('modal', snapshot.modal);
+      }
+    }
+    const queryString = params.toString();
+    return queryString ? `/?${queryString}` : '/';
+  }, []);
+
+  // Helper to safely close all overlays & modals without state residue
+  const closeAllModals = useCallback(() => {
+    setShowFeedbackModal(false);
+    setShowVaultCollection(false);
+    setShowAiStylist(false);
+    setShowVipModal(false);
+    setShowWalletPassbook(false);
+    setAuthModal(null);
+    setShareModalData(null);
+    setInfoTopic(null);
+    setCertModalOrder(null);
+    setClaimWarrantyModalCert(null);
+    setTransitModalOrder(null);
+    setDoorstepSwapOrder(null);
+    setInvoiceModalOrder(null);
+    setCancelModalOrder(null);
+    setReturnModalOrder(null);
+    setReviewModalProduct(null);
+    setOrderSelectReviewModal(null);
+    setLightboxMedia(null);
+    setActivePhotoModalUrl(null);
+    setUserDeleteModalUser(null);
+    setStaffPasswordModalAdmin(null);
+    setAdminWalletAdjustModal(null);
+    setShowColorDropdown(false);
+    setShowSortDropdown(false);
+    setMenuOpen(false);
+  }, []);
+
+  // Browser Popstate Event Listener (Hardware Back, iOS Swipe Back, PC Browser Back Arrow)
+  useEffect(() => {
+    const handlePopState = (event) => {
+      isPopNavigatingRef.current = true;
+      const state = event.state;
+      const params = new URLSearchParams(window.location.search);
+      const urlProduct = params.get('product');
+      const urlView = params.get('view');
+      const urlStep = parseInt(params.get('step'), 10);
+      const urlTab = params.get('tab');
+      const urlTopic = params.get('topic');
+      const urlModal = params.get('modal');
+
+      const targetView = state?.view || (urlProduct ? 'product' : (urlView || 'store'));
+      const targetProduct = state?.productId || urlProduct;
+      const targetStep = state?.checkoutStep || (urlStep >= 1 && urlStep <= 3 ? urlStep : 1);
+      const targetTab = state?.adminTab || urlTab || 'analytics';
+      const targetModal = state?.modal || (urlTopic ? `info_${urlTopic}` : urlModal) || null;
+
+      // 1. Synchronize modals
+      if (!targetModal) {
+        closeAllModals();
+      } else {
+        if (targetModal === 'feedback') setShowFeedbackModal(true);
+        else if (targetModal === 'vault') { setShowVaultCollection(true); fetchVaultCollection(); }
+        else if (targetModal === 'stylist') setShowAiStylist(true);
+        else if (targetModal === 'vip') setShowVipModal(true);
+        else if (targetModal === 'passbook') setShowWalletPassbook(true);
+        else if (targetModal.startsWith('auth_')) setAuthModal(targetModal.replace('auth_', ''));
+        else if (targetModal.startsWith('info_')) setInfoTopic(targetModal.replace('info_', ''));
+        else if (targetModal === 'share') setShareModalData({ title: 'ORAYVE Luxury Leathercraft', text: 'Explore bespoke artisan luxury at ORAYVE', url: window.location.href });
+      }
+
+      // 2. Synchronize views
+      if (targetView === 'product') {
+        if (targetProduct) {
+          const found = products.find(p => p.id === targetProduct);
+          if (found) {
+            setDetailProduct(found);
+            setGalleryIndex(0);
+            setDetailTab('spec');
+            setShowAllReviews(false);
+            setPincodeResult(null);
+          }
+        }
+        setView('product');
+      } else if (targetView === 'checkout') {
+        setCheckoutStep(targetStep);
+        setView('checkout');
+      } else if (targetView === 'admin') {
+        setAdminTab(targetTab);
+        setView('admin');
+      } else {
+        setView(targetView);
+        if (targetView === 'store' && typeof state?.scrollY === 'number' && state.scrollY > 0) {
+          setTimeout(() => {
+            window.scrollTo({ top: state.scrollY, behavior: 'smooth' });
+          }, 40);
+        }
+      }
+
+      prevNavSnapshotRef.current = {
+        view: targetView,
+        productId: targetProduct,
+        checkoutStep: targetStep,
+        adminTab: targetTab,
+        modal: targetModal,
+        scrollY: state?.scrollY || 0,
+        depth: typeof state?.depth === 'number' ? state.depth : 0
+      };
+
+      setTimeout(() => {
+        isPopNavigatingRef.current = false;
+      }, 150);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [products, closeAllModals]);
+
+  // Reactive pushState & replaceState Tracker
+  useEffect(() => {
+    if (isPopNavigatingRef.current) return;
+
+    const currentModal = getActiveModalName();
+    const currentSnapshot = getNavSnapshot(currentModal);
+    const currentUrl = buildNavUrl(currentSnapshot);
+
+    // Initial page load mount
+    if (initialNavMountRef.current) {
+      initialNavMountRef.current = false;
+      currentSnapshot.depth = 0;
+      window.history.replaceState(currentSnapshot, '', currentUrl);
+      prevNavSnapshotRef.current = currentSnapshot;
+      return;
+    }
+
+    const prev = prevNavSnapshotRef.current;
+    if (!prev) {
+      prevNavSnapshotRef.current = currentSnapshot;
+      return;
+    }
+
+    const viewChanged = prev.view !== currentSnapshot.view;
+    const prodChanged = prev.productId !== currentSnapshot.productId;
+    const stepChanged = prev.checkoutStep !== currentSnapshot.checkoutStep;
+    const tabChanged = prev.adminTab !== currentSnapshot.adminTab;
+    const modalChanged = prev.modal !== currentSnapshot.modal;
+
+    if (viewChanged || prodChanged || stepChanged || tabChanged || modalChanged) {
+      // If modal was dismissed via in-page ✕ button or backdrop
+      if (prev.modal && !currentSnapshot.modal && !viewChanged && !prodChanged && !stepChanged && !tabChanged) {
+        if (window.history.state && window.history.state.modal === prev.modal && (window.history.state.depth || 0) > 0) {
+          prevNavSnapshotRef.current = currentSnapshot;
+          window.history.back();
+          return;
+        }
+      }
+
+      // Calculate incremental depth
+      const nextDepth = ((prev.depth ?? window.history.state?.depth) || 0) + 1;
+      currentSnapshot.depth = nextDepth;
+
+      window.history.pushState(currentSnapshot, '', currentUrl);
+      prevNavSnapshotRef.current = currentSnapshot;
+    }
+  }, [
+    view,
+    detailProduct?.id,
+    checkoutStep,
+    adminTab,
+    getActiveModalName,
+    getNavSnapshot,
+    buildNavUrl
+  ]);
 
   // Audio effect: Pleasant luxury chime on order placement
   const playOrderSuccessSound = () => {
@@ -3647,6 +3939,10 @@ export default function App() {
 
   // Back Navigation from Product details page (returns to Orders if opened from Orders, or Store)
   const handleBackFromProduct = () => {
+    if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
+      window.history.back();
+      return;
+    }
     let target = navReturnView || 'store';
     let targetScroll = 0;
     if (navHistory.length > 0) {
@@ -3824,12 +4120,16 @@ export default function App() {
                   {/* View Storefront Toggle */}
                   <button
                     onClick={() => {
-                      setView(view === 'admin' ? 'store' : 'admin');
+                      if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
+                        window.history.back();
+                      } else {
+                        setView(view === 'admin' ? 'store' : 'admin');
+                      }
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition"
+                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-[11px] sm:text-xs font-bold cursor-pointer"
                   >
-                    <span>{view === 'admin' ? '🏪 View Store' : '🛡️ Admin Area'}</span>
+                    <span>{view === 'admin' ? '🏪 Store' : '🛡️ Admin'}</span>
                   </button>
 
                   {/* Admin 3-Dot Overflow Menu */}
@@ -5903,8 +6203,14 @@ export default function App() {
       {view === 'cart' && (
         <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0">
           <button
-            onClick={() => setView('store')}
-            className="text-xs font-bold mb-3 flex items-center gap-1 hover:text-brass"
+            onClick={() => {
+              if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
+                window.history.back();
+              } else {
+                setView('store');
+              }
+            }}
+            className="text-xs font-bold mb-3 flex items-center gap-1 hover:text-brass cursor-pointer"
           >
             ‹ Back to shopping
           </button>
@@ -6038,10 +6344,15 @@ export default function App() {
           {checkoutStep < 3 && (
             <button
               onClick={() => {
-                if (checkoutStep === 2) setCheckoutStep(1);
-                else setView('cart');
+                if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
+                  window.history.back();
+                } else if (checkoutStep === 2) {
+                  setCheckoutStep(1);
+                } else {
+                  setView('cart');
+                }
               }}
-              className="text-xs font-bold mb-3 hover:text-brass"
+              className="text-xs font-bold mb-3 hover:text-brass cursor-pointer"
             >
               ‹ {checkoutStep === 2 ? 'Back to address' : 'Back to bag'}
             </button>
@@ -6688,6 +6999,18 @@ export default function App() {
       {/* ==================================================================== */}
       {view === 'orders' && (
         <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 min-w-0">
+          <button
+            onClick={() => {
+              if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
+                window.history.back();
+              } else {
+                setView('store');
+              }
+            }}
+            className="text-xs font-bold mb-4 flex items-center gap-1 hover:text-brass cursor-pointer"
+          >
+            ‹ Back to shopping
+          </button>
           {!currentUser ? (
             <div className="py-20 text-center">
               <button
