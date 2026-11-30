@@ -4036,31 +4036,32 @@ export default function App() {
           /* ================================================================= */
           /* DEDICATED ADMIN HEADER                                            */
           /* ================================================================= */
-          <div className="w-full max-w-[1400px] mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="w-full max-w-[1400px] mx-auto px-2 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-3 min-w-0">
             {/* Logo with Admin Console Badge */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 min-w-0">
               <button
                 onClick={() => {
                   setView('admin');
                   if (adminLoggedIn) setAdminTab('analytics');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="serif text-xl tracking-wide flex items-center gap-2 hover:opacity-90"
+                className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0"
               >
-                <svg width="28" height="28" viewBox="0 0 64 64" fill="none">
+                <svg width="24" height="24" className="sm:w-7 sm:h-7" viewBox="0 0 64 64" fill="none">
                   <circle cx="25" cy="32" r="16" stroke="#D6B98C" strokeWidth="3.2" />
                   <circle cx="39" cy="32" r="16" stroke="#F3EFE7" strokeWidth="3.2" />
                 </svg>
                 <span>Orayve</span>
               </button>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-widest bg-brass text-ink uppercase shadow-sm">
-                ADMIN CONSOLE
+              <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold tracking-wider sm:tracking-widest bg-brass text-ink uppercase shadow-sm shrink-0">
+                <span className="xs:hidden">ADMIN</span>
+                <span className="hidden xs:inline">ADMIN CONSOLE</span>
               </span>
               {adminLoggedIn && (
-                <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                <span className={`hidden md:inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
                   adminRole === 'SUPER_ADMIN' ? 'bg-amber-500/25 text-amber-300 border border-gold/50' : 'bg-blue-500/25 text-blue-200 border border-blue-400/50'
                 }`}>
-                  {adminRole === 'SUPER_ADMIN' ? '👑 Super Admin' : '👁️ Staff Viewer (Read-Only)'}
+                  {adminRole === 'SUPER_ADMIN' ? '👑 Super Admin' : '👁️ Staff Viewer'}
                 </span>
               )}
             </div>
@@ -4102,7 +4103,7 @@ export default function App() {
                 </div>
 
                 {/* Admin Right Controls */}
-                <div className="flex items-center gap-2.5 text-xs font-semibold">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs font-semibold shrink-0">
                   {/* Real-time Data Sync Status Pill */}
                   <button
                     onClick={() => {
@@ -4112,13 +4113,13 @@ export default function App() {
                       updateSyncTimestamp();
                       showToast('Database refreshed');
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-bone border border-brass/30 transition text-[11px] font-mono shadow-sm"
+                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-bone border border-brass/30 transition text-[10px] sm:text-[11px] font-mono shadow-sm shrink-0 cursor-pointer"
                     title="Click to refresh live data from database"
                   >
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span className="hidden sm:inline text-bone/60">Updated:</span>
-                    <span className="font-bold text-bone">{lastUpdatedTime}</span>
-                    <span className="text-bone/50 hover:text-bone ml-0.5">🔄</span>
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                    <span className="hidden md:inline text-bone/60">Updated:</span>
+                    <span className="font-bold text-bone hidden xs:inline">{lastUpdatedTime}</span>
+                    <span className="text-bone/80 hover:text-bone text-xs shrink-0">🔄</span>
                   </button>
 
                   {/* View Storefront Toggle */}
@@ -4135,17 +4136,18 @@ export default function App() {
                       }
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-[11px] sm:text-xs font-bold cursor-pointer"
+                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-[10px] sm:text-xs font-bold cursor-pointer shrink-0"
+                    title="Switch to customer storefront"
                   >
-                    <span>{view === 'admin' ? '🏪 Store' : '🛡️ Admin'}</span>
+                    <span>🏪</span><span className="hidden xs:inline"> Store</span>
                   </button>
 
-                  {/* Admin 3-Dot Overflow Menu */}
-                  <div className="relative">
+                  {/* Admin 3-Dot Overflow Menu - Always Visible & Fully Clickable */}
+                  <div className="relative shrink-0">
                     <button
                       onClick={() => setMenuOpen(!menuOpen)}
-                      aria-label="Admin options"
-                      className="w-9 h-9 rounded-full border border-brass/40 text-lg leading-none flex items-center justify-center hover:bg-white/10 transition text-bone"
+                      aria-label="Admin options menu"
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/50 bg-white/10 hover:bg-white/20 text-base sm:text-lg leading-none flex items-center justify-center transition text-bone font-bold shadow-xs shrink-0 cursor-pointer active:scale-95"
                     >
                       ⋮
                     </button>
@@ -4153,11 +4155,13 @@ export default function App() {
                     {menuOpen && (
                       <>
                         <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}></div>
-                        <div className="absolute right-0 top-11 z-50 w-60 bg-white text-ink rounded-xl shadow-2xl border border-ink/10 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                        <div className="absolute right-0 top-10 sm:top-11 z-50 w-64 max-h-[85vh] overflow-y-auto bg-white text-ink rounded-xl shadow-2xl border border-ink/10 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                           <div className="px-4 py-2.5 border-b text-xs bg-ink text-bone">
                             <span className="text-[10px] tracking-wider uppercase text-brass font-bold block">Authenticated As</span>
-                            <b className="block text-sm">Super Admin</b>
-                            <p className="text-bone/60 text-[10px]">Neon DB Connected</p>
+                            <b className="block text-sm">{adminName || (adminRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Staff Viewer')}</b>
+                            <p className="text-bone/60 text-[10px] flex items-center gap-1 mt-0.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Neon DB Connected
+                            </p>
                           </div>
 
                           <button
@@ -4165,8 +4169,9 @@ export default function App() {
                               setMenuOpen(false);
                               setView('admin');
                               setAdminTab('analytics');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold flex items-center justify-between"
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'analytics' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
                             <span>📊 Analytics Dashboard</span>
                           </button>
@@ -4176,8 +4181,9 @@ export default function App() {
                               setMenuOpen(false);
                               setView('admin');
                               setAdminTab('orders');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold flex items-center justify-between"
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'orders' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
                             <span>📦 Live Orders</span>
                             <span className="bg-brass text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{orders.length}</span>
@@ -4188,10 +4194,25 @@ export default function App() {
                               setMenuOpen(false);
                               setView('admin');
                               setAdminTab('products');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'products' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            🏷️ Product &amp; Stock Manager
+                            <span>🏷️ Product &amp; Stock Manager</span>
+                            <span className="bg-ink/10 text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{products.length}</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setView('admin');
+                              setAdminTab('categories');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'categories' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                          >
+                            <span>🗂️ Categories</span>
+                            <span className="bg-ink/10 text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{categories.length}</span>
                           </button>
 
                           <button
@@ -4199,10 +4220,24 @@ export default function App() {
                               setMenuOpen(false);
                               setView('admin');
                               setAdminTab('users');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'users' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            👥 Customer Directory ({users.length})
+                            <span>👥 Customer Directory</span>
+                            <span className="bg-ink/10 text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{users.length}</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setView('admin');
+                              setAdminTab('wallets');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'wallets' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                          >
+                            <span>💳 Aura Wallets &amp; Points</span>
                           </button>
 
                           <button
@@ -4210,19 +4245,40 @@ export default function App() {
                               setMenuOpen(false);
                               setView('admin');
                               setAdminTab('coupons');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'coupons' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            🎟️ Discount Coupons
+                            <span>🎟️ Discount Coupons</span>
                           </button>
+
+                          {adminRole === 'SUPER_ADMIN' && (
+                            <button
+                              onClick={() => {
+                                setMenuOpen(false);
+                                setView('admin');
+                                setAdminTab('feedbacks');
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'feedbacks' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                            >
+                              <span>📢 Guestbook Feedbacks</span>
+                              {adminFeedbacks.length > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-brass text-ink text-[10px] font-bold">
+                                  {adminFeedbacks.length}
+                                </span>
+                              )}
+                            </button>
+                          )}
 
                           <button
                             onClick={() => {
                               setMenuOpen(false);
                               setView('admin');
                               setAdminTab('notifications');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold flex items-center justify-between"
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'notifications' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
                             <span>🔔 Audit &amp; Settlement Logs</span>
                             {adminNotifications.length > 0 && (
@@ -4231,6 +4287,20 @@ export default function App() {
                               </span>
                             )}
                           </button>
+
+                          {adminRole === 'SUPER_ADMIN' && (
+                            <button
+                              onClick={() => {
+                                setMenuOpen(false);
+                                setView('admin');
+                                setAdminTab('staff');
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'staff' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                            >
+                              <span>🛡️ Admins &amp; Staff Roles</span>
+                            </button>
+                          )}
 
                           <button
                             onClick={() => {
@@ -4241,19 +4311,21 @@ export default function App() {
                               updateSyncTimestamp();
                               showToast('Database synchronized');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold border-t border-ink/5"
+                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold border-t border-ink/5 flex items-center gap-1.5"
                           >
-                            🔄 Sync Database Now
+                            <span>🔄</span>
+                            <span>Sync Database Now</span>
                           </button>
 
                           <button
                             onClick={() => {
                               setMenuOpen(false);
                               setView(view === 'admin' ? 'store' : 'admin');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold flex items-center gap-1.5"
                           >
-                            {view === 'admin' ? '🏪 Switch to Storefront' : '🛡️ Open Admin Console'}
+                            <span>{view === 'admin' ? '🏪 Switch to Storefront' : '🛡️ Open Admin Console'}</span>
                           </button>
 
                           <div className="border-t border-ink/10">
@@ -7604,7 +7676,7 @@ export default function App() {
       {/* ADMIN CONSOLE VIEW                                                   */}
       {/* ==================================================================== */}
       {view === 'admin' && (
-        <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 min-w-0">
+        <main className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 py-3.5 sm:py-8 flex-1 min-w-0">
           {!adminLoggedIn ? (
             <div className="min-h-[65vh] flex items-center justify-center p-4">
               <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl border border-brass/40 text-left relative">
@@ -7900,27 +7972,27 @@ export default function App() {
           ) : (
             <div>
               {/* Admin Nav Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
                 <div>
-                  <h1 className="serif text-2xl sm:text-3xl font-bold flex flex-wrap items-center gap-3">
+                  <h1 className="serif text-xl sm:text-3xl font-bold flex flex-wrap items-center gap-2 sm:gap-3">
                     Admin Console
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Neon DB Live
+                    <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse"></span> Neon DB Live
                     </span>
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider ${
                       adminRole === 'SUPER_ADMIN' ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
                     }`}>
                       <span>{adminRole === 'SUPER_ADMIN' ? '👑' : '👁️'}</span>
-                      <span>{adminRole === 'SUPER_ADMIN' ? 'Super Admin (Full CRUD)' : 'Staff Viewer (Read-Only)'}</span>
+                      <span>{adminRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Staff Viewer'}</span>
                     </span>
                   </h1>
-                  <p className="text-xs text-ink/60 mt-1">
+                  <p className="text-[11px] sm:text-xs text-ink/60 mt-0.5 sm:mt-1">
                     Logged in as <b className="text-ink">{adminName}</b> ({adminRole === 'SUPER_ADMIN' ? 'Master Authority' : 'Restricted Read-Only Access'})
                   </p>
                 </div>
 
                 {/* Horizontal Scrollable Tabs Container for Mobile & Tablet */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none w-full md:w-auto">
+                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 pt-0.5 scrollbar-none w-full md:w-auto overscroll-x-contain -mx-1 px-1 sm:mx-0 sm:px-0">
                   <button
                     onClick={() => {
                       refreshLiveOrders();
@@ -7931,30 +8003,45 @@ export default function App() {
                       updateSyncTimestamp();
                       showToast('Database synchronized');
                     }}
-                    className="px-3.5 py-2 rounded-lg bg-white border border-ink/20 text-xs font-bold hover:bg-bone transition flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white border border-ink/15 text-xs font-bold hover:bg-bone transition flex items-center gap-1 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
                     title="Sync latest records from Neon DB"
                   >
-                    <span>🔄</span> <span className="hidden sm:inline">Sync DB</span>
+                    <span>🔄</span> <span className="hidden xs:inline">Sync DB</span>
                   </button>
                   {[
-                    'analytics', 'orders', 'products', 'categories', 'users', 'wallets', 'coupons', 'notifications',
-                    ...(adminRole === 'SUPER_ADMIN' ? ['feedbacks', 'staff'] : [])
-                  ].map(tab => (
+                    ['analytics', '📊 Analytics'],
+                    ['orders', `📦 Orders (${orders.length})`],
+                    ['products', `🏷️ Products (${products.length})`],
+                    ['categories', `🗂️ Categories (${categories.length})`],
+                    ['users', `👥 Customers (${users.length})`],
+                    ['wallets', '💳 Wallets'],
+                    ['coupons', '🎟️ Coupons'],
+                    ['notifications', `🔔 Logs (${adminNotifications.length})`],
+                    ...(adminRole === 'SUPER_ADMIN' ? [
+                      ['feedbacks', `📢 Feedbacks (${adminFeedbacks.length})`],
+                      ['staff', '🛡️ Admins']
+                    ] : [])
+                  ].map(([tab, label]) => (
                     <button
                       key={tab}
-                      onClick={() => setAdminTab(tab)}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-bold capitalize transition hover:scale-[1.02] cursor-pointer whitespace-nowrap shrink-0 ${
-                        adminTab === tab ? 'bg-ink text-bone shadow' : 'bg-white border border-ink/15 hover:bg-bone hover:border-brass/40'
+                      onClick={() => {
+                        setAdminTab(tab);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1 ${
+                        adminTab === tab
+                          ? 'bg-ink text-bone shadow-md ring-2 ring-gold/60 scale-[1.02]'
+                          : 'bg-white text-ink/80 border border-ink/15 hover:bg-bone hover:border-gold/40'
                       }`}
                     >
-                      {tab === 'wallets' ? '💳 Wallets' : tab === 'notifications' ? `🔔 Notifications (${adminNotifications.length})` : tab === 'feedbacks' ? `📢 Feedbacks (${adminFeedbacks.length})` : tab === 'staff' ? '🛡️ Admins' : tab} {tab === 'orders' ? `(${orders.length})` : tab === 'users' ? `(${users.length})` : ''}
+                      {label}
                     </button>
                   ))}
                   <button
                     onClick={handleAdminLogout}
-                    className="px-3.5 py-2 rounded-lg text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Sign out
+                    <span>⎋</span> <span className="hidden xs:inline">Sign out</span>
                   </button>
                 </div>
               </div>
@@ -7987,21 +8074,34 @@ export default function App() {
                 const catStats = Object.values(catMap).sort((a, b) => b.rev - a.rev);
 
                 return (
-                  <div className="space-y-6">
+                  <div className="space-y-4 sm:space-y-6">
                     {/* KPI Cards */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                       {[
-                        { lbl: 'Total Revenue', val: inr(totalRev), sub: 'Gross revenue from live orders' },
-                        { lbl: 'Total Orders', val: totalOrders, sub: 'Stored in Neon PostgreSQL' },
-                        { lbl: 'Units Sold', val: totalUnitsSold, sub: 'Real-time inventory deduction' },
-                        { lbl: 'Average Order Value (AOV)', val: inr(avgOrderValue), sub: 'Per customer transaction' },
-                        { lbl: 'Live Products', val: products.length, sub: `${products.reduce((s, p) => s + (p.v?.length || 0), 0)} SKU variants active` },
-                        { lbl: 'Low Stock SKUs (≤10)', val: lowStockList.length, sub: `${outOfStockList.length} out of stock`, alert: lowStockList.length > 0 },
+                        { icon: '💰', lbl: 'Total Revenue', val: inr(totalRev), sub: 'Gross revenue from live orders' },
+                        { icon: '📦', lbl: 'Total Orders', val: totalOrders, sub: 'Stored in Neon PostgreSQL' },
+                        { icon: '🏷️', lbl: 'Units Sold', val: totalUnitsSold, sub: 'Real-time inventory deduction' },
+                        { icon: '💳', lbl: 'Avg Order Value', val: inr(avgOrderValue), sub: 'Per customer transaction' },
+                        { icon: '🛍️', lbl: 'Live Products', val: products.length, sub: `${products.reduce((s, p) => s + (p.v?.length || 0), 0)} SKU variants active` },
+                        { icon: '⚠️', lbl: 'Low Stock SKUs', val: lowStockList.length, sub: `${outOfStockList.length} out of stock`, alert: lowStockList.length > 0 },
                       ].map(kpi => (
-                        <div key={kpi.lbl} className={`bg-white p-5 rounded-xl border shadow-sm hover:scale-[1.02] hover:bg-amber-50/25 hover:border-brass/50 hover:shadow-md transition-all duration-200 cursor-pointer ${kpi.alert ? 'border-amber-300 bg-amber-50/20' : 'border-ink/10'}`}>
-                          <p className="text-xs text-ink/60 font-semibold">{kpi.lbl}</p>
-                          <p className="text-2xl font-bold mt-1 text-ink">{kpi.val}</p>
-                          <p className="text-[11px] text-ink/50 mt-1">{kpi.sub}</p>
+                        <div
+                          key={kpi.lbl}
+                          className={`bg-white p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border shadow-xs hover:scale-[1.02] hover:border-brass/50 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+                            kpi.alert ? 'border-amber-300 bg-amber-50/25' : 'border-ink/10'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              <span className="text-sm sm:text-base">{kpi.icon}</span>
+                              {kpi.alert && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-200/80 text-amber-900 uppercase">Alert</span>
+                              )}
+                            </div>
+                            <p className="text-[11px] sm:text-xs text-ink/60 font-bold truncate">{kpi.lbl}</p>
+                            <p className="text-lg sm:text-2xl font-black mt-0.5 text-ink truncate font-mono">{kpi.val}</p>
+                          </div>
+                          <p className="text-[10px] sm:text-[11px] text-ink/50 mt-1 line-clamp-1 border-t border-ink/5 pt-1">{kpi.sub}</p>
                         </div>
                       ))}
                     </div>
@@ -8077,18 +8177,18 @@ export default function App() {
                 return (
                   <div className="space-y-4">
                     {/* Orders Filter & Search Toolbar */}
-                    <div className="bg-white p-4 rounded-xl border border-ink/10 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="bg-white p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-ink/10 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
                         <input
                           value={adminOrderSearch}
                           onChange={e => setAdminOrderSearch(e.target.value)}
                           placeholder="Search Order ID, Customer, Mobile..."
-                          className="text-xs w-72 max-w-full font-medium"
+                          className="text-xs w-full sm:w-72 max-w-full font-medium py-2 px-3 rounded-lg border border-ink/15"
                         />
                         <select
                           value={adminOrderFilter}
                           onChange={e => setAdminOrderFilter(e.target.value)}
-                          className="text-xs font-semibold cursor-pointer"
+                          className="text-xs font-semibold cursor-pointer w-full sm:w-auto py-2 px-3 rounded-lg border border-ink/15"
                         >
                           <option value="ALL">All Statuses ({orders.length})</option>
                           {STAT.map((s, idx) => (
@@ -8096,14 +8196,14 @@ export default function App() {
                           ))}
                         </select>
                       </div>
-                      <div className="text-xs text-ink/60 font-semibold">
+                      <div className="text-[11px] sm:text-xs text-ink/60 font-semibold">
                         Showing {filteredOrders.length} of {orders.length} orders
                       </div>
                     </div>
 
                     {/* Orders List */}
                     {filteredOrders.length ? (
-                      <div className="space-y-4">
+                      <div className="space-y-3 sm:space-y-4">
                         {filteredOrders.map(o => {
                           const addr = o.addr || {};
                           const customerName = addr.name || 'Valued Customer';
@@ -8116,26 +8216,26 @@ export default function App() {
                           ].filter(Boolean).join(', ');
 
                           return (
-                            <div key={o.id} className="bg-white rounded-xl border border-ink/10 p-5 shadow-sm space-y-4">
+                            <div key={o.id} className="bg-white rounded-xl sm:rounded-2xl border border-ink/10 p-3.5 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
                               {/* Order Top Bar */}
-                              <div className="flex flex-wrap justify-between items-center gap-3 pb-3 border-b border-ink/10">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 sm:pb-3 border-b border-ink/10">
                                 <div>
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                     <b className="text-sm font-bold text-ink">{o.id}</b>
-                                    <span className="text-[11px] text-ink/50 bg-bone px-2 py-0.5 rounded border border-ink/10 font-mono">
+                                    <span className="text-[10px] sm:text-[11px] text-ink/50 bg-bone px-1.5 sm:px-2 py-0.5 rounded border border-ink/10 font-mono">
                                       {o.inv || 'INV-TAX'}
                                     </span>
-                                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
+                                    <span className="text-[9px] sm:text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 sm:px-2 py-0.5 rounded">
                                       PAID ({o.pay || 'PREPAID'})
                                     </span>
                                   </div>
-                                  <p className="text-xs text-ink/60 mt-0.5">{o.at}</p>
+                                  <p className="text-[11px] sm:text-xs text-ink/60 mt-0.5">{o.at}</p>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-2.5">
+                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
                                   <button
                                     onClick={() => setInvoiceModalOrder(o)}
-                                    className="px-3 py-1.5 rounded-lg bg-bone border border-brass/40 text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs"
+                                    className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-bone border border-brass/40 text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs cursor-pointer"
                                   >
                                     🧾 Tax Invoice
                                   </button>
