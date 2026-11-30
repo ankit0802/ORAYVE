@@ -400,6 +400,103 @@ const INFO = {
 const inr = n => '₹' + Number(n).toLocaleString('en-IN');
 const FB = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#2E2B26"/><circle cx="1.8" cy="1.5" r=".6" fill="none" stroke="#D6B98C" stroke-width=".08"/><circle cx="2.2" cy="1.5" r=".6" fill="none" stroke="#F3EFE7" stroke-width=".08"/></svg>');
 
+const FEEDBACK_CATEGORIES = [
+  'Overall Shopping Experience',
+  'Design & Visual Elegance',
+  'Mobile UI & Smoothness',
+  'Product Curation & Quality',
+  'Doorstep Swap & Transit Journey',
+  'Feature Suggestion'
+];
+
+/**
+ * CustomSelect — Luxury Floating Dropdown Component
+ * Prevents OS native full-screen takeover on mobile devices while matching
+ * ORAYVE's dark/light luxury atelier aesthetic with smooth animations & click-outside dismiss.
+ */
+function CustomSelect({
+  value,
+  onChange,
+  options = [],
+  placeholder = 'Select option...',
+  dark = false,
+  className = ''
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const normalizedOptions = options.map(opt =>
+    typeof opt === 'object' && opt !== null ? opt : { value: opt, label: opt }
+  );
+
+  const selectedOpt = normalizedOptions.find(o => o.value === value);
+  const displayLabel = selectedOpt ? selectedOpt.label : (value || placeholder);
+
+  return (
+    <div className={`relative ${className}`}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(prev => !prev)}
+        className={`w-full px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer text-left ${
+          dark
+            ? 'bg-white/10 border-brass/30 text-bone hover:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold'
+            : 'bg-white border-ink/20 text-ink hover:border-brass/70 focus:outline-none focus:ring-1 focus:ring-brass'
+        }`}
+      >
+        <span className="truncate pr-2 font-medium">{displayLabel}</span>
+        <span className={`text-[10px] shrink-0 font-bold ${dark ? 'text-gold/70' : 'text-ink/50'}`}>
+          {isOpen ? '▲' : '▼'}
+        </span>
+      </button>
+
+      {isOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setIsOpen(false)}
+          />
+          <div
+            className={`absolute left-0 right-0 top-full mt-1.5 max-h-56 overflow-y-auto rounded-xl shadow-2xl border py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 ${
+              dark
+                ? 'bg-[#181624] border-brass/50 text-bone'
+                : 'bg-white border-ink/20 text-ink'
+            }`}
+          >
+            {normalizedOptions.map(opt => {
+              const isSelected = opt.value === value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className={`w-full px-3.5 py-2 text-xs text-left flex items-center justify-between transition cursor-pointer ${
+                    dark
+                      ? isSelected
+                        ? 'bg-gold/15 font-bold text-gold'
+                        : 'text-bone/85 hover:bg-white/10'
+                      : isSelected
+                        ? 'bg-amber-50 font-bold text-ink border-l-2 border-brass'
+                        : 'text-ink/80 hover:bg-bone'
+                  }`}
+                >
+                  <span className="truncate pr-2">{opt.label}</span>
+                  {isSelected && (
+                    <span className={`font-bold text-xs shrink-0 ${dark ? 'text-gold' : 'text-brass'}`}>
+                      ✓
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function imgUrl(v) {
   if (!v || !v.photo) return FB;
   if (/^(http|data:)/.test(v.photo)) return v.photo;
@@ -761,9 +858,14 @@ export default function App() {
   const [visitorCount, setVisitorCount] = useState(() => {
     try {
       const saved = localStorage.getItem('orv_visitors');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.total === 'number' && parsed.total < 10000) {
+          return parsed;
+        }
+      }
     } catch {}
-    return { total: 14820, unique: 8940, live: 1 };
+    return { total: 1, unique: 1, live: 1 };
   });
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [feedbackRating, setFeedbackRating] = useState(5);
@@ -1651,9 +1753,9 @@ export default function App() {
         const data = await res.json();
         if (data.success && data.data) {
           const updated = {
-            total: Number(data.data.totalVisits) || 14820,
-            unique: Number(data.data.uniqueVisitors) || 8940,
-            live: Number(data.data.liveActiveCount) || 1
+            total: Math.max(1, Number(data.data.totalVisits) || 1),
+            unique: Math.max(1, Number(data.data.uniqueVisitors) || 1),
+            live: Math.max(1, Number(data.data.liveActiveCount) || 1)
           };
           setVisitorCount(updated);
           localStorage.setItem('orv_visitors', JSON.stringify(updated));
@@ -9686,7 +9788,7 @@ export default function App() {
                       <span className="text-[10px] uppercase tracking-wider font-extrabold text-ink/50 block">Lifetime Footfall</span>
                       <div className="my-1">
                         <span className="text-xl sm:text-2xl font-black text-ink font-mono block">
-                          {(visitorCount.total || 14820).toLocaleString('en-IN')}
+                          {(visitorCount.total || 1).toLocaleString('en-IN')}
                         </span>
                         <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
                           <span>↑</span> Stored permanently in Neon DB
@@ -10204,7 +10306,7 @@ export default function App() {
                   <span>LIVE ATELIER COUNTER</span>
                 </div>
                 <span className="text-bone/85 text-xs sm:text-sm font-medium">
-                  <strong className="text-gold font-bold font-mono text-sm sm:text-base">{(visitorCount.total || 14820).toLocaleString('en-IN')}</strong> Patrons &amp; Global Visitors
+                  <strong className="text-gold font-bold font-mono text-sm sm:text-base">{(visitorCount.total || 1).toLocaleString('en-IN')}</strong> Patrons &amp; Global Visitors
                 </span>
                 <span className="hidden sm:inline text-bone/30">✦</span>
                 <span className="text-emerald-300/90 text-xs sm:text-sm font-medium flex items-center gap-1.5 font-mono">
@@ -12028,19 +12130,20 @@ export default function App() {
                   <label className="block text-[11px] font-bold text-ink/80 mb-1">
                     Reason for Cancellation *
                   </label>
-                  <select
+                  <CustomSelect
                     value={cancelReason}
-                    onChange={e => setCancelReason(e.target.value)}
-                    className="w-full text-xs font-medium"
-                  >
-                    <option value="Found a better price elsewhere">Found a better price elsewhere</option>
-                    <option value="Ordered by mistake / Duplicate order">Ordered by mistake / Duplicate order</option>
-                    <option value="Incorrect delivery address or contact number">Incorrect delivery address or contact number</option>
-                    <option value="Want to change colorway or size variant">Want to change colorway or size variant</option>
-                    <option value="Delivery timeframe too late">Delivery timeframe too late</option>
-                    <option value="Payment issue / changed payment method">Payment issue / changed payment method</option>
-                    <option value="Other">Other reason</option>
-                  </select>
+                    onChange={setCancelReason}
+                    options={[
+                      'Found a better price elsewhere',
+                      'Ordered by mistake / Duplicate order',
+                      'Incorrect delivery address or contact number',
+                      'Want to change colorway or size variant',
+                      'Delivery timeframe too late',
+                      'Payment issue / changed payment method',
+                      'Other reason'
+                    ]}
+                    dark={false}
+                  />
                 </div>
 
                 <div>
@@ -12325,20 +12428,21 @@ export default function App() {
                   <label className="block text-[11px] font-bold text-ink/80 mb-1">
                     Reason for {returnModalType === 'REPLACE' ? 'Replacement' : 'Return'} *
                   </label>
-                  <select
+                  <CustomSelect
                     value={returnReason}
-                    onChange={e => setReturnReason(e.target.value)}
-                    className="w-full text-xs font-medium"
-                  >
-                    <option value="Size / Dimension not suitable">Size / Dimension not suitable</option>
-                    <option value="Defective, scratched, or damaged product">Defective, scratched, or damaged product</option>
-                    <option value="Color or finish differs from website photos">Color or finish differs from website photos</option>
-                    <option value="Wrong item or missing accessories">Wrong item or missing accessories</option>
-                    <option value="Quality / leather aroma not meeting expectations">Quality / leather aroma not meeting expectations</option>
-                    <option value="Exchange for another colorway / size">Exchange for another colorway / size</option>
-                    <option value="Delayed delivery / No longer needed">Delayed delivery / No longer needed</option>
-                    <option value="Other">Other</option>
-                  </select>
+                    onChange={setReturnReason}
+                    options={[
+                      'Size / Dimension not suitable',
+                      'Defective, scratched, or damaged product',
+                      'Color or finish differs from website photos',
+                      'Wrong item or missing accessories',
+                      'Quality / leather aroma not meeting expectations',
+                      'Exchange for another colorway / size',
+                      'Delayed delivery / No longer needed',
+                      'Other'
+                    ]}
+                    dark={false}
+                  />
                 </div>
 
                 {/* Condition of Item */}
@@ -13583,17 +13687,18 @@ export default function App() {
             <form onSubmit={handleSubmitWarrantyClaim} className="space-y-3 text-xs">
               <div>
                 <label className="text-bone/70 block mb-1 font-bold">Select Warranty Service Type</label>
-                <select
+                <CustomSelect
                   value={warrantyClaimReason}
-                  onChange={e => setWarrantyClaimReason(e.target.value)}
-                  className="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-bone focus:outline-none focus:border-gold"
-                >
-                  <option value="Artisan Polishing & Refurbishment">Artisan Polishing & Refurbishment</option>
-                  <option value="Clasp / Fastener Adjustment">Clasp / Fastener Adjustment</option>
-                  <option value="Anti-Tarnish Protective Re-Coating">Anti-Tarnish Protective Re-Coating</option>
-                  <option value="Stone / Gem Setting Tightening">Stone / Gem Setting Tightening</option>
-                  <option value="Leather Conditioning & Stitch Care">Leather Conditioning & Stitch Care</option>
-                </select>
+                  onChange={setWarrantyClaimReason}
+                  options={[
+                    'Artisan Polishing & Refurbishment',
+                    'Clasp / Fastener Adjustment',
+                    'Anti-Tarnish Protective Re-Coating',
+                    'Stone / Gem Setting Tightening',
+                    'Leather Conditioning & Stitch Care'
+                  ]}
+                  dark={true}
+                />
               </div>
 
               <div>
@@ -13797,16 +13902,17 @@ export default function App() {
               {/* Swap Reason */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-ink block">Reason for Doorstep Swap</label>
-                <select
+                <CustomSelect
                   value={swapReason}
-                  onChange={e => setSwapReason(e.target.value)}
-                  className="w-full bg-bone/50 border border-ink/20 rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-purple-600"
-                >
-                  <option value="Prefer different colorway / size">Prefer different colorway / size</option>
-                  <option value="Gift exchange for recipient preference">Gift exchange for recipient preference</option>
-                  <option value="Upgraded atelier silhouette preference">Upgraded atelier silhouette preference</option>
-                  <option value="Dimension adjustment for fit">Dimension adjustment for fit</option>
-                </select>
+                  onChange={setSwapReason}
+                  options={[
+                    'Prefer different colorway / size',
+                    'Gift exchange for recipient preference',
+                    'Upgraded atelier silhouette preference',
+                    'Dimension adjustment for fit'
+                  ]}
+                  dark={false}
+                />
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-xl bg-bone border border-ink/10">
@@ -14159,18 +14265,12 @@ export default function App() {
                   </div>
                   <div>
                     <label className="text-[10px] uppercase font-bold text-bone/60 block mb-1">Feedback Area</label>
-                    <select
+                    <CustomSelect
                       value={feedbackCategory}
-                      onChange={(e) => setFeedbackCategory(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#15141F] border border-brass/30 text-bone text-xs focus:outline-none focus:ring-1 focus:ring-gold cursor-pointer"
-                    >
-                      <option value="Overall Shopping Experience">Overall Shopping Experience</option>
-                      <option value="Design & Visual Elegance">Design &amp; Visual Elegance</option>
-                      <option value="Mobile UI & Smoothness">Mobile UI &amp; Smoothness</option>
-                      <option value="Product Curation & Quality">Product Curation &amp; Quality</option>
-                      <option value="Doorstep Swap & Transit Journey">Doorstep Swap &amp; Transit Journey</option>
-                      <option value="Feature Suggestion">Feature Suggestion</option>
-                    </select>
+                      onChange={setFeedbackCategory}
+                      options={FEEDBACK_CATEGORIES}
+                      dark={true}
+                    />
                   </div>
                 </div>
 

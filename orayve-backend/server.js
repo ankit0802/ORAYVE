@@ -1713,8 +1713,8 @@ app.post('/api/analytics/visit', async (req, res) => {
   const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
   const ipHash = crypto.createHash('md5').update(String(ip)).digest('hex').substring(0, 16);
 
-  let totalVisits = 14820;
-  let uniqueVisitors = 8940;
+  let totalVisits = 1;
+  let uniqueVisitors = 1;
   let liveActiveCount = 1;
 
   if (pool) {
@@ -1774,8 +1774,8 @@ app.post('/api/analytics/visit', async (req, res) => {
 
 // GET /api/analytics/visitors (Fetch current visitor counts and live active patrons)
 app.get('/api/analytics/visitors', async (req, res) => {
-  let totalVisits = 14820;
-  let uniqueVisitors = 8940;
+  let totalVisits = 1;
+  let uniqueVisitors = 1;
   let liveActiveCount = 1;
   let recentSessions = [];
 
@@ -1898,7 +1898,7 @@ app.get('/api/admin/feedbacks', guardSuperAdminWrite, async (req, res) => {
   try {
     let feedbacks = [];
     let totalCount = 0;
-    let avgRating = 5.0;
+    let avgRating = 0;
     let ratingDist = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     let mediaCount = 0;
 

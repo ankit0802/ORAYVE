@@ -301,14 +301,14 @@ export async function initDatabase() {
 
       CREATE TABLE IF NOT EXISTS public.visitor_counters (
         id VARCHAR(50) PRIMARY KEY,
-        total_visits BIGINT DEFAULT 14820,
-        unique_visitors BIGINT DEFAULT 8940,
+        total_visits BIGINT DEFAULT 1,
+        unique_visitors BIGINT DEFAULT 1,
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
 
       INSERT INTO public.visitor_counters (id, total_visits, unique_visitors)
-      VALUES ('global_storefront', 14820, 8940)
+      VALUES ('global_storefront', 1, 1)
       ON CONFLICT (id) DO NOTHING;
 
       CREATE TABLE IF NOT EXISTS public.visitor_sessions (
