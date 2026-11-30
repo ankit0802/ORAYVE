@@ -1556,6 +1556,14 @@ export default function App() {
     buildNavUrl
   ]);
 
+  // Always ensure each view transition, checkout step, product opening, and pagination starts from top of screen
+  useEffect(() => {
+    if (isPopNavigatingRef.current && window.history.state?.view === 'store' && window.history.state?.scrollY > 0) {
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [view, detailProduct?.id, checkoutStep, currentPage]);
+
   // Audio effect: Pleasant luxury chime on order placement
   const playOrderSuccessSound = () => {
     try {
@@ -4984,7 +4992,7 @@ export default function App() {
                             setSelectedCat(c.name);
                             setSearchQuery('');
                             setCurrentPage(1);
-                            window.scrollTo({ top: 380, behavior: 'smooth' });
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                           className="ocard"
                           aria-label={`${c.name} offers`}
@@ -5480,9 +5488,9 @@ export default function App() {
                   disabled={currentPage === 1}
                   onClick={() => {
                     setCurrentPage(p => Math.max(1, p - 1));
-                    window.scrollTo({ top: 380, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
-                  className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40 hover:bg-bone transition"
+                  className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40 hover:bg-bone transition cursor-pointer"
                 >
                   ‹ Prev
                 </button>
@@ -5491,9 +5499,9 @@ export default function App() {
                   disabled={currentPage === totalPages}
                   onClick={() => {
                     setCurrentPage(p => Math.min(totalPages, p + 1));
-                    window.scrollTo({ top: 380, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
-                  className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40 hover:bg-bone transition"
+                  className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40 hover:bg-bone transition cursor-pointer"
                 >
                   Next ›
                 </button>
@@ -5532,7 +5540,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink/15 bg-white text-xs font-bold text-ink hover:bg-brass/20 hover:border-brass transition shadow-2xs group cursor-pointer"
               >
                 <span className="transition-transform group-hover:-translate-x-1 font-mono text-sm">←</span>
-                <span>{navReturnView === 'orders' ? 'Back to My Orders' : navReturnView === 'admin' ? 'Back to Admin Orders' : 'Back to Storefront'}</span>
+                <span>{navReturnView === 'cart' ? 'Back to Bag' : navReturnView === 'orders' ? 'Back to My Orders' : navReturnView === 'admin' ? 'Back to Admin Orders' : 'Back to Storefront'}</span>
               </button>
               <div className="text-[11px] text-ink/60 font-medium truncate max-w-[260px] sm:max-w-md">
                 <span className="text-ink/40 font-mono">ORAYVE / </span>
@@ -6201,7 +6209,7 @@ export default function App() {
       {/* CART / BAG VIEW                                                      */}
       {/* ==================================================================== */}
       {view === 'cart' && (
-        <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0">
+        <main className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0 overflow-x-hidden">
           <button
             onClick={() => {
               if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
@@ -6215,38 +6223,73 @@ export default function App() {
             ‹ Back to shopping
           </button>
           
-          <h1 className="serif text-2xl font-bold mb-4">Your Bag ({cartSummary.count})</h1>
+          <h1 className="serif text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-ink">
+            Your Bag ({cartSummary.count})
+          </h1>
+
+          {/* AI Curated Look Bundle Privilege Banner if 3+ items or combo */}
+          {cart.length >= 3 && (
+            <div className="w-full min-w-0 max-w-full rounded-xl bg-gradient-to-r from-purple-950/20 via-amber-950/15 to-purple-950/20 border border-gold/40 p-2.5 sm:p-3 text-ink flex items-center justify-between gap-2 shadow-2xs mb-3.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base sm:text-lg shrink-0">✨</span>
+                <div className="min-w-0">
+                  <p className="font-bold text-xs text-ink truncate">Atelier Curated Look Active</p>
+                  <p className="text-[10px] sm:text-[11px] text-ink/70 truncate">Multi-piece ensemble matching privilege applied to your bag</p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-gold/25 text-amber-900 border border-gold/50 text-[9px] sm:text-[10px] font-black shrink-0 uppercase tracking-wider">
+                15% Bundle
+              </span>
+            </div>
+          )}
 
           {cartSummary.items.length > 0 ? (
-            <div className="grid lg:grid-cols-3 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start w-full min-w-0 max-w-full">
               
               {/* Items List */}
-              <div className="lg:col-span-2 space-y-3">
+              <div className="lg:col-span-2 space-y-3 w-full min-w-0 max-w-full">
                 {cartSummary.items.map(({ p, v, q }) => (
-                  <div key={v.id} className="bg-white p-3 rounded-xl border border-ink/10 flex gap-3 shadow-sm">
-                    <div className="w-20 h-20 rounded-lg overflow-hidden shrink-0 bg-ink">
+                  <div key={v.id} className="bg-white p-3 sm:p-4 rounded-xl border border-ink/10 flex gap-3 shadow-sm w-full min-w-0 max-w-full overflow-hidden">
+                    {/* Clickable Product Thumbnail */}
+                    <div 
+                      onClick={() => openProduct(p.id, 'cart')}
+                      className="w-18 h-18 sm:w-20 sm:h-20 rounded-lg overflow-hidden shrink-0 bg-ink cursor-pointer hover:opacity-90 transition group"
+                      title="View product details"
+                    >
                       <img
                         src={imgUrl(v)}
                         alt={p.title}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         onError={e => { e.currentTarget.src = FB; }}
                       />
                     </div>
                     
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm truncate">{p.title}</p>
-                      <p className="text-xs text-ink/60">
-                        {v.color} · <b className="text-ink">{inr(v.price)}</b>{' '}
-                        <span className="line-through text-ink/40">{inr(v.mrp)}</span>{' '}
-                        <span className="text-emerald-700 font-semibold">{v.d}% off</span>
-                      </p>
+                    {/* Item Details */}
+                    <div className="flex-1 min-w-0 w-full flex flex-col justify-between">
+                      <div>
+                        <p 
+                          onClick={() => openProduct(p.id, 'cart')}
+                          className="font-semibold text-sm truncate text-ink hover:text-brass cursor-pointer transition"
+                          title="View product details"
+                        >
+                          {p.title}
+                        </p>
+                        <p className="text-xs text-ink/60 truncate mt-0.5">
+                          <span>{v.color}</span> · <b className="text-ink">{inr(v.price)}</b>{' '}
+                          <span className="line-through text-ink/40">{inr(v.mrp)}</span>{' '}
+                          <span className="text-emerald-700 font-semibold">{v.d}% off</span>
+                        </p>
+                      </div>
 
-                      <div className="flex items-center justify-between gap-2 mt-2">
-                        {renderStepper(p.id, v.id, q)}
-                        <span className="text-sm font-bold">{inr(v.price * q)}</span>
+                      {/* Stepper, Total & Remove Button (Responsive Row) */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-ink/5 w-full min-w-0">
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {renderStepper(p.id, v.id, q)}
+                          <span className="text-xs sm:text-sm font-bold text-ink whitespace-nowrap">{inr(v.price * q)}</span>
+                        </div>
                         <button
                           onClick={() => updateCartQty(p.id, v.id, -99)}
-                          className="text-rose-600 text-xs font-semibold hover:underline"
+                          className="text-rose-600 text-xs font-semibold hover:underline cursor-pointer py-0.5 px-1.5 rounded hover:bg-rose-50 transition"
                         >
                           Remove
                         </button>
@@ -6257,67 +6300,69 @@ export default function App() {
               </div>
 
               {/* Order Summary Sidebar */}
-              <div className="bg-white p-4 rounded-xl border border-ink/10 space-y-3 text-xs shadow-sm">
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <p className="font-bold text-xs text-ink flex items-center gap-1.5">
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-ink/10 space-y-3.5 text-xs shadow-sm w-full min-w-0 max-w-full overflow-hidden">
+                <div className="w-full min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 w-full min-w-0">
+                    <p className="font-bold text-xs text-ink flex items-center gap-1.5 shrink-0">
                       <span>🎟️</span> Promotional Voucher
                     </p>
-                    <span className="text-[10px] text-brass font-bold">WELCOME15 · ORAYVE200</span>
+                    <span className="text-[10px] text-brass font-bold tracking-tight break-all">
+                      WELCOME15 · ORAYVE200
+                    </span>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 w-full min-w-0">
                     <input
                       value={couponInput}
                       onChange={e => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="ENTER COUPON CODE..."
-                      className="flex-1 uppercase text-xs font-mono font-bold tracking-wider"
+                      placeholder="ENTER CODE..."
+                      className="flex-1 min-w-0 w-full uppercase text-xs font-mono font-bold tracking-wider px-3 py-2 border border-ink/20 rounded-xl focus:border-brass outline-none"
                     />
                     <button
                       onClick={() => applyCouponCode(couponInput)}
-                      className="px-5 py-2.5 rounded-xl bg-ink text-gold font-bold hover:bg-brass hover:text-ink transition shadow-sm shrink-0 text-xs"
+                      className="px-4 py-2 rounded-xl bg-ink text-gold font-bold hover:bg-brass hover:text-ink transition shadow-sm shrink-0 text-xs cursor-pointer"
                     >
                       Apply
                     </button>
                   </div>
                 </div>
 
-                <div className="border-t border-ink/10 pt-3 space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink/75">Bag Subtotal (Gross)</span>
-                    <span className="font-mono font-semibold">{inr(cartSummary.sub)}</span>
+                <div className="border-t border-ink/10 pt-3 space-y-2 w-full min-w-0">
+                  <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                    <span className="text-ink/75 truncate">Bag Subtotal (Gross)</span>
+                    <span className="font-mono font-semibold shrink-0">{inr(cartSummary.sub)}</span>
                   </div>
                   {cartSummary.disc > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-semibold">
-                      <span>Discount Voucher ({appliedCoupon})</span>
-                      <span className="font-mono">−{inr(cartSummary.disc)}</span>
+                    <div className="flex items-center justify-between gap-2 text-emerald-700 font-semibold w-full min-w-0">
+                      <span className="truncate">Discount Voucher ({appliedCoupon})</span>
+                      <span className="font-mono shrink-0">−{inr(cartSummary.disc)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-[11px] text-ink/70 pt-1 border-t border-ink/5">
-                    <span>Taxable Base Value</span>
-                    <span className="font-mono">{inr(cartSummary.taxableSubtotal)}</span>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-ink/70 pt-1 border-t border-ink/5 w-full min-w-0">
+                    <span className="truncate">Taxable Base Value</span>
+                    <span className="font-mono shrink-0">{inr(cartSummary.taxableSubtotal)}</span>
                   </div>
-                  <div className="flex justify-between text-[11px] text-brass font-medium">
-                    <span>Estimated GST (CGST + SGST)</span>
-                    <span className="font-mono font-bold">{inr(cartSummary.totalGst)}</span>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-brass font-medium w-full min-w-0">
+                    <span className="truncate">Estimated GST (CGST + SGST)</span>
+                    <span className="font-mono font-bold shrink-0">{inr(cartSummary.totalGst)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Express Insured Shipping</span>
-                    <span className="text-emerald-700 font-semibold">FREE</span>
+                  <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                    <span className="truncate">Express Insured Shipping</span>
+                    <span className="text-emerald-700 font-semibold shrink-0">FREE</span>
                   </div>
-                  <div className="flex justify-between text-base font-bold border-t border-ink/10 pt-2 text-ink">
-                    <span>Total (Incl. all taxes)</span>
-                    <span className="font-mono font-black">{inr(cartSummary.total)}</span>
+                  <div className="flex items-center justify-between gap-2 text-base font-bold border-t border-ink/10 pt-2 text-ink w-full min-w-0">
+                    <span className="truncate">Total (Incl. all taxes)</span>
+                    <span className="font-mono font-black shrink-0">{inr(cartSummary.total)}</span>
                   </div>
-                  <p className="text-[10px] text-ink/50 pt-1">
+                  <p className="text-[10px] text-ink/50 pt-1 leading-relaxed">
                     ✓ Official GST Tax Invoice with HSN &amp; CGST/SGST breakdown available on placement
                   </p>
                 </div>
 
                 <button
                   onClick={proceedToCheckout}
-                  className="w-full py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-sm transition shadow"
+                  className="w-full py-3 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-sm transition shadow-md cursor-pointer text-center block active:scale-[0.99]"
                 >
-                  Proceed to Checkout
+                  Proceed to Checkout →
                 </button>
               </div>
             </div>
@@ -10539,9 +10584,9 @@ export default function App() {
                     onClick={() => {
                       setSelectedCat(c.name);
                       setView('store');
-                      window.scrollTo({ top: 380, behavior: 'smooth' });
+                      window.scrollTo({ top: 0, behavior: 'instant' });
                     }}
-                    className="block text-left text-bone/75 hover:text-gold transition"
+                    className="block text-left text-bone/75 hover:text-gold transition cursor-pointer"
                   >
                     {c.name}
                   </button>
@@ -10550,9 +10595,9 @@ export default function App() {
                   onClick={() => {
                     setSelectedCat('All Categories');
                     setView('store');
-                    window.scrollTo({ top: 380, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
-                  className="block text-left text-gold font-semibold"
+                  className="block text-left text-gold font-semibold cursor-pointer"
                 >
                   View all →
                 </button>
