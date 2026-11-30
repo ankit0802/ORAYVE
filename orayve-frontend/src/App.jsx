@@ -605,6 +605,8 @@ export default function App() {
   const [selectedCat, setSelectedCat] = useState('All Categories');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedColor, setSelectedColor] = useState('All');
+  const [showColorDropdown, setShowColorDropdown] = useState(false);
+  const [shareModalData, setShareModalData] = useState(null);
   const [sortBy, setSortBy] = useState('featured');
   const [currentPage, setCurrentPage] = useState(1);
   const [onlyWishlist, setOnlyWishlist] = useState(false);
@@ -3061,13 +3063,51 @@ export default function App() {
     });
   };
 
-  const copyShareLink = (pid) => {
-    const url = window.location.origin + window.location.pathname + '#' + pid;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(() => showToast('Share link copied'));
-    } else {
-      showToast('Share link copied');
+  // Get hex code helper for color swatches
+  const getColorHex = (colorName) => {
+    if (!colorName || colorName === 'All') return null;
+    const match = products.flatMap(p => p.v || []).find(v => v.color?.toLowerCase() === colorName?.toLowerCase());
+    return match?.hex || '#B8905C';
+  };
+
+  // Comprehensive multi-channel share handler (Mobile / Tablet / PC)
+  const handleShare = async (itemOrId = null) => {
+    let title = 'ORAYVE · Small Details. Big Presence.';
+    let text = 'Discover 260 curated luxury accessories across 13 collections on ORAYVE. 7-Day Doorstep Replacement Guarantee.';
+    let url = window.location.origin;
+    let image = null;
+
+    if (itemOrId && typeof itemOrId === 'object') {
+      title = itemOrId.title ? `${itemOrId.title} · ORAYVE Luxury Atelier` : title;
+      text = itemOrId.text || `Discover ${itemOrId.title || 'this handcrafted luxury accessory'} on ORAYVE.`;
+      url = itemOrId.url || `${window.location.origin}/?product=${itemOrId.id || ''}`;
+      image = itemOrId.image || null;
+    } else if (typeof itemOrId === 'string' && itemOrId !== 'store') {
+      const p = products.find(x => x.id === itemOrId);
+      if (p) {
+        title = `${p.title} · ORAYVE Atelier`;
+        text = `Discover ${p.title} (${inr(p.v?.[0]?.price || p.price)}) crafted in limited editions at ORAYVE.`;
+        url = `${window.location.origin}/?product=${p.id}`;
+        image = imgUrl((p.v && p.v[0]) ? p.v[0] : p);
+      }
     }
+
+    const isMobileOrTablet = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (window.innerWidth < 1024 && !!navigator.share);
+
+    if (isMobileOrTablet && navigator.share) {
+      try {
+        await navigator.share({ title, text, url });
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    setShareModalData({ title, text, url, image, isMobile: isMobileOrTablet });
+  };
+
+  const copyShareLink = (pid) => {
+    handleShare(pid);
   };
 
   const applyCouponCode = (codeToApply) => {
@@ -3301,6 +3341,19 @@ export default function App() {
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const displayedProducts = filteredProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  // Auto-open product from shared URL (?product=... or #PROD-...)
+  useEffect(() => {
+    if (!products.length) return;
+    const params = new URLSearchParams(window.location.search);
+    const sharedPid = params.get('product') || (window.location.hash ? window.location.hash.replace('#', '') : null);
+    if (sharedPid && sharedPid !== 'store' && sharedPid !== 'admin' && sharedPid !== 'cart' && sharedPid !== 'orders') {
+      const found = products.find(p => p.id === sharedPid);
+      if (found) {
+        openProduct(found.id);
+      }
+    }
+  }, [products]);
 
   // Available colors for current category
   const availableColors = useMemo(() => {
@@ -3565,23 +3618,44 @@ export default function App() {
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
           <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
-            {/* Logo */}
-            <button
-              onClick={() => {
-                setSelectedCat('All Categories');
-                setSearchQuery('');
-                setOnlyWishlist(false);
-                setView('store');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0"
-            >
-              <svg width="26" height="26" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
-                <circle cx="25" cy="32" r="16" stroke="#D6B98C" strokeWidth="3.2" />
-                <circle cx="39" cy="32" r="16" stroke="#F3EFE7" strokeWidth="3.2" />
-              </svg>
-              <span>Orayve</span>
-            </button>
+            {/* Brand Logo & Stylish Home Button */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  setSelectedCat('All Categories');
+                  setSearchQuery('');
+                  setOnlyWishlist(false);
+                  setView('store');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer"
+                title="Orayve Atelier"
+              >
+                <svg width="26" height="26" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
+                  <circle cx="25" cy="32" r="16" stroke="#D6B98C" strokeWidth="3.2" />
+                  <circle cx="39" cy="32" r="16" stroke="#F3EFE7" strokeWidth="3.2" />
+                </svg>
+                <span>Orayve</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCat('All Categories');
+                  setSearchQuery('');
+                  setOnlyWishlist(false);
+                  setView('store');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-2 sm:px-2.5 py-1 rounded-full bg-white/10 hover:bg-gold hover:text-ink text-gold border border-gold/40 text-xs font-bold transition flex items-center gap-1 shadow-2xs shrink-0 cursor-pointer active:scale-95"
+                title="Go to Home"
+              >
+                <svg className="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span className="text-[11px] font-bold">Home</span>
+              </button>
+            </div>
 
             {/* Search bar */}
             <input
@@ -3640,6 +3714,17 @@ export default function App() {
                 <span>{vipData?.tier === 'OBSIDIAN' ? '👑' : vipData?.tier === 'GOLD' ? '★' : '✦'}</span>
                 <span className="hidden sm:inline">{vipData?.tier ? `${vipData.tier} VIP` : 'VIP Club'}</span>
                 <span className="sm:hidden">VIP</span>
+              </button>
+
+              {/* Universal Share Button */}
+              <button
+                type="button"
+                onClick={() => handleShare()}
+                className="px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/40 text-gold hover:bg-white/10 transition flex items-center gap-1 text-xs shrink-0 cursor-pointer shadow-2xs"
+                title="Share Orayve"
+              >
+                <span className="text-amber-300">🔗</span>
+                <span className="hidden sm:inline text-[11px] font-bold">Share</span>
               </button>
 
               {/* Wishlist Button */}
@@ -4056,101 +4141,102 @@ export default function App() {
             </div>
           </div>
 
-          {/* Phase 4 & Phase 1: The Private Vault & AI Concierge Hero Showcase */}
-          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-1">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0E0C16] via-[#1B1728] to-[#120F1D] border border-purple-500/40 p-4 sm:p-5 text-bone shadow-xl flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1 max-w-xl">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-black tracking-widest uppercase border border-purple-400/30">
-                    🏛️ Atelier Secret Vault
+          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT & AURA CLUB */}
+          <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 pb-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-4">
+              
+              {/* Card 1: The Private Vault & AI Stylist */}
+              <div className="rounded-2xl bg-[#1C1B29] border border-brass/40 p-3.5 sm:p-4 text-bone shadow-md hover:border-gold/60 transition flex flex-col justify-between relative overflow-hidden group">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/15 text-gold text-[9px] sm:text-[10px] font-black tracking-widest uppercase border border-gold/30">
+                    <span>🏛️</span> Atelier Secret Vault
                   </span>
-                  <span className="text-amber-400 text-xs font-bold font-mono">Ultra-Limited Numbered Craft Drops</span>
+                  <span className="text-[10px] font-mono text-gold/80 font-bold hidden sm:inline">
+                    Numbered Craft Drops
+                  </span>
                 </div>
-                <h3 className="serif text-lg sm:text-xl font-bold text-bone flex items-center gap-2">
-                  <span>The Private Vault</span>
-                  <span className="text-xs font-sans text-gold/80 font-normal">· Numbered Craft Drops</span>
-                </h3>
-                <p className="text-xs text-bone/70 leading-relaxed">
-                  Hand-numbered, mastercrafted atelier accessories reserved exclusively for Aura Gold &amp; Obsidian VIP Patrons. Each piece is authenticated with cryptographic artisan seal.
-                </p>
+
+                <div className="space-y-0.5">
+                  <h3 className="serif text-base sm:text-lg font-bold text-bone flex items-center gap-2">
+                    <span>The Private Vault</span>
+                    <span className="text-[10px] font-sans text-gold/80 font-medium">· Limited to 12 pcs</span>
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-bone/70 line-clamp-2 leading-relaxed">
+                    Ultra-limited handcrafted atelier pieces authenticated with cryptographic artisan seal.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2.5 mt-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowVaultCollection(true);
+                      fetchVaultCollection();
+                    }}
+                    className="flex-1 px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-brass to-gold text-ink text-xs font-bold hover:brightness-110 transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                  >
+                    <span>🗝️</span> Explore Vault
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAiStylist(true);
+                      if (!stylistBundle) fetchStylistRecommendation('black-tie');
+                    }}
+                    className="px-3 py-1.5 sm:py-2 rounded-xl border border-gold/50 bg-white/5 text-gold text-xs font-bold hover:bg-gold hover:text-ink transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>✨</span> AI Stylist
+                  </button>
+                </div>
               </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowVaultCollection(true);
-                    fetchVaultCollection();
-                  }}
-                  className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-amber-600 text-bone text-xs font-bold hover:brightness-110 transition shadow-lg flex items-center gap-1.5 cursor-pointer text-center"
-                >
-                  <span>🗝️</span> Explore The Private Vault →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAiStylist(true);
-                    if (!stylistBundle) fetchStylistRecommendation('black-tie');
-                  }}
-                  className="w-full sm:w-auto justify-center px-3.5 py-2.5 rounded-xl border border-gold/60 bg-gold/15 text-gold text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer text-center whitespace-nowrap"
-                >
-                  <span>✨</span> AI Look Stylist
-                </button>
-              </div>
+
+              {/* Card 2: Aura Club Wallet & Privileges */}
+              {view !== 'admin' && !adminLoggedIn && (
+                <div className="rounded-2xl bg-[#1C1B29] border border-brass/40 p-3.5 sm:p-4 text-bone shadow-md hover:border-gold/60 transition flex flex-col justify-between relative overflow-hidden group">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/15 text-gold text-[9px] sm:text-[10px] font-black tracking-widest uppercase border border-gold/30">
+                      <span>✦</span> Aura Club · 1 Pt = ₹1
+                    </span>
+                    <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                      {currentUser ? 'Instant Credits Active' : 'Member Privileges'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <h3 className="serif text-base sm:text-lg font-bold text-bone flex items-baseline gap-1.5">
+                      <span>Aura Wallet:</span>
+                      <span className="text-gold font-sans font-extrabold">{walletPoints.toLocaleString('en-IN')} Pts</span>
+                      <span className="text-[11px] text-bone/60 font-sans font-normal">({inr(walletPoints)})</span>
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-bone/70 line-clamp-2 leading-relaxed">
+                      100% instant refund credits into your Aura Wallet on returns, zero turnaround delay.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2.5 mt-auto">
+                    {currentUser ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowWalletPassbook(true)}
+                        className="w-full px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-brass to-gold text-ink text-xs font-bold hover:brightness-110 transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                      >
+                        <span>✦</span> View Passbook &amp; History →
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setAuthModal('login')}
+                        className="w-full px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-brass to-gold text-ink text-xs font-bold hover:brightness-110 transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                      >
+                        <span>✦</span> Sign In to View Wallet →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
             </div>
           </div>
-
-          {/* ORAYVE Aura Club Membership Privilege Banner */}
-          {view !== 'admin' && !adminLoggedIn && (
-            <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2">
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-stone-900 via-neutral-900 to-amber-950/90 border border-brass/40 p-4 sm:p-5 text-bone shadow-lg">
-                <div className="absolute -right-8 -bottom-8 w-44 h-44 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/25 border border-brass/40 text-gold text-[10px] font-extrabold tracking-wider uppercase">
-                      <span>✦</span> ORAYVE AURA CLUB · 1 PT = ₹1
-                    </div>
-                    {currentUser ? (
-                      <>
-                        <h3 className="serif text-lg sm:text-xl font-bold text-bone">
-                          Your Aura Credit Balance: <span className="text-gold font-sans font-extrabold">{walletPoints.toLocaleString('en-IN')} Pts</span>
-                          <span className="text-xs text-bone/60 font-sans font-normal ml-2">({inr(walletPoints)} Value)</span>
-                        </h3>
-                        <p className="text-xs text-bone/70 max-w-xl leading-relaxed">
-                          Enjoy zero-delay shopping, 100% instant refund credits into your Aura Wallet on returns &amp; cancellations, and exclusive tier benefits.
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <h3 className="serif text-lg sm:text-xl font-bold text-bone">
-                          Join the ORAYVE Aura Club · <span className="text-gold font-sans font-extrabold">Instant Credits &amp; VIP Privileges</span>
-                        </h3>
-                        <p className="text-xs text-bone/70 max-w-xl leading-relaxed">
-                          Sign in to access your Aura Wallet passbook, instant return credits, and exclusive member pricing on handcrafted luxury accessories.
-                        </p>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 w-full md:w-auto">
-                    {currentUser ? (
-                      <button
-                        onClick={() => setShowWalletPassbook(true)}
-                        className="w-full md:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-brass to-gold text-ink font-bold text-xs hover:brightness-110 shadow-md flex items-center justify-center gap-2 transition whitespace-nowrap cursor-pointer hover:scale-[1.02]"
-                      >
-                        <span>✦ View Aura Passbook &amp; History</span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => setAuthModal('login')}
-                        className="w-full md:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-brass to-gold text-ink font-bold text-xs hover:brightness-110 shadow-md flex items-center justify-center gap-2 transition whitespace-nowrap cursor-pointer hover:scale-[1.02]"
-                      >
-                        <span>✦ Sign In to View Wallet</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Product Grid Header & Controls */}
           <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -4167,18 +4253,94 @@ export default function App() {
               </div>
 
               <div className="flex gap-2">
-                <select
-                  value={selectedColor}
-                  onChange={e => {
-                    setSelectedColor(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="rounded-lg text-xs"
-                >
-                  {availableColors.map(c => (
-                    <option key={c} value={c}>{c === 'All' ? 'Color: All' : c}</option>
-                  ))}
-                </select>
+                {/* Custom Luxury Color Dropdown (No full-screen mobile takeover) */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowColorDropdown(prev => !prev)}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs cursor-pointer ${
+                      selectedColor !== 'All'
+                        ? 'bg-ink text-gold border-brass ring-1 ring-gold/40 font-bold'
+                        : 'bg-white text-ink border-ink/20 hover:border-brass/70'
+                    }`}
+                  >
+                    {selectedColor !== 'All' && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-black/30 shadow-2xs shrink-0"
+                        style={{ backgroundColor: getColorHex(selectedColor) || '#B8905C' }}
+                      />
+                    )}
+                    <span>{selectedColor === 'All' ? 'Color: All' : selectedColor}</span>
+                    <span className="text-[10px] text-ink/50">
+                      {showColorDropdown ? '▲' : '▼'}
+                    </span>
+                  </button>
+
+                  {showColorDropdown && (
+                    <>
+                      {/* Click outside backdrop for easy closing on mobile */}
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setShowColorDropdown(false)}
+                      />
+
+                      <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-brass/40 py-2 z-40 animate-in fade-in zoom-in-95 duration-150">
+                        <div className="px-3 pb-1.5 border-b border-ink/10 flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-ink/60">
+                            Filter by Colour ({availableColors.length})
+                          </span>
+                          {selectedColor !== 'All' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedColor('All');
+                                setCurrentPage(1);
+                                setShowColorDropdown(false);
+                              }}
+                              className="text-[10px] text-brass hover:text-ink font-bold cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="py-1">
+                          {availableColors.map(c => {
+                            const isSelected = selectedColor === c;
+                            const hex = getColorHex(c);
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedColor(c);
+                                  setCurrentPage(1);
+                                  setShowColorDropdown(false);
+                                }}
+                                className={`w-full px-3 py-1.5 text-xs text-left flex items-center justify-between hover:bg-bone transition cursor-pointer ${
+                                  isSelected ? 'bg-amber-50 font-bold text-ink' : 'text-ink/80'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {c === 'All' ? (
+                                    <span className="w-3 h-3 rounded-full border border-ink/20 bg-gradient-to-tr from-amber-400 via-amber-200 to-yellow-600 shrink-0" />
+                                  ) : (
+                                    <span
+                                      className="w-3 h-3 rounded-full border border-black/20 shrink-0 shadow-2xs"
+                                      style={{ backgroundColor: hex || '#B8905C' }}
+                                    />
+                                  )}
+                                  <span className="truncate">{c === 'All' ? 'All Colours' : c}</span>
+                                </div>
+                                {isSelected && <span className="text-brass font-bold text-xs">✓</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
 
                 <select
                   value={sortBy}
@@ -4257,11 +4419,13 @@ export default function App() {
                             {isWish ? '♥' : '♡'}
                           </button>
                           <button
+                            type="button"
                             onClick={() => copyShareLink(p.id)}
-                            className="w-7 h-7 rounded-full bg-ink/75 text-bone text-xs flex items-center justify-center transition hover:scale-110"
-                            aria-label="Share"
+                            className="w-7 h-7 rounded-full bg-ink/75 text-bone text-xs flex items-center justify-center transition hover:scale-110 hover:text-gold cursor-pointer"
+                            title="Share luxury piece"
+                            aria-label="Share piece"
                           >
-                            ⇪
+                            🔗
                           </button>
                         </div>
                       </div>
@@ -4413,10 +4577,10 @@ export default function App() {
 
             <div className="grid md:grid-cols-12 gap-6 lg:gap-8 items-start">
               
-              {/* Left Column: 2-Second Auto-Carousel Gallery */}
-              <div className="md:col-span-6 lg:col-span-5 md:sticky md:top-20">
+              {/* Left Column: 2-Second Auto-Carousel Gallery (Centered on Mobile & Tablet) */}
+              <div className="md:col-span-6 lg:col-span-5 md:sticky md:top-20 flex flex-col items-center md:items-stretch">
                 <div
-                  className="relative overflow-hidden rounded-2xl bg-bone/30 border border-ink/10 aspect-square max-h-[340px] sm:max-h-[400px] shadow-sm flex items-center justify-center group"
+                  className="relative overflow-hidden rounded-2xl bg-bone/30 border border-ink/10 aspect-square w-full max-w-[340px] sm:max-w-[420px] md:max-w-none mx-auto shadow-sm flex items-center justify-center group"
                   onMouseEnter={() => setIsGalleryPaused(true)}
                   onMouseLeave={() => setIsGalleryPaused(false)}
                 >
@@ -4482,9 +4646,9 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Thumbnails row */}
+                {/* Thumbnails row (Centered on Mobile & Tablet) */}
                 {gList.length > 1 && (
-                  <div className="flex gap-2 mt-2.5 overflow-x-auto pb-1 scrollbar-thin">
+                  <div className="flex gap-2 mt-2.5 overflow-x-auto pb-1 scrollbar-thin justify-center md:justify-start w-full max-w-[340px] sm:max-w-[420px] md:max-w-none mx-auto">
                     {gList.map((ph, idx) => (
                       <button
                         key={idx}
@@ -4570,7 +4734,16 @@ export default function App() {
                 </div>
 
                 {/* Purchase Actions */}
-                <div className="flex gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleShare(p)}
+                    className="px-3 py-2.5 rounded-xl border border-ink/20 hover:border-brass/70 bg-white text-ink text-xs font-bold hover:bg-bone transition shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                    title="Share this luxury piece"
+                  >
+                    <span className="text-sm">🔗</span>
+                    <span className="hidden sm:inline">Share</span>
+                  </button>
                   {v.stock < 1 ? (
                     <button
                       disabled
@@ -11870,6 +12043,149 @@ export default function App() {
       )}
 
       {/* ==================================================================== */}
+      {/* ==================================================================== */}
+      {/* ORAYVE MULTI-CHANNEL LUXURY SHARE MODAL                              */}
+      {/* ==================================================================== */}
+      {shareModalData && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          onClick={e => { if (e.target === e.currentTarget) setShareModalData(null); }}
+        >
+          <div className="bg-[#1C1B29] text-bone rounded-3xl max-w-md w-[95vw] sm:w-full p-5 sm:p-6 shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 space-y-4 relative">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-white/10">
+              <div className="space-y-0.5">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 text-gold text-[10px] font-black uppercase tracking-wider border border-gold/30">
+                  <span>🔗</span> ORAYVE Atelier Share
+                </div>
+                <h3 className="serif text-lg font-bold text-bone">
+                  Share Luxury Atelier Piece
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareModalData(null)}
+                className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Preview Card */}
+            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
+              {shareModalData.image && (
+                <img
+                  src={shareModalData.image}
+                  alt={shareModalData.title}
+                  className="w-14 h-14 rounded-xl object-cover bg-neutral-900 border border-white/10 shrink-0"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <h4 className="text-xs font-bold text-bone truncate">{shareModalData.title}</h4>
+                <p className="text-[11px] text-bone/60 line-clamp-1">{shareModalData.text}</p>
+                <span className="text-[10px] text-gold/80 font-mono mt-0.5 block truncate">
+                  {shareModalData.url}
+                </span>
+              </div>
+            </div>
+
+            {/* Sharing Channels Grid */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-gold uppercase tracking-wider block">
+                Select Sharing Channel
+              </span>
+
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                {/* WhatsApp */}
+                <a
+                  href={`https://api.whatsapp.com/send?text=${encodeURIComponent(shareModalData.text + '\n\n' + shareModalData.url)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-500/40 transition shadow-xs cursor-pointer"
+                >
+                  <span className="text-base">💬</span>
+                  <span>WhatsApp</span>
+                </a>
+
+                {/* SMS / Message */}
+                <a
+                  href={`sms:?&body=${encodeURIComponent(shareModalData.text + ' ' + shareModalData.url)}`}
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-950/60 hover:bg-blue-900/80 text-blue-200 border border-blue-500/40 transition shadow-xs cursor-pointer"
+                >
+                  <span className="text-base">📱</span>
+                  <span>Message / SMS</span>
+                </a>
+
+                {/* Email */}
+                <a
+                  href={`mailto:?subject=${encodeURIComponent(shareModalData.title)}&body=${encodeURIComponent(shareModalData.text + '\n\nExplore here: ' + shareModalData.url)}`}
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-purple-950/60 hover:bg-purple-900/80 text-purple-200 border border-purple-500/40 transition shadow-xs cursor-pointer"
+                >
+                  <span className="text-base">📧</span>
+                  <span>Email</span>
+                </a>
+
+                {/* Facebook */}
+                <a
+                  href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareModalData.url)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-200 border border-indigo-500/40 transition shadow-xs cursor-pointer"
+                >
+                  <span className="text-base">📘</span>
+                  <span>Facebook</span>
+                </a>
+
+                {/* X / Twitter */}
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareModalData.text)}&url=${encodeURIComponent(shareModalData.url)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-bone border border-white/20 transition shadow-xs cursor-pointer"
+                >
+                  <span className="text-base">𝕏</span>
+                  <span>Twitter / X</span>
+                </a>
+
+                {/* Instagram Story / DM Helper */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${shareModalData.title}\n${shareModalData.url}`);
+                    showToast('✓ Link copied! Paste into Instagram story or DM.');
+                    window.open('https://instagram.com', '_blank');
+                  }}
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-pink-950/60 hover:bg-pink-900/80 text-pink-200 border border-pink-500/40 transition shadow-xs cursor-pointer"
+                >
+                  <span className="text-base">📸</span>
+                  <span>Instagram</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Direct Copy Link Button */}
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              <input
+                type="text"
+                readOnly
+                value={shareModalData.url}
+                className="flex-1 bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-gold/90 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(shareModalData.url);
+                  showToast('✓ Link copied to clipboard!');
+                }}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-brass to-gold text-ink font-bold text-xs uppercase tracking-wider hover:brightness-110 transition shadow-md shrink-0 cursor-pointer"
+              >
+                Copy Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PHASE 1: AI LUXURY STYLIST & CURATED LOOK BUNDLES MODAL              */}
       {/* ==================================================================== */}
       {showAiStylist && (
