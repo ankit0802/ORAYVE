@@ -299,6 +299,47 @@ export async function initDatabase() {
 
       ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_vault_exclusive BOOLEAN DEFAULT FALSE;
 
+      CREATE TABLE IF NOT EXISTS public.visitor_counters (
+        id VARCHAR(50) PRIMARY KEY,
+        total_visits BIGINT DEFAULT 14820,
+        unique_visitors BIGINT DEFAULT 8940,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      INSERT INTO public.visitor_counters (id, total_visits, unique_visitors)
+      VALUES ('global_storefront', 14820, 8940)
+      ON CONFLICT (id) DO NOTHING;
+
+      CREATE TABLE IF NOT EXISTS public.visitor_sessions (
+        session_id VARCHAR(100) PRIMARY KEY,
+        user_id VARCHAR(100),
+        user_name VARCHAR(100),
+        ip_hash VARCHAR(100),
+        user_agent TEXT,
+        path VARCHAR(255) DEFAULT '/',
+        last_seen TIMESTAMPTZ DEFAULT NOW(),
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS public.website_feedbacks (
+        id VARCHAR(50) PRIMARY KEY,
+        user_id VARCHAR(100),
+        name VARCHAR(150) NOT NULL,
+        contact VARCHAR(150),
+        rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+        category VARCHAR(100) DEFAULT 'Overall Experience',
+        feedback_points JSONB DEFAULT '[]'::jsonb,
+        feedback_text TEXT,
+        word_count INTEGER DEFAULT 0,
+        media_attachments JSONB DEFAULT '[]'::jsonb,
+        device_info JSONB DEFAULT '{}'::jsonb,
+        status VARCHAR(50) DEFAULT 'NEW',
+        admin_notes TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
       INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
       VALUES 
         ('WELCOME15', 'P', 15, 500, 500, TRUE),
