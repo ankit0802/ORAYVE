@@ -606,7 +606,7 @@ export default function App() {
     }
   });
 
-  // Navigation & Views (Keeps admin view on page refresh)
+  // Navigation & Views
   const [view, setView] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -616,11 +616,7 @@ export default function App() {
       if (urlView && ['store', 'product', 'cart', 'checkout', 'orders', 'info', 'admin'].includes(urlView)) {
         return urlView;
       }
-      const savedAdmin = localStorage.getItem('orv_admin_auth') === 'true';
-      const savedView = localStorage.getItem('orv_view');
-      if (savedAdmin) return savedView || 'admin';
-      if (savedView === 'admin' || savedView === 'product') return 'store';
-      return savedView || 'store';
+      return 'store';
     } catch {
       return 'store';
     }
@@ -4120,10 +4116,14 @@ export default function App() {
                   {/* View Storefront Toggle */}
                   <button
                     onClick={() => {
-                      if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
-                        window.history.back();
+                      if (view === 'admin') {
+                        if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
+                          window.history.back();
+                        } else {
+                          setView('store');
+                        }
                       } else {
-                        setView(view === 'admin' ? 'store' : 'admin');
+                        setView('admin');
                       }
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
