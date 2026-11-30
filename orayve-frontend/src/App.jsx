@@ -3702,7 +3702,7 @@ export default function App() {
                   setShowVipModal(true);
                   if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
                 }}
-                className={`px-2 sm:px-3 py-1.5 rounded-full border transition flex items-center gap-1 sm:gap-1.5 shadow-xs text-xs font-bold cursor-pointer shrink-0 ${
+                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border transition items-center gap-1 sm:gap-1.5 shadow-xs text-xs font-bold cursor-pointer shrink-0 ${
                   vipData?.tier === 'OBSIDIAN'
                     ? 'border-purple-400 bg-purple-950/40 text-purple-200'
                     : vipData?.tier === 'GOLD'
@@ -3720,7 +3720,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleShare()}
-                className="px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/40 text-gold hover:bg-white/10 transition flex items-center gap-1 text-xs shrink-0 cursor-pointer shadow-2xs"
+                className="hidden sm:inline-flex px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/40 text-gold hover:bg-white/10 transition items-center gap-1 text-xs shrink-0 cursor-pointer shadow-2xs"
                 title="Share Orayve"
               >
                 <span className="text-amber-300">🔗</span>
@@ -3734,7 +3734,7 @@ export default function App() {
                   setView('store');
                   setCurrentPage(1);
                 }}
-                className={`px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
+                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 transition items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
                 title="Wishlist"
               >
                 <span>♥</span>
@@ -3746,7 +3746,7 @@ export default function App() {
                 <button
                   onClick={() => setShowWalletPassbook(true)}
                   title="Orayve Aura Wallet · 1 Pt = ₹1"
-                  className="px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold hover:bg-gold/25 transition flex items-center gap-1 sm:gap-1.5 shadow-xs text-xs shrink-0 cursor-pointer"
+                  className="hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold hover:bg-gold/25 transition items-center gap-1 sm:gap-1.5 shadow-xs text-xs shrink-0 cursor-pointer"
                 >
                   <span className="text-amber-300 font-bold">✦</span>
                   <span className="font-bold">{walletPoints.toLocaleString('en-IN')}</span>
@@ -4284,7 +4284,7 @@ export default function App() {
                         onClick={() => setShowColorDropdown(false)}
                       />
 
-                      <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-brass/40 py-2 z-40 animate-in fade-in zoom-in-95 duration-150">
+                      <div className="absolute left-0 mt-1.5 w-52 sm:w-56 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-brass/40 py-2 z-40 animate-in fade-in zoom-in-95 duration-150">
                         <div className="px-3 pb-1.5 border-b border-ink/10 flex items-center justify-between">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-ink/60">
                             Filter by Colour ({availableColors.length})
