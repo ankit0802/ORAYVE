@@ -3684,7 +3684,7 @@ export default function App() {
             />
 
             {/* Mobile All 8 Actions Bar (Stylist, VIP, Share, Wishlist, Wallet, Bag, Account, Menu) */}
-            <div className="sm:hidden order-last w-full flex items-center justify-between gap-1 pt-1.5 pb-0.5 overflow-x-auto no-scrollbar border-t border-white/10">
+            <div className="sm:hidden order-last w-full grid grid-cols-8 gap-1 pt-1.5 pb-0.5 items-center border-t border-white/10 text-center">
               {/* 1. Stylist */}
               <button
                 type="button"
@@ -3692,11 +3692,11 @@ export default function App() {
                   setShowAiStylist(true);
                   if (!stylistBundle) fetchStylistRecommendation('black-tie');
                 }}
-                className="px-2 py-1 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs"
+                className="w-full py-1 px-0.5 rounded-lg bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition"
                 title="AI Luxury Stylist"
               >
-                <span>✨</span>
-                <span>Stylist</span>
+                <span className="text-xs">✨</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">Stylist</span>
               </button>
 
               {/* 2. VIP */}
@@ -3706,21 +3706,22 @@ export default function App() {
                   setShowVipModal(true);
                   if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
                 }}
-                className="px-2 py-1 rounded-full border border-gold/60 bg-amber-950/30 text-amber-300 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs"
+                className="w-full py-1 px-0.5 rounded-lg border border-gold/60 bg-amber-950/30 text-amber-300 flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition"
                 title="Aura Prestige VIP Club"
               >
-                <span>✦</span>
-                <span>VIP</span>
+                <span className="text-xs">{vipData?.tier === 'OBSIDIAN' ? '👑' : '✦'}</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">VIP</span>
               </button>
 
               {/* 3. Share */}
               <button
                 type="button"
                 onClick={() => handleShare()}
-                className="px-2 py-1 rounded-full border border-brass/40 text-gold bg-white/5 text-[10px] font-bold flex items-center justify-center shrink-0 cursor-pointer shadow-2xs"
+                className="w-full py-1 px-0.5 rounded-lg border border-brass/40 text-gold bg-white/5 flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition"
                 title="Share Orayve"
               >
-                <span>🔗</span>
+                <span className="text-xs text-amber-300">🔗</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">Share</span>
               </button>
 
               {/* 4. Wishlist */}
@@ -3731,24 +3732,24 @@ export default function App() {
                   setView('store');
                   setCurrentPage(1);
                 }}
-                className={`px-2 py-1 rounded-full border text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs ${
+                className={`w-full py-1 px-0.5 rounded-lg border flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition ${
                   onlyWishlist ? 'bg-gold text-ink border-gold' : 'border-brass/40 text-bone bg-white/5'
                 }`}
                 title="Wishlist"
               >
-                <span className="text-rose-400">♥</span>
-                <span>{wishlist.length}</span>
+                <span className="text-xs text-rose-400">♥</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">{wishlist.length}</span>
               </button>
 
               {/* 5. Wallet */}
               <button
                 type="button"
                 onClick={() => setShowWalletPassbook(true)}
-                className="px-2 py-1 rounded-full border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs"
+                className="w-full py-1 px-0.5 rounded-lg border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition"
                 title="Aura Wallet Passbook"
               >
-                <span className="text-amber-300 font-bold">✦</span>
-                <span>{walletPoints.toLocaleString('en-IN')}</span>
+                <span className="text-xs text-amber-300">✦</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">{walletPoints > 999 ? '1k+' : walletPoints}</span>
               </button>
 
               {/* 6. Bag */}
@@ -3758,11 +3759,11 @@ export default function App() {
                   setView('cart');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-2 py-1 rounded-full border border-brass/50 bg-white/5 text-bone text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs"
+                className="w-full py-1 px-0.5 rounded-lg border border-brass/50 bg-white/5 text-bone flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition relative"
                 title="Shopping Bag"
               >
-                <span>Bag</span>
-                <span className="bg-brass text-ink px-1.5 py-0.2 rounded-full font-black text-[9px]">{cartSummary.count}</span>
+                <span className="text-xs">🛍️</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">Bag ({cartSummary.count})</span>
               </button>
 
               {/* 7. Account */}
@@ -3772,26 +3773,29 @@ export default function App() {
                   if (currentUser) setView('orders');
                   else setAuthModal('login');
                 }}
-                className="px-2 py-1 rounded-full border border-brass/50 bg-white/5 text-bone text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs max-w-[70px] truncate"
+                className="w-full py-1 px-0.5 rounded-lg border border-brass/50 bg-white/5 text-bone flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition overflow-hidden"
                 title={currentUser ? 'My Account' : 'Sign In'}
               >
-                <span>👤</span>
-                <span className="truncate">{currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}</span>
+                <span className="text-xs">👤</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate w-full px-0.5">
+                  {currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}
+                </span>
               </button>
 
               {/* 8. Menu */}
               <button
                 type="button"
                 onClick={() => setMenuOpen(!menuOpen)}
-                className="w-6 h-6 rounded-full border border-brass/40 text-xs text-bone flex items-center justify-center shrink-0 cursor-pointer hover:bg-white/10"
-                title="More"
+                className="w-full py-1 px-0.5 rounded-lg border border-brass/40 text-bone hover:bg-white/10 flex flex-col items-center justify-center leading-none shadow-2xs active:scale-95 transition"
+                title="More Options"
               >
-                ⋮
+                <span className="text-xs font-bold leading-none">⋮</span>
+                <span className="text-[8px] font-bold mt-0.5 tracking-tight truncate">More</span>
               </button>
             </div>
 
-            {/* Header Action Buttons */}
-            <div className="flex flex-wrap items-center gap-1 sm:gap-2 text-xs font-semibold justify-end ml-auto">
+            {/* Header Action Buttons (Desktop Only) */}
+            <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 text-xs font-semibold justify-end ml-auto">
               {/* Real-time Data Sync Status Pill */}
               <div
                 className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-bone/80 border border-brass/30 text-[11px] font-mono whitespace-nowrap shadow-sm"
@@ -4466,7 +4470,7 @@ export default function App() {
                   >
                     <span>{sortBy === 'rating' ? '⭐' : sortBy === 'asc' ? '🏷️' : sortBy === 'desc' ? '💎' : '✨'}</span>
                     <span>{sortBy === 'rating' ? 'Top Rated' : sortBy === 'asc' ? 'Price: Low–High' : sortBy === 'desc' ? 'Price: High–Low' : 'Featured'}</span>
-                    <span className="text-[10px] text-ink/50">
+                    <span className={`text-[10px] ${sortBy !== 'featured' ? 'text-gold font-bold' : 'text-ink/50'}`}>
                       {showSortDropdown ? '▲' : '▼'}
                     </span>
                   </button>
