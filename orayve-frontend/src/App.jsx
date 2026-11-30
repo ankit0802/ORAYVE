@@ -3780,15 +3780,129 @@ export default function App() {
                 <span className="truncate">{currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}</span>
               </button>
 
-              {/* 8. Menu */}
-              <button
-                type="button"
-                onClick={() => setMenuOpen(!menuOpen)}
-                className="w-5 h-5 rounded-full border border-brass/40 text-bone hover:bg-white/10 text-[10px] flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                title="More Options"
-              >
-                ⋮
-              </button>
+              {/* 8. Menu (Mobile) */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  className="w-5 h-5 rounded-full border border-brass/40 text-bone hover:bg-white/10 text-[10px] flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  title="More Options"
+                  aria-label="More options"
+                >
+                  ⋮
+                </button>
+
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}></div>
+                    <div className="absolute right-0 top-7 z-50 w-60 bg-[#1C1B29] text-bone rounded-xl shadow-2xl border border-brass/40 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                      {currentUser && (
+                        <div className="px-4 py-2.5 border-b border-white/10 text-xs bg-white/5">
+                          <b className="block truncate text-gold">{currentUser.name}</b>
+                          <p className="text-bone/60 text-[11px]">+91 {currentUser.mobile}</p>
+                        </div>
+                      )}
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          if (currentUser) setView('orders');
+                          else setAuthModal('login');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>👤</span>
+                        <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setView('orders');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>📦</span>
+                        <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setView('admin');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-gold flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>🛡️</span>
+                          <span>Admin Console</span>
+                        </span>
+                        <span className="text-[10px] bg-gold/15 text-gold px-1.5 py-0.5 rounded font-bold border border-gold/30">Portal</span>
+                      </button>
+                      {currentUser && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setShowWalletPassbook(true);
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-between cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span>✦</span>
+                            <span>Aura Wallet &amp; Passbook</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
+                            {walletPoints.toLocaleString('en-IN')} Pts
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setOnlyWishlist(true);
+                          setView('store');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                      >
+                        <span className="text-rose-400">♥</span>
+                        <span>Wishlist ({wishlist.length})</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          handleShare();
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                      >
+                        <span className="text-amber-300">🔗</span>
+                        <span>Share Orayve</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setInfoTopic('help');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>❓</span>
+                        <span>Help & Policies</span>
+                      </button>
+                      {currentUser && (
+                        <div className="border-t border-white/10">
+                          <button
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setCurrentUser(null);
+                              showToast('Logged out');
+                            }}
+                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2 cursor-pointer"
+                          >
+                            <span>⎋</span>
+                            <span>Log out</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* Search bar — Below mobile action buttons, centered on desktop */}
@@ -3930,12 +4044,12 @@ export default function App() {
                 Admin
               </button>
 
-              {/* Overflow Menu */}
+              {/* Overflow Menu (Desktop) */}
               <div className="relative">
                 <button
                   onClick={() => setMenuOpen(!menuOpen)}
                   aria-label="More options"
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/40 text-lg leading-none flex items-center justify-center hover:bg-white/10 transition"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/40 text-lg leading-none flex items-center justify-center hover:bg-white/10 transition text-bone cursor-pointer"
                 >
                   ⋮
                 </button>
@@ -3943,11 +4057,11 @@ export default function App() {
                 {menuOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}></div>
-                    <div className="absolute right-0 top-11 z-50 w-56 bg-white text-ink rounded-xl shadow-2xl border border-ink/10 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-11 z-50 w-60 bg-[#1C1B29] text-bone rounded-xl shadow-2xl border border-brass/40 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                       {currentUser && (
-                        <div className="px-4 py-2.5 border-b text-xs bg-bone">
-                          <b className="block truncate">{currentUser.name}</b>
-                          <p className="text-ink/60 text-[11px]">+91 {currentUser.mobile}</p>
+                        <div className="px-4 py-2.5 border-b border-white/10 text-xs bg-white/5">
+                          <b className="block truncate text-gold">{currentUser.name}</b>
+                          <p className="text-bone/60 text-[11px]">+91 {currentUser.mobile}</p>
                         </div>
                       )}
                       <button
@@ -3956,42 +4070,47 @@ export default function App() {
                           if (currentUser) setView('orders');
                           else setAuthModal('login');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
                       >
-                        {currentUser ? '👤 My Account' : '👤 Sign in / Register'}
+                        <span>👤</span>
+                        <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           setView('orders');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
                       >
-                        📦 My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})
+                        <span>📦</span>
+                        <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           setView('admin');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold text-brass flex items-center justify-between"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-gold flex items-center justify-between cursor-pointer"
                       >
-                        <span>🛡️ Admin Console</span>
-                        <span className="text-[10px] bg-brass/15 text-brass px-1.5 py-0.5 rounded font-bold">Portal</span>
+                        <span className="flex items-center gap-2">
+                          <span>🛡️</span>
+                          <span>Admin Console</span>
+                        </span>
+                        <span className="text-[10px] bg-gold/15 text-gold px-1.5 py-0.5 rounded font-bold border border-gold/30">Portal</span>
                       </button>
-                      {view !== 'admin' && !adminLoggedIn && currentUser && (
+                      {currentUser && (
                         <button
                           onClick={() => {
                             setMenuOpen(false);
                             setShowWalletPassbook(true);
                           }}
-                          className="w-full text-left px-4 py-2.5 hover:bg-amber-50 text-xs font-semibold text-amber-900 flex items-center justify-between"
+                          className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-between cursor-pointer"
                         >
                           <span className="flex items-center gap-2">
-                            <span className="text-amber-500 font-bold">✦</span>
+                            <span>✦</span>
                             <span>Aura Wallet &amp; Passbook</span>
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
                             {walletPoints.toLocaleString('en-IN')} Pts
                           </span>
                         </button>
@@ -4002,39 +4121,43 @@ export default function App() {
                           setOnlyWishlist(true);
                           setView('store');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
                       >
-                        ♥ Wishlist ({wishlist.length})
+                        <span className="text-rose-400">♥</span>
+                        <span>Wishlist ({wishlist.length})</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
-                          copyShareLink('store');
+                          handleShare();
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
                       >
-                        🔗 Share Orayve
+                        <span className="text-amber-300">🔗</span>
+                        <span>Share Orayve</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           setInfoTopic('help');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
                       >
-                        ❓ Help & Policies
+                        <span>❓</span>
+                        <span>Help & Policies</span>
                       </button>
                       {currentUser && (
-                        <div className="border-t border-ink/10">
+                        <div className="border-t border-white/10">
                           <button
                             onClick={() => {
                               setMenuOpen(false);
                               setCurrentUser(null);
                               showToast('Logged out');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-semibold text-rose-700"
+                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2 cursor-pointer"
                           >
-                            ⎋ Log out
+                            <span>⎋</span>
+                            <span>Log out</span>
                           </button>
                         </div>
                       )}
