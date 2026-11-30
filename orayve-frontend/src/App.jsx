@@ -3679,7 +3679,7 @@ export default function App() {
             </div>
 
             {/* Mobile Actions Bar (Stylist, VIP, Share, Wishlist, Wallet, Bag, Account, Menu) — Above Search Box */}
-            <div className="sm:hidden w-full flex items-center justify-between gap-1 pt-1.5 pb-1 border-t border-white/10 overflow-x-auto no-scrollbar">
+            <div className="sm:hidden w-full flex items-center justify-between gap-0.5 pt-1.5 pb-1 border-t border-white/10">
               {/* 1. Stylist */}
               <button
                 type="button"
@@ -3687,7 +3687,7 @@ export default function App() {
                   setShowAiStylist(true);
                   if (!stylistBundle) fetchStylistRecommendation('black-tie');
                 }}
-                className="px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="AI Luxury Stylist"
               >
                 <span>✨</span>
@@ -3701,7 +3701,7 @@ export default function App() {
                   setShowVipModal(true);
                   if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
                 }}
-                className="px-2 py-0.5 rounded-full border border-gold/60 bg-amber-950/30 text-amber-300 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-amber-950/30 text-amber-300 text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="Aura Prestige VIP Club"
               >
                 <span>{vipData?.tier === 'OBSIDIAN' ? '👑' : '✦'}</span>
@@ -3713,7 +3713,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleShare()}
-                  className="px-2 py-0.5 rounded-full border border-brass/40 text-gold bg-white/5 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  className="px-1.5 py-0.5 rounded-full border border-brass/40 text-gold bg-white/5 text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                   title="Share Orayve"
                 >
                   <span className="text-amber-300">🔗</span>
@@ -3729,7 +3729,7 @@ export default function App() {
                   setView('store');
                   setCurrentPage(1);
                 }}
-                className={`px-2 py-0.5 rounded-full border text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition ${
+                className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition ${
                   onlyWishlist ? 'bg-gold text-ink border-gold' : 'border-brass/40 text-bone bg-white/5'
                 }`}
                 title="Wishlist"
@@ -3745,7 +3745,7 @@ export default function App() {
                   if (currentUser) setShowWalletPassbook(true);
                   else setAuthModal('login');
                 }}
-                className="px-2 py-0.5 rounded-full border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="Aura Wallet Passbook"
               >
                 <span className="text-amber-300">✦</span>
@@ -3759,7 +3759,7 @@ export default function App() {
                   setView('cart');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-2 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition relative"
+                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition relative"
                 title="Shopping Bag"
               >
                 <span>🛍️</span>
@@ -3773,7 +3773,7 @@ export default function App() {
                   if (currentUser) setView('orders');
                   else setAuthModal('login');
                 }}
-                className="px-2 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition max-w-[80px] truncate"
+                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition max-w-[65px] truncate"
                 title={currentUser ? 'My Account' : 'Sign In'}
               >
                 <span>👤</span>
@@ -3784,7 +3784,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMenuOpen(!menuOpen)}
-                className="w-6 h-6 rounded-full border border-brass/40 text-bone hover:bg-white/10 text-xs flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="w-5 h-5 rounded-full border border-brass/40 text-bone hover:bg-white/10 text-[10px] flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="More Options"
               >
                 ⋮
