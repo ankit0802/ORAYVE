@@ -714,6 +714,51 @@ app.get('/api/users/addresses', async (req, res) => {
   res.json({ success: true, data: list });
 });
 
+// POST /api/users/wishlist
+app.post('/api/users/wishlist', async (req, res) => {
+  try {
+    const { mobile, wishlist } = req.body;
+    if (!mobile) return res.status(400).json({ success: false, message: 'Mobile required' });
+    const last10 = mobile.replace(/[^0-9]/g, '').slice(-10);
+    if (pool) {
+      await pool.query(`
+        UPDATE public.users 
+        SET wishlist = $1 
+        WHERE mobile_number = $2 OR RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $3
+      `, [JSON.stringify(wishlist || []), mobile, last10]).catch(e => console.warn('[DB] Wishlist update warning:', e.message));
+    }
+    return res.json({ success: true, wishlist: wishlist || [] });
+  } catch (err) {
+    return res.json({ success: true, wishlist: req.body.wishlist || [] });
+  }
+});
+
+// GET /api/users/wishlist
+app.get('/api/users/wishlist', async (req, res) => {
+  try {
+    const { mobile } = req.query;
+    if (!mobile) return res.status(400).json({ success: false, message: 'Mobile required' });
+    const last10 = mobile.replace(/[^0-9]/g, '').slice(-10);
+    if (pool) {
+      const q = await pool.query(`
+        SELECT wishlist FROM public.users 
+        WHERE mobile_number = $1 OR RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $2
+        LIMIT 1
+      `, [mobile, last10]).catch(() => ({ rows: [] }));
+      if (q.rows.length && q.rows[0].wishlist) {
+        let wl = q.rows[0].wishlist;
+        if (typeof wl === 'string') {
+          try { wl = JSON.parse(wl); } catch(e) {}
+        }
+        return res.json({ success: true, wishlist: Array.isArray(wl) ? wl : [] });
+      }
+    }
+    return res.json({ success: true, wishlist: [] });
+  } catch (err) {
+    return res.json({ success: true, wishlist: [] });
+  }
+});
+
 // ============================================================================
 // 3. CART, CHECKOUT & ORDERS APIS (WITH INDIAN GST TAX ENGINE)
 // ============================================================================
