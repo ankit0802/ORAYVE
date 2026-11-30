@@ -524,13 +524,6 @@ export default function App() {
   const [navHistory, setNavHistory] = useState([]);
   const [navReturnView, setNavReturnView] = useState('store');
 
-  // Fallback to store if product view has no active detailProduct
-  useEffect(() => {
-    if (view === 'product' && !detailProduct) {
-      setView('store');
-    }
-  }, [view, detailProduct]);
-
   // Data Collections
   const [products, setProducts] = useState(() => {
     try {
@@ -623,6 +616,13 @@ export default function App() {
 
   // Product Detail State
   const [detailProduct, setDetailProduct] = useState(null);
+
+  // Fallback to store if product view has no active detailProduct
+  useEffect(() => {
+    if (view === 'product' && !detailProduct) {
+      setView('store');
+    }
+  }, [view, detailProduct]);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [isGalleryPaused, setIsGalleryPaused] = useState(false);
   const [detailTab, setDetailTab] = useState('spec'); // 'spec' | 'mfg'
