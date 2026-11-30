@@ -5531,18 +5531,18 @@ export default function App() {
         const sameCatProds = products.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 6);
 
         return (
-          <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0">
+          <main className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0 overflow-x-hidden">
             {/* Top Back & Breadcrumb Bar */}
-            <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-ink/10">
+            <div className="flex items-center justify-between gap-2 mb-4 pb-2.5 border-b border-ink/10 w-full min-w-0 max-w-full overflow-hidden">
               <button
                 type="button"
                 onClick={handleBackFromProduct}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink/15 bg-white text-xs font-bold text-ink hover:bg-brass/20 hover:border-brass transition shadow-2xs group cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink/15 bg-white text-xs font-bold text-ink hover:bg-brass/20 hover:border-brass transition shadow-2xs group cursor-pointer shrink-0"
               >
                 <span className="transition-transform group-hover:-translate-x-1 font-mono text-sm">←</span>
                 <span>{navReturnView === 'cart' ? 'Back to Bag' : navReturnView === 'orders' ? 'Back to My Orders' : navReturnView === 'admin' ? 'Back to Admin Orders' : 'Back to Storefront'}</span>
               </button>
-              <div className="text-[11px] text-ink/60 font-medium truncate max-w-[260px] sm:max-w-md">
+              <div className="text-[11px] text-ink/60 font-medium truncate min-w-0 shrink text-right">
                 <span className="text-ink/40 font-mono">ORAYVE / </span>
                 <span className="text-brass font-bold">{p.cat}</span>
                 <span className="text-ink/40"> / </span>
