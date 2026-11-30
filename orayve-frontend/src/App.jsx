@@ -515,13 +515,21 @@ export default function App() {
       const savedAdmin = localStorage.getItem('orv_admin_auth') === 'true';
       const savedView = localStorage.getItem('orv_view');
       if (savedAdmin) return savedView || 'admin';
-      return savedView === 'admin' ? 'store' : (savedView || 'store');
+      if (savedView === 'admin' || savedView === 'product') return 'store';
+      return savedView || 'store';
     } catch {
       return 'store';
     }
   });
   const [navHistory, setNavHistory] = useState([]);
   const [navReturnView, setNavReturnView] = useState('store');
+
+  // Fallback to store if product view has no active detailProduct
+  useEffect(() => {
+    if (view === 'product' && !detailProduct) {
+      setView('store');
+    }
+  }, [view, detailProduct]);
 
   // Data Collections
   const [products, setProducts] = useState(() => {
