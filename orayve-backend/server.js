@@ -2339,8 +2339,18 @@ app.post('/api/chatbot/ask', async (req, res) => {
       actions.push({ label: 'Explore Collections', type: 'OPEN_VIEW', view: 'store' });
     }
   }
-  // 3. Wallet balance / Aura points
-  else if (/(wallet|aura|points|passbook|balance|credit|debit)/i.test(q)) {
+  // Pre-parse product shopping signals (price ceiling, color, category) so product queries never collide with wallet/heritage
+  const underMatch = q.match(/(?:under|below|less than|upto|up to|<)\s*₹?\s*([\d,]{3,8})/i);
+  const maxPrice = underMatch ? parseInt(underMatch[1].replace(/,/g, ''), 10) : null;
+  const knownColors = ['black', 'pitch black', 'cognac', 'tan', 'brown', 'espresso', 'oxblood', 'navy', 'emerald', 'gold', 'silver', 'rose', 'champagne', 'olive', 'burgundy', 'charcoal'];
+  const matchedColor = knownColors.find(c => q.includes(c)) || null;
+  const matchedCatObj = CATEGORIES.find(c => {
+    const cl = c.name.toLowerCase();
+    return q.includes(cl) || cl.split(/[\s&']+/).some(w => w.length >= 4 && q.includes(w.replace(/s$/, '')));
+  });
+
+  // 3. Wallet balance / Aura points (explicit wallet/aura/balance/passbook queries without price/color shopping filters)
+  else if (/(aura|points|passbook|balance|credit|debit|\bmy wallet\b|\bwallet status\b)/i.test(q) && !maxPrice && !matchedColor) {
     intent = 'wallet_status';
     if (cleanMob) {
       const u = USERS.find(x => (x.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
@@ -2359,7 +2369,7 @@ app.post('/api/chatbot/ask', async (req, res) => {
     }
   }
   // 4. Coupons & discounts
-  else if (/(coupon|promo|voucher|discount|offer|code)/i.test(q)) {
+  else if (/(coupon|promo|voucher|discount|offer)/i.test(q)) {
     intent = 'coupon_inquiry';
     const active = COUPONS.filter(c => c.on);
     if (active.length > 0) {
@@ -2371,8 +2381,8 @@ app.post('/api/chatbot/ask', async (req, res) => {
     actions.push({ label: 'Go to Bag & Coupons', type: 'OPEN_VIEW', view: 'cart' });
     actions.push({ label: 'Open AI Stylist (15% OFF)', type: 'OPEN_STYLIST' });
   }
-  // 5. Kanpur Heritage & Brand Story
-  else if (/(kanpur|leather|quality|craft|artisan|origin|made in|tannery|brand)/i.test(q)) {
+  // 5. Kanpur Heritage & Brand Story (only when not filtering by price, color, or category)
+  else if (/(kanpur|craftsmanship|craft|artisan|origin|made in|tannery|brand)/i.test(q) && !maxPrice && !matchedColor && !matchedCatObj) {
     intent = 'heritage_info';
     reply = 'ORAYVE is proudly rooted in Kanpur — India’s historic, world-famous Leather Capital. Every wallet, belt, handbag, and travel piece is crafted from Grade A1 full-grain leather curated from Kanpur’s finest master tanneries and finished with cryptographic authenticity seals.';
     actions.push({ label: 'Browse Leather Wallets', type: 'FILTER_CATEGORY', cat: 'Wallets' });
@@ -2380,20 +2390,6 @@ app.post('/api/chatbot/ask', async (req, res) => {
   }
   // 6. Dynamic Product, Category, Price Range & Color Availability Search
   else {
-    // Parse optional price ceiling (e.g. "under 1500", "below 2000", "< 1000")
-    const underMatch = q.match(/(?:under|below|less than|upto|up to|<)\s*₹?\s*(\d{3,6})/i);
-    const maxPrice = underMatch ? parseInt(underMatch[1], 10) : null;
-
-    // Parse optional color mention
-    const knownColors = ['black', 'pitch black', 'cognac', 'tan', 'brown', 'espresso', 'oxblood', 'navy', 'emerald', 'gold', 'silver', 'rose', 'champagne', 'olive', 'burgundy', 'charcoal'];
-    const matchedColor = knownColors.find(c => q.includes(c)) || null;
-
-    // Parse optional category mention
-    const matchedCatObj = CATEGORIES.find(c => {
-      const cl = c.name.toLowerCase();
-      return q.includes(cl) || cl.split(/[\s&']+/).some(w => w.length >= 4 && q.includes(w.replace(/s$/, '')));
-    });
-
     if (maxPrice || matchedColor) intent = 'price_color_search';
     else if (matchedCatObj) intent = 'product_search';
 
