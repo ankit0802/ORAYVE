@@ -149,7 +149,7 @@ CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
       rev: 24 + (prodCount * 17) % 210,
       views: 450 + (prodCount * 131) % 2100,
       sold: i % 5 ? 35 + (prodCount * 13) % 140 : 12 + i % 8,
-      coupon: i % 6 !== 0,
+      coupon: true,
       imgs: [],
       v: SW[sw].map(([c, h], k) => ({
         id: id + 'v' + k,
@@ -317,6 +317,15 @@ app.post('/api/catalog/search-log', async (req, res) => {
   const selectedProductId = req.body?.selectedProductId ? String(req.body.selectedProductId).slice(0, 64) : null;
   const userMobile = req.body?.userMobile ? String(req.body.userMobile).slice(0, 20) : null;
   if (!query) return res.json({ success: true });
+
+  recordUserBehaviorEvent({
+    userMobile,
+    sessionId: req.body?.sessionId || 'search',
+    eventType: 'search',
+    queryText: query,
+    productId: selectedProductId,
+    metadata: { resultsCount }
+  }).catch(() => {});
 
   if (pool) {
     try {
@@ -1200,12 +1209,44 @@ app.post('/api/checkout/place-order', async (req, res) => {
     });
   }
 
-  // Coupon discount computation
+  // Coupon discount computation (check PostgreSQL first, fallback to in-memory COUPONS)
   let discount = 0;
-  if (coupon) {
-    const cp = COUPONS.find(c => c.code === coupon && c.on);
-    if (cp && eligibleSub >= cp.min) {
-      discount = cp.type === 'P' ? Math.min(Math.round(eligibleSub * cp.val / 100), cp.max) : Math.min(cp.val, eligibleSub);
+  let appliedCouponCode = coupon ? String(coupon).trim().toUpperCase() : '';
+  if (appliedCouponCode) {
+    let cp = COUPONS.find(c => c.code.toUpperCase() === appliedCouponCode && c.on) || null;
+    if (pool) {
+      try {
+        const cpQ = await pool.query(`
+          SELECT code,
+                 COALESCE(type, discount_type, 'P') as type,
+                 COALESCE(val, discount_value, 0) as val,
+                 COALESCE(NULLIF(max_discount, 1000000), NULLIF(max_discount_cap, 1000000), max_discount, max_discount_cap, 500) as max_discount,
+                 COALESCE(min_order, min_order_amount, 0) as min_order,
+                 is_active
+          FROM public.coupons
+          WHERE UPPER(code) = $1 AND is_active = TRUE
+          LIMIT 1;
+        `, [appliedCouponCode]);
+        if (cpQ.rows.length > 0) {
+          const r = cpQ.rows[0];
+          cp = {
+            code: r.code,
+            type: r.type || 'P',
+            val: parseFloat(r.val || 0),
+            max: parseFloat(r.max_discount || (r.type === 'P' ? 500 : r.val)),
+            min: parseFloat(r.min_order || 0),
+            on: r.is_active !== false
+          };
+        }
+      } catch (e) {
+        console.warn('[Checkout Coupon DB]:', e.message);
+      }
+    }
+    const discountBase = eligibleSub > 0 ? eligibleSub : subtotal;
+    if (cp && cp.on && discountBase >= cp.min) {
+      discount = cp.type === 'P'
+        ? Math.min(Math.round(discountBase * cp.val / 100), cp.max)
+        : Math.min(cp.val, discountBase);
     }
   }
 
@@ -1316,6 +1357,23 @@ app.post('/api/checkout/place-order', async (req, res) => {
   };
 
   ORDERS.unshift(orderRecord);
+
+  // Track ordered items into user-wise behavior profile
+  (processedItems || []).forEach(it => {
+    const prod = PRODUCTS.find(p => p.id === it.pid || p.title === it.title);
+    recordUserBehaviorEvent({
+      userMobile: mobile || null,
+      userName: addr?.name || null,
+      sessionId: req.body?.sessionId || 'checkout',
+      eventType: 'order',
+      productId: prod?.id || it.pid || null,
+      productTitle: it.title || prod?.title || null,
+      category: prod?.cat || null,
+      color: it.color || prod?.v?.[0]?.color || null,
+      price: it.price || prod?.p || null,
+      metadata: { orderId }
+    }).catch(() => {});
+  });
 
   // Persist order and line items to Neon PostgreSQL
   if (pool) {
@@ -1694,38 +1752,47 @@ app.get('/api/orders/:id/invoice', (req, res) => {
     hsnY += 10;
   });
 
-  // Right: Totals
-  doc.rect(325, summaryBoxY, 235, 75).fill('#FFFFFF');
-  doc.strokeColor('#E5E0D5').lineWidth(0.5).rect(325, summaryBoxY, 235, 75).stroke();
+  // Right: Totals (Dynamic cursor so Coupon Share & Aura Points never overlap)
+  const hasCoupon = gst.discount > 0;
+  const hasAura = Boolean(order && order.auraPoints > 0);
+  const boxH = 75 + (hasCoupon ? 11 : 0) + (hasAura ? 11 : 0);
+  doc.rect(325, summaryBoxY, 235, boxH).fill('#FFFFFF');
+  doc.strokeColor('#E5E0D5').lineWidth(0.5).rect(325, summaryBoxY, 235, boxH).stroke();
 
+  let finY = summaryBoxY + 6;
   doc.fontSize(7.5).font('Helvetica').fillColor('#555555');
-  doc.text('Subtotal (Gross Value):', 335, summaryBoxY + 6);
-  doc.font('Helvetica-Bold').fillColor('#1C1B29').text(`₹${gst.subtotalGross.toLocaleString('en-IN')}`, 450, summaryBoxY + 6, { align: 'right', width: 100 });
+  doc.text('Subtotal (Gross Value):', 335, finY);
+  doc.font('Helvetica-Bold').fillColor('#1C1B29').text(`₹${gst.subtotalGross.toLocaleString('en-IN')}`, 450, finY, { align: 'right', width: 100 });
+  finY += 11;
 
-  if (gst.discount > 0) {
-    doc.font('Helvetica').fillColor('#1E4D3B').text(`Coupon Discount (${order.coupon || 'PROMO'}):`, 335, summaryBoxY + 17);
-    doc.text(`-₹${gst.discount.toLocaleString('en-IN')}`, 450, summaryBoxY + 17, { align: 'right', width: 100 });
+  if (hasCoupon) {
+    doc.font('Helvetica-Bold').fillColor('#1E4D3B').text(`Coupon Share (${order.coupon || 'PROMO'}):`, 335, finY);
+    doc.text(`-₹${gst.discount.toLocaleString('en-IN')}`, 450, finY, { align: 'right', width: 100 });
+    finY += 11;
   }
 
-  if (order.auraPoints > 0) {
-    const auraY = summaryBoxY + (gst.discount > 0 ? 27 : 17);
-    doc.font('Helvetica-Bold').fillColor('#B8905C').text(`Aura Points Redeemed (${order.auraPoints} Pts):`, 335, auraY);
-    doc.text(`-₹${order.auraPoints.toLocaleString('en-IN')}`, 450, auraY, { align: 'right', width: 100 });
+  if (hasAura) {
+    doc.font('Helvetica-Bold').fillColor('#B8905C').text(`Aura Points Redeemed (${order.auraPoints} Pts):`, 335, finY);
+    doc.text(`-₹${order.auraPoints.toLocaleString('en-IN')}`, 450, finY, { align: 'right', width: 100 });
+    finY += 11;
   }
 
-  doc.font('Helvetica').fillColor('#555555').text('Total Taxable Value:', 335, summaryBoxY + 28);
-  doc.text(`₹${gst.taxableSubtotal.toLocaleString('en-IN')}`, 450, summaryBoxY + 28, { align: 'right', width: 100 });
+  doc.font('Helvetica').fillColor('#555555').text('Total Taxable Value:', 335, finY);
+  doc.text(`₹${gst.taxableSubtotal.toLocaleString('en-IN')}`, 450, finY, { align: 'right', width: 100 });
+  finY += 11;
 
-  doc.text('Total GST (CGST + SGST):', 335, summaryBoxY + 39);
-  doc.text(`₹${gst.totalGst.toLocaleString('en-IN')}`, 450, summaryBoxY + 39, { align: 'right', width: 100 });
+  doc.text('Total GST (CGST + SGST):', 335, finY);
+  doc.text(`₹${gst.totalGst.toLocaleString('en-IN')}`, 450, finY, { align: 'right', width: 100 });
+  finY += 11;
 
-  doc.strokeColor('#B8905C').lineWidth(1).moveTo(335, summaryBoxY + 50).lineTo(550, summaryBoxY + 50).stroke();
+  doc.strokeColor('#B8905C').lineWidth(1).moveTo(335, finY).lineTo(550, finY).stroke();
+  finY += 5;
 
-  doc.fontSize(9).font('Helvetica-Bold').fillColor('#1C1B29').text('Grand Total:', 335, summaryBoxY + 55);
-  doc.fontSize(10).font('Helvetica-Bold').fillColor('#1C1B29').text(`₹${gst.grandTotal.toLocaleString('en-IN')}`, 450, summaryBoxY + 54, { align: 'right', width: 100 });
+  doc.fontSize(9).font('Helvetica-Bold').fillColor('#1C1B29').text('Grand Total:', 335, finY);
+  doc.fontSize(10).font('Helvetica-Bold').fillColor('#1C1B29').text(`₹${gst.grandTotal.toLocaleString('en-IN')}`, 450, finY - 1, { align: 'right', width: 100 });
 
   // Amount in words
-  doc.fontSize(6.5).font('Helvetica-Oblique').fillColor('#666666').text(numberToWordsServer(gst.grandTotal), 35, summaryBoxY + 82, { width: 525 });
+  doc.fontSize(6.5).font('Helvetica-Oblique').fillColor('#666666').text(numberToWordsServer(gst.grandTotal), 35, summaryBoxY + boxH + 7, { width: 525 });
 
   // Statutory Footer
   doc.rect(35, 735, 525, 65).fill('#F3EFE7');
@@ -2244,9 +2311,409 @@ app.put('/api/admin/feedbacks/:id/status', guardSuperAdminWrite, async (req, res
 });
 
 // ============================================================================
-// AI ATELIER CONCIERGE CHATBOT & CONSUMER ANALYTICS (DB-PERSISTED)
+// AI ATELIER CONCIERGE CHATBOT & USER-WISE BEHAVIOR ANALYTICS (DB-PERSISTED)
 // ============================================================================
 const CHATBOT_LOGS = [];
+const MEMORY_USER_EVENTS = [];
+const MEMORY_USER_PROFILES = new Map();
+
+function getProfileKey(userMobile, sessionId) {
+  const cleanMob = userMobile ? String(userMobile).replace(/[^0-9]/g, '').slice(-10) : '';
+  if (cleanMob) return cleanMob;
+  if (sessionId) return `sess:${String(sessionId).slice(0, 96)}`;
+  return 'anon';
+}
+
+function pushUniqueCapped(arr = [], val, maxLen = 15) {
+  if (!val) return arr;
+  const filtered = arr.filter(x => x !== val);
+  filtered.unshift(val);
+  return filtered.slice(0, maxLen);
+}
+
+function applyEventToProfile(profile, evt) {
+  const weights = {
+    order: 8,
+    wishlist_add: 5,
+    chatbot_ask: 4,
+    product_view: 3,
+    search: 3,
+    category_view: 2,
+    wishlist_remove: 0
+  };
+  const w = weights[evt.eventType] ?? 1;
+
+  if (evt.userName && (!profile.user_name || profile.user_name === 'Guest Patron')) {
+    profile.user_name = evt.userName;
+  }
+  if (evt.userMobile) {
+    profile.user_mobile = evt.userMobile;
+  }
+
+  profile.category_scores = profile.category_scores || {};
+  profile.color_scores = profile.color_scores || {};
+  profile.recent_searches = Array.isArray(profile.recent_searches) ? profile.recent_searches : [];
+  profile.viewed_product_ids = Array.isArray(profile.viewed_product_ids) ? profile.viewed_product_ids : [];
+  profile.wishlisted_product_ids = Array.isArray(profile.wishlisted_product_ids) ? profile.wishlisted_product_ids : [];
+  profile.ordered_product_ids = Array.isArray(profile.ordered_product_ids) ? profile.ordered_product_ids : [];
+  profile.recent_queries = Array.isArray(profile.recent_queries) ? profile.recent_queries : [];
+
+  if (evt.category && w > 0) {
+    profile.category_scores[evt.category] = Number((Number(profile.category_scores[evt.category] || 0) + w).toFixed(2));
+  }
+  if (evt.color && w > 0) {
+    profile.color_scores[evt.color] = Number((Number(profile.color_scores[evt.color] || 0) + w).toFixed(2));
+  }
+
+  if (evt.eventType === 'search' && evt.queryText) {
+    profile.recent_searches = pushUniqueCapped(profile.recent_searches, evt.queryText, 15);
+    profile.search_count = (profile.search_count || 0) + 1;
+    // Infer category affinity from matching catalog items for search query
+    const matched = PRODUCTS.filter(p => scoreProductMatch(p, evt.queryText) > 0).slice(0, 5);
+    matched.forEach(m => {
+      if (m.cat) profile.category_scores[m.cat] = Number((Number(profile.category_scores[m.cat] || 0) + 1.5).toFixed(2));
+    });
+  } else if (evt.eventType === 'product_view' && evt.productId) {
+    profile.viewed_product_ids = pushUniqueCapped(profile.viewed_product_ids, evt.productId, 30);
+    profile.view_count = (profile.view_count || 0) + 1;
+  } else if (evt.eventType === 'category_view') {
+    profile.view_count = (profile.view_count || 0) + 1;
+  } else if (evt.eventType === 'wishlist_add' && evt.productId) {
+    profile.wishlisted_product_ids = pushUniqueCapped(profile.wishlisted_product_ids, evt.productId, 40);
+    profile.wishlist_count = (profile.wishlist_count || 0) + 1;
+  } else if (evt.eventType === 'wishlist_remove' && evt.productId) {
+    profile.wishlisted_product_ids = profile.wishlisted_product_ids.filter(id => id !== evt.productId);
+  } else if (evt.eventType === 'order' && evt.productId) {
+    profile.ordered_product_ids = pushUniqueCapped(profile.ordered_product_ids, evt.productId, 40);
+    profile.order_count = (profile.order_count || 0) + 1;
+  } else if (evt.eventType === 'chatbot_ask' && evt.queryText) {
+    profile.recent_queries = pushUniqueCapped(profile.recent_queries, evt.queryText, 15);
+    profile.chat_count = (profile.chat_count || 0) + 1;
+  }
+
+  const priceNum = Number(evt.price || 0);
+  if (priceNum > 0) {
+    const prevMin = Number(profile.avg_price_min || 0);
+    const prevMax = Number(profile.avg_price_max || 0);
+    profile.avg_price_min = prevMin > 0 ? Math.min(prevMin, priceNum) : Math.round(priceNum * 0.75);
+    profile.avg_price_max = prevMax > 0 ? Math.max(prevMax, priceNum) : Math.round(priceNum * 1.25);
+  }
+
+  profile.total_events = (profile.total_events || 0) + 1;
+  profile.last_active_at = new Date().toISOString();
+  profile.updated_at = new Date().toISOString();
+  return profile;
+}
+
+async function recordUserBehaviorEvent(rawEvt = {}) {
+  const cleanMob = rawEvt.userMobile ? String(rawEvt.userMobile).replace(/[^0-9]/g, '').slice(-10) : null;
+  const sessionId = rawEvt.sessionId ? String(rawEvt.sessionId).slice(0, 120) : 'anon';
+  const profileKey = getProfileKey(cleanMob, sessionId);
+  const eventType = String(rawEvt.eventType || 'view').slice(0, 32);
+
+  let prod = null;
+  if (rawEvt.productId) {
+    prod = PRODUCTS.find(p => p.id === rawEvt.productId) || null;
+  }
+
+  const evt = {
+    eventId: 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+    userMobile: cleanMob || null,
+    userName: rawEvt.userName ? String(rawEvt.userName).slice(0, 120) : (cleanMob ? `Patron ${cleanMob.slice(-4)}` : 'Guest Patron'),
+    sessionId,
+    eventType,
+    productId: rawEvt.productId || prod?.id || null,
+    productTitle: rawEvt.productTitle || prod?.title || null,
+    category: rawEvt.category || prod?.cat || null,
+    color: rawEvt.color || prod?.v?.[0]?.color || null,
+    price: rawEvt.price ?? prod?.p ?? null,
+    queryText: rawEvt.queryText ? String(rawEvt.queryText).slice(0, 400) : null,
+    metadata: rawEvt.metadata || {},
+    deviceType: rawEvt.deviceType || 'Desktop',
+    createdAt: new Date().toISOString()
+  };
+
+  MEMORY_USER_EVENTS.unshift(evt);
+  if (MEMORY_USER_EVENTS.length > 1000) MEMORY_USER_EVENTS.length = 1000;
+
+  let memProf = MEMORY_USER_PROFILES.get(profileKey) || {
+    profile_key: profileKey,
+    user_mobile: cleanMob || null,
+    user_name: evt.userName,
+    category_scores: {},
+    color_scores: {},
+    recent_searches: [],
+    viewed_product_ids: [],
+    wishlisted_product_ids: [],
+    ordered_product_ids: [],
+    recent_queries: [],
+    avg_price_min: 0,
+    avg_price_max: 0,
+    total_events: 0,
+    search_count: 0,
+    view_count: 0,
+    wishlist_count: 0,
+    order_count: 0,
+    chat_count: 0
+  };
+  memProf = applyEventToProfile(memProf, evt);
+  MEMORY_USER_PROFILES.set(profileKey, memProf);
+
+  if (pool) {
+    pool.query(`
+      INSERT INTO public.user_behavior_events (
+        event_id, user_mobile, user_name, session_id, event_type,
+        product_id, product_title, category, color, price, query_text, metadata, device_type
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
+    `, [
+      evt.eventId, evt.userMobile, evt.userName, evt.sessionId, evt.eventType,
+      evt.productId, evt.productTitle, evt.category, evt.color, evt.price, evt.queryText,
+      JSON.stringify(evt.metadata || {}), evt.deviceType
+    ]).catch(e => console.warn('[BehaviorEvent DB]:', e.message));
+
+    try {
+      const existing = await pool.query(`SELECT * FROM public.user_preference_profiles WHERE profile_key = $1`, [profileKey]);
+      let dbProf = existing.rows[0] || {
+        profile_key: profileKey,
+        user_mobile: cleanMob || null,
+        user_name: evt.userName,
+        category_scores: {},
+        color_scores: {},
+        recent_searches: [],
+        viewed_product_ids: [],
+        wishlisted_product_ids: [],
+        ordered_product_ids: [],
+        recent_queries: [],
+        avg_price_min: 0,
+        avg_price_max: 0,
+        total_events: 0,
+        search_count: 0,
+        view_count: 0,
+        wishlist_count: 0,
+        order_count: 0,
+        chat_count: 0
+      };
+      dbProf = applyEventToProfile(dbProf, evt);
+      await pool.query(`
+        INSERT INTO public.user_preference_profiles (
+          profile_key, user_mobile, user_name, category_scores, color_scores,
+          recent_searches, viewed_product_ids, wishlisted_product_ids, ordered_product_ids, recent_queries,
+          avg_price_min, avg_price_max, total_events, search_count, view_count, wishlist_count, order_count, chat_count,
+          last_active_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW(),NOW())
+        ON CONFLICT (profile_key) DO UPDATE SET
+          user_mobile = COALESCE(EXCLUDED.user_mobile, public.user_preference_profiles.user_mobile),
+          user_name = COALESCE(NULLIF(EXCLUDED.user_name, 'Guest Patron'), public.user_preference_profiles.user_name),
+          category_scores = EXCLUDED.category_scores,
+          color_scores = EXCLUDED.color_scores,
+          recent_searches = EXCLUDED.recent_searches,
+          viewed_product_ids = EXCLUDED.viewed_product_ids,
+          wishlisted_product_ids = EXCLUDED.wishlisted_product_ids,
+          ordered_product_ids = EXCLUDED.ordered_product_ids,
+          recent_queries = EXCLUDED.recent_queries,
+          avg_price_min = EXCLUDED.avg_price_min,
+          avg_price_max = EXCLUDED.avg_price_max,
+          total_events = EXCLUDED.total_events,
+          search_count = EXCLUDED.search_count,
+          view_count = EXCLUDED.view_count,
+          wishlist_count = EXCLUDED.wishlist_count,
+          order_count = EXCLUDED.order_count,
+          chat_count = EXCLUDED.chat_count,
+          last_active_at = NOW(),
+          updated_at = NOW();
+      `, [
+        profileKey, dbProf.user_mobile, dbProf.user_name,
+        JSON.stringify(dbProf.category_scores || {}),
+        JSON.stringify(dbProf.color_scores || {}),
+        JSON.stringify(dbProf.recent_searches || []),
+        JSON.stringify(dbProf.viewed_product_ids || []),
+        JSON.stringify(dbProf.wishlisted_product_ids || []),
+        JSON.stringify(dbProf.ordered_product_ids || []),
+        JSON.stringify(dbProf.recent_queries || []),
+        Number(dbProf.avg_price_min || 0),
+        Number(dbProf.avg_price_max || 0),
+        Number(dbProf.total_events || 0),
+        Number(dbProf.search_count || 0),
+        Number(dbProf.view_count || 0),
+        Number(dbProf.wishlist_count || 0),
+        Number(dbProf.order_count || 0),
+        Number(dbProf.chat_count || 0)
+      ]);
+    } catch (e) {
+      console.warn('[UserProfile DB upsert]:', e.message);
+    }
+  }
+  return memProf;
+}
+
+function buildPersonalizedRecommendations(profile, limit = 10) {
+  const catScores = profile?.category_scores || {};
+  const colorScores = profile?.color_scores || {};
+  const recentSearches = Array.isArray(profile?.recent_searches) ? profile.recent_searches : [];
+  const viewedIds = Array.isArray(profile?.viewed_product_ids) ? profile.viewed_product_ids : [];
+  const wishIds = Array.isArray(profile?.wishlisted_product_ids) ? profile.wishlisted_product_ids : [];
+  const orderedIds = Array.isArray(profile?.ordered_product_ids) ? profile.ordered_product_ids : [];
+  const recentQueries = Array.isArray(profile?.recent_queries) ? profile.recent_queries : [];
+
+  const hasSignals =
+    Object.keys(catScores).length > 0 ||
+    recentSearches.length > 0 ||
+    viewedIds.length > 0 ||
+    wishIds.length > 0 ||
+    orderedIds.length > 0 ||
+    recentQueries.length > 0;
+
+  if (!hasSignals) {
+    // Curated Kanpur signature fallback when user has no prior signals yet
+    const curated = PRODUCTS.slice(0, limit).map(p => ({
+      ...p,
+      recommendationReason: 'Kanpur Signature Curated'
+    }));
+    return { personalized: false, products: curated, topCategories: [], topColors: [] };
+  }
+
+  const topCategories = Object.entries(catScores).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 3);
+  const topColors = Object.entries(colorScores).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 3);
+  const pMin = Number(profile?.avg_price_min || 0);
+  const pMax = Number(profile?.avg_price_max || 0);
+
+  const scored = PRODUCTS.map(p => {
+    let score = 0;
+    let reason = 'Curated for your style';
+
+    const catScore = Number(catScores[p.cat] || 0);
+    if (catScore > 0) {
+      score += catScore * 5;
+      reason = `Based on your ${p.cat} interest`;
+    }
+
+    const colorMatch = (p.v || []).find(v => colorScores[v.color] > 0);
+    if (colorMatch) {
+      score += Number(colorScores[colorMatch.color] || 0) * 4;
+      if (catScore <= 0) reason = `Matches your ${colorMatch.color} preference`;
+    }
+
+    for (const sTerm of recentSearches.slice(0, 5)) {
+      if (scoreProductMatch(p, sTerm) > 0) {
+        score += 18;
+        reason = `Matches your search "${sTerm}"`;
+        break;
+      }
+    }
+
+    for (const qTerm of recentQueries.slice(0, 4)) {
+      if (scoreProductMatch(p, qTerm) > 0) {
+        score += 14;
+        reason = 'From your AI Concierge chat';
+        break;
+      }
+    }
+
+    if (wishIds.includes(p.id)) {
+      score += 22;
+      reason = 'In your Wishlist';
+    } else if (viewedIds.includes(p.id)) {
+      score += 10;
+      reason = 'Recently viewed by you';
+    }
+
+    if (orderedIds.includes(p.id)) {
+      score += 6;
+    }
+
+    if (pMin > 0 && pMax > 0 && p.p >= pMin * 0.7 && p.p <= pMax * 1.3) {
+      score += 5;
+    }
+
+    return { product: p, score, reason };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const topProducts = scored
+    .filter(x => x.score > 0)
+    .slice(0, limit)
+    .map(x => ({ ...x.product, recommendationReason: x.reason, matchScore: x.score }));
+
+  // Pad if fewer than limit
+  if (topProducts.length < limit) {
+    const usedIds = new Set(topProducts.map(x => x.id));
+    for (const p of PRODUCTS) {
+      if (!usedIds.has(p.id)) {
+        topProducts.push({ ...p, recommendationReason: 'Kanpur Atelier Pick', matchScore: 1 });
+        usedIds.add(p.id);
+        if (topProducts.length >= limit) break;
+      }
+    }
+  }
+
+  return { personalized: true, products: topProducts, topCategories, topColors };
+}
+
+// POST /api/analytics/track (Track search, product_view, category_view, wishlist_add/remove, order)
+app.post('/api/analytics/track', async (req, res) => {
+  const prof = await recordUserBehaviorEvent(req.body || {});
+  res.json({ success: true, data: { totalEvents: prof.total_events || 0 } });
+});
+
+// GET /api/recommendations (Personalized "Suggested for You" products)
+app.get('/api/recommendations', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const cleanMob = req.query.mobile ? String(req.query.mobile).replace(/[^0-9]/g, '').slice(-10) : '';
+  const sessionId = req.query.sessionId ? String(req.query.sessionId).slice(0, 120) : '';
+  const limit = Math.min(20, Math.max(4, parseInt(req.query.limit) || 10));
+
+  let profile = null;
+  if (pool && (cleanMob || sessionId)) {
+    try {
+      const keys = [];
+      if (cleanMob) keys.push(cleanMob);
+      if (sessionId) keys.push(`sess:${sessionId}`);
+      const q = await pool.query(
+        `SELECT * FROM public.user_preference_profiles WHERE profile_key = ANY($1::varchar[]) ORDER BY last_active_at DESC LIMIT 2`,
+        [keys]
+      );
+      if (q.rows && q.rows.length > 0) {
+        profile = q.rows.find(r => r.profile_key === cleanMob) || q.rows[0];
+      }
+    } catch (e) {
+      console.warn('[Recommendations DB]:', e.message);
+    }
+  }
+  if (!profile) {
+    profile = (cleanMob && MEMORY_USER_PROFILES.get(cleanMob)) || (sessionId && MEMORY_USER_PROFILES.get(`sess:${sessionId}`)) || null;
+  }
+
+  // Enrich logged-in user with existing orders/wishlist if profile is sparse
+  if (cleanMob) {
+    const userOrders = ORDERS.filter(o => String(o.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+    if (userOrders.length > 0) {
+      profile = profile || { category_scores: {}, color_scores: {}, ordered_product_ids: [] };
+      profile.category_scores = { ...(profile.category_scores || {}) };
+      profile.ordered_product_ids = [...(profile.ordered_product_ids || [])];
+      userOrders.forEach(ord => {
+        (ord.items || []).forEach(it => {
+          const prod = PRODUCTS.find(p => p.id === it.pid || p.title === it.title);
+          if (prod) {
+            profile.category_scores[prod.cat] = Math.max(Number(profile.category_scores[prod.cat] || 0), 8);
+            if (!profile.ordered_product_ids.includes(prod.id)) profile.ordered_product_ids.push(prod.id);
+          }
+        });
+      });
+    }
+  }
+
+  const result = buildPersonalizedRecommendations(profile, limit);
+  res.json({
+    success: true,
+    data: {
+      personalized: result.personalized,
+      topCategories: result.topCategories,
+      topColors: result.topColors,
+      recentSearches: profile?.recent_searches || [],
+      products: result.products
+    }
+  });
+});
 
 function detectConsumerSentiment(text = '') {
   const q = text.toLowerCase();
@@ -2491,6 +2958,20 @@ app.post('/api/chatbot/ask', async (req, res) => {
     ]).catch(e => console.error('[Chatbot DB insert error]:', e.message));
   }
 
+  // Track AI question into user-wise behavior profile
+  recordUserBehaviorEvent({
+    userMobile: cleanMob || null,
+    userName: userName || 'Guest Patron',
+    sessionId: sessionId || 'anon',
+    eventType: 'chatbot_ask',
+    productId: matchedProducts[0]?.id || null,
+    category: matchedProducts[0]?.cat || null,
+    price: matchedProducts[0]?.p || null,
+    queryText: raw,
+    metadata: { intent, sentiment },
+    deviceType: deviceType || 'Desktop'
+  }).catch(() => {});
+
   res.json({
     success: true,
     data: {
@@ -2505,10 +2986,11 @@ app.post('/api/chatbot/ask', async (req, res) => {
   });
 });
 
-// GET /api/admin/chatbot/analytics (Super Admin & Viewer Admin AI Bot Statistics)
+// GET /api/admin/chatbot/analytics (Super Admin & Viewer Admin AI Bot & User-Wise Behavior Statistics)
 app.get('/api/admin/chatbot/analytics', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   let logs = [...CHATBOT_LOGS];
+  let rawProfiles = Array.from(MEMORY_USER_PROFILES.values());
 
   if (pool) {
     try {
@@ -2520,6 +3002,15 @@ app.get('/api/admin/chatbot/analytics', async (req, res) => {
         LIMIT 250;
       `);
       if (q.rows) logs = q.rows;
+
+      const pq = await pool.query(`
+        SELECT * FROM public.user_preference_profiles
+        ORDER BY last_active_at DESC
+        LIMIT 100;
+      `);
+      if (pq.rows && pq.rows.length > 0) {
+        rawProfiles = pq.rows;
+      }
     } catch (e) {
       console.error('[Chatbot Admin Analytics DB error]:', e.message);
     }
@@ -2539,6 +3030,56 @@ app.get('/api/admin/chatbot/analytics', async (req, res) => {
     intentBreakdown[it] = (intentBreakdown[it] || 0) + 1;
   });
 
+  // Resolve product titles for user-wise profile intelligence
+  const prodById = new Map(PRODUCTS.map(p => [p.id, p]));
+  const userProfiles = rawProfiles.map(prof => {
+    const catScores = prof.category_scores || {};
+    const colorScores = prof.color_scores || {};
+    const topCategories = Object.entries(catScores)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([name, score]) => ({ name, score }));
+    const topColors = Object.entries(colorScores)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([name, score]) => ({ name, score }));
+    const resolveList = (ids = []) =>
+      (Array.isArray(ids) ? ids : []).slice(0, 8).map(id => {
+        const p = prodById.get(id);
+        return p ? { id: p.id, title: p.title, cat: p.cat, price: p.p } : { id, title: id, cat: '', price: 0 };
+      });
+    const recs = buildPersonalizedRecommendations(prof, 4);
+    return {
+      profileKey: prof.profile_key,
+      userMobile: prof.user_mobile || null,
+      userName: prof.user_name || (prof.user_mobile ? `Patron ${String(prof.user_mobile).slice(-4)}` : 'Guest Session'),
+      totalEvents: Number(prof.total_events || 0),
+      searchCount: Number(prof.search_count || 0),
+      viewCount: Number(prof.view_count || 0),
+      wishlistCount: Number(prof.wishlist_count || 0),
+      orderCount: Number(prof.order_count || 0),
+      chatCount: Number(prof.chat_count || 0),
+      topCategories,
+      topColors,
+      recentSearches: Array.isArray(prof.recent_searches) ? prof.recent_searches.slice(0, 8) : [],
+      recentQueries: Array.isArray(prof.recent_queries) ? prof.recent_queries.slice(0, 8) : [],
+      viewedProducts: resolveList(prof.viewed_product_ids),
+      wishlistedProducts: resolveList(prof.wishlisted_product_ids),
+      orderedProducts: resolveList(prof.ordered_product_ids),
+      recommendedSample: recs.products.slice(0, 3).map(p => ({ id: p.id, title: p.title, cat: p.cat, price: p.p })),
+      lastActiveAt: prof.last_active_at || prof.updated_at
+    };
+  });
+
+  const behaviorSummary = {
+    trackedUsersCount: userProfiles.length,
+    totalTrackedEvents: userProfiles.reduce((s, u) => s + u.totalEvents, 0),
+    totalSearches: userProfiles.reduce((s, u) => s + u.searchCount, 0),
+    totalProductViews: userProfiles.reduce((s, u) => s + u.viewCount, 0),
+    totalWishlistSignals: userProfiles.reduce((s, u) => s + u.wishlistCount, 0),
+    totalOrderSignals: userProfiles.reduce((s, u) => s + u.orderCount, 0)
+  };
+
   res.json({
     success: true,
     data: {
@@ -2548,7 +3089,9 @@ app.get('/api/admin/chatbot/analytics', async (req, res) => {
       desktopCount,
       sentimentBreakdown,
       intentBreakdown,
-      interactions: logs
+      interactions: logs,
+      behaviorSummary,
+      userProfiles
     }
   });
 });

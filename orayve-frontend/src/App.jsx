@@ -322,7 +322,7 @@ function generateInitialProducts() {
         rev: 24 + ((n * 17) % 210),
         views: 450 + ((n * 131) % 2100),
         sold: i % 5 ? 35 + ((n * 13) % 140) : 12 + (i % 8),
-        coupon: i % 6 !== 0,
+        coupon: true,
         imgs: [],
         v: SW[sw].map(([c, h], k) => ({
           id: id + 'v' + k,
@@ -1219,7 +1219,74 @@ export default function App() {
   ]);
   const [adminChatbotStats, setAdminChatbotStats] = useState(null);
   const [chatbotAdminSearch, setChatbotAdminSearch] = useState('');
+  const [selectedAdminProfileKey, setSelectedAdminProfileKey] = useState(null);
+  const [recommendedProducts, setRecommendedProducts] = useState([]);
+  const [recPersonalized, setRecPersonalized] = useState(false);
+  const [recTopCategories, setRecTopCategories] = useState([]);
   const chatbotScrollRef = useRef(null);
+
+  const getVisitorSessionId = () => {
+    try {
+      let sid = localStorage.getItem('orv_session_id');
+      if (!sid) {
+        sid = 'sess_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+        localStorage.setItem('orv_session_id', sid);
+      }
+      return sid;
+    } catch {
+      return 'sess_anon';
+    }
+  };
+
+  const fetchRecommendations = async () => {
+    try {
+      const mob = currentUser?.mobile ? encodeURIComponent(currentUser.mobile) : '';
+      const sid = encodeURIComponent(getVisitorSessionId());
+      const res = await fetch(`/api/recommendations?mobile=${mob}&sessionId=${sid}&limit=8&_t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setRecommendedProducts(Array.isArray(data.data.products) ? data.data.products : []);
+        setRecPersonalized(Boolean(data.data.personalized));
+        setRecTopCategories(Array.isArray(data.data.topCategories) ? data.data.topCategories : []);
+      }
+    } catch (e) {
+      console.warn('Recommendations fetch error:', e);
+    }
+  };
+
+  const trackUserBehavior = (eventType, payload = {}) => {
+    try {
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      fetch('/api/analytics/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userMobile: currentUser?.mobile || null,
+          userName: currentUser?.name || null,
+          sessionId: getVisitorSessionId(),
+          eventType,
+          deviceType: isMobile ? 'Mobile' : 'Desktop',
+          ...payload
+        })
+      })
+        .then(() => {
+          if (['wishlist_add', 'wishlist_remove', 'product_view', 'search', 'order', 'chatbot_ask'].includes(eventType)) {
+            fetchRecommendations();
+          }
+        })
+        .catch(() => {});
+    } catch {}
+  };
+
+  useEffect(() => {
+    fetchRecommendations();
+  }, [currentUser?.mobile]);
+
+  useEffect(() => {
+    if (selectedCat && selectedCat !== 'All Categories') {
+      trackUserBehavior('category_view', { category: selectedCat });
+    }
+  }, [selectedCat]);
 
   useEffect(() => {
     try {
@@ -2754,13 +2821,14 @@ export default function App() {
 
     const sub = items.reduce((s, i) => s + i.v.price * i.q, 0);
     const eligibleSub = items.reduce((s, i) => i.p.coupon ? s + i.v.price * i.q : s, 0);
+    const discountBase = eligibleSub > 0 ? eligibleSub : sub;
     let disc = 0;
 
-    const cp = coupons.find(c => c.code === appliedCoupon && c.on);
-    if (cp && eligibleSub >= cp.min) {
+    const cp = coupons.find(c => String(c.code || '').toUpperCase() === String(appliedCoupon || '').toUpperCase() && c.on);
+    if (cp && discountBase >= Number(cp.min || 0)) {
       disc = cp.type === 'P'
-        ? Math.min(Math.round(eligibleSub * cp.val / 100), cp.max)
-        : Math.min(cp.val, eligibleSub);
+        ? Math.min(Math.round(discountBase * Number(cp.val || 0) / 100), Number(cp.max || discountBase))
+        : Math.min(Number(cp.val || 0), discountBase);
     }
 
     const finalTotal = Math.max(0, sub - disc);
@@ -4212,12 +4280,16 @@ export default function App() {
 
   const toggleWishlist = (pid) => {
     let nextList = [];
+    let wasPresent = false;
     setWishlist(prev => {
       const has = prev.includes(pid);
+      wasPresent = has;
       nextList = has ? prev.filter(id => id !== pid) : [...prev, pid];
       showToast(has ? 'Removed from wishlist' : 'Saved to wishlist');
       return nextList;
     });
+
+    trackUserBehavior(wasPresent ? 'wishlist_remove' : 'wishlist_add', { productId: pid });
 
     if (currentUser?.mobile) {
       try {
@@ -4279,12 +4351,17 @@ export default function App() {
 
   const applyCouponCode = (codeToApply) => {
     const code = (codeToApply || couponInput).trim().toUpperCase();
-    const cp = coupons.find(c => c.code === code && c.on);
+    const cp = coupons.find(c => String(c.code || '').toUpperCase() === code && c.on);
     if (!cp) return showToast('Invalid or inactive coupon', true);
-    if (cartSummary.sub < cp.min) return showToast(`Minimum order ${inr(cp.min)} required`, true);
+    if (cartSummary.sub < Number(cp.min || 0)) return showToast(`Minimum order ${inr(cp.min)} required`, true);
 
-    setAppliedCoupon(code);
-    showToast(`Coupon ${code} applied`);
+    const previewDisc = cp.type === 'P'
+      ? Math.min(Math.round(cartSummary.sub * Number(cp.val || 0) / 100), Number(cp.max || cartSummary.sub))
+      : Math.min(Number(cp.val || 0), cartSummary.sub);
+
+    setAppliedCoupon(cp.code.toUpperCase());
+    setCouponInput(cp.code.toUpperCase());
+    showToast(`Coupon ${cp.code.toUpperCase()} applied · Saving ${inr(previewDisc)}`);
   };
 
   const proceedToCheckout = () => {
@@ -4434,6 +4511,14 @@ export default function App() {
     setNavHistory(prev => [...prev, { view: sourceView, scroll: window.scrollY }]);
     setView('product');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    trackUserBehavior('product_view', {
+      productId: p.id,
+      productTitle: p.title,
+      category: p.cat,
+      color: p.v?.[0]?.color || null,
+      price: p.p
+    });
 
     try {
       const res = await fetch(`/api/catalog/products/${pid}/reviews`);
@@ -4620,9 +4705,10 @@ export default function App() {
         body: JSON.stringify({
           query: trimmed,
           resultsCount: matchCount,
-          userMobile: currentUser?.mobile || null
+          userMobile: currentUser?.mobile || null,
+          sessionId: getVisitorSessionId()
         })
-      }).catch(() => {});
+      }).then(() => fetchRecommendations()).catch(() => {});
     }
 
     setTimeout(() => {
@@ -6167,6 +6253,98 @@ export default function App() {
             </div>
           </div>
 
+          {/* Personalized "Suggested for You" Section (First on Home Page before Full Catalog) */}
+          {!onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && recommendedProducts.length > 0 && (
+            <section
+              id="suggested-for-you-section"
+              className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-2"
+            >
+              <div className="rounded-2xl bg-gradient-to-br from-white via-bone/60 to-brass/10 border border-brass/30 p-3.5 sm:p-5 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-brass/20">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-ink text-gold flex items-center justify-center shrink-0">
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </span>
+                      <h2 className="serif text-base sm:text-lg font-bold text-ink truncate">
+                        {currentUser?.name
+                          ? `Suggested for You, ${currentUser.name.split(' ')[0]}`
+                          : 'Suggested for You'}
+                      </h2>
+                      <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-brass/15 text-brass text-[10px] font-bold border border-brass/30">
+                        {recPersonalized ? 'AI Personalized' : 'Kanpur Curated'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink/65 mt-0.5 truncate">
+                      {recPersonalized && recTopCategories.length > 0
+                        ? `Tailored from your interest in ${recTopCategories.slice(0, 2).join(' & ')}`
+                        : 'Handpicked Kanpur leathercraft tailored to your browsing & style'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = searchResultsRef.current || document.getElementById('search-results-section');
+                      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="text-[11px] font-bold text-brass hover:text-ink transition cursor-pointer shrink-0"
+                  >
+                    Explore All {products.length} Pieces →
+                  </button>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+                  {recommendedProducts.slice(0, 4).map(rp => {
+                    const rv = rp.v?.[0] || {};
+                    const isWished = wishlist.includes(rp.id);
+                    return (
+                      <div
+                        key={`rec-${rp.id}`}
+                        onClick={() => openProduct(rp.id)}
+                        className="group rounded-xl bg-white border border-ink/10 hover:border-brass/60 shadow-2xs hover:shadow-md transition overflow-hidden flex flex-col cursor-pointer"
+                      >
+                        <div className="relative aspect-[4/3] bg-bone/40 overflow-hidden">
+                          <img
+                            src={imgUrl(rv)}
+                            alt={rp.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            onError={e => { e.currentTarget.src = FB; }}
+                          />
+                          <button
+                            type="button"
+                            onClick={e => {
+                              e.stopPropagation();
+                              toggleWishlist(rp.id);
+                            }}
+                            aria-label="Wishlist"
+                            className={`absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center shadow-sm transition cursor-pointer ${
+                              isWished ? 'bg-rose-50 text-rose-600 border border-rose-300' : 'bg-white/90 text-ink/70 hover:text-rose-600'
+                            }`}
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${isWished ? 'fill-rose-600' : ''}`} />
+                          </button>
+                          <span className="absolute bottom-1.5 left-1.5 right-1.5 px-2 py-0.5 rounded-md bg-ink/85 text-gold text-[9px] font-semibold truncate backdrop-blur-xs">
+                            {rp.recommendationReason || 'Kanpur Atelier Pick'}
+                          </span>
+                        </div>
+                        <div className="p-2.5 flex-1 flex flex-col justify-between">
+                          <div>
+                            <p className="text-[9px] font-bold uppercase tracking-wider text-brass truncate">{rp.cat}</p>
+                            <h3 className="text-xs font-bold text-ink line-clamp-1 mt-0.5">{rp.title}</h3>
+                          </div>
+                          <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-ink/5">
+                            <span className="font-mono text-xs sm:text-sm font-black text-ink">{inr(rv.price ?? rp.p)}</span>
+                            <span className="text-[10px] font-bold text-brass group-hover:translate-x-0.5 transition">View →</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Product Grid Header & Controls */}
           <section
             id="search-results-section"
@@ -7588,9 +7766,9 @@ export default function App() {
                     <span className="font-mono font-semibold shrink-0">{inr(cartSummary.sub)}</span>
                   </div>
                   {cartSummary.disc > 0 && (
-                    <div className="flex items-center justify-between gap-2 text-emerald-700 font-semibold w-full min-w-0">
-                      <span className="truncate">Discount Voucher ({appliedCoupon})</span>
-                      <span className="font-mono shrink-0">−{inr(cartSummary.disc)}</span>
+                    <div className="flex items-center justify-between gap-2 text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 px-2 py-1.5 rounded-lg w-full min-w-0">
+                      <span className="truncate">Coupon Share ({appliedCoupon})</span>
+                      <span className="font-mono font-black shrink-0">−{inr(cartSummary.disc)}</span>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2 text-[11px] text-ink/70 pt-1 border-t border-ink/5 w-full min-w-0">
@@ -8122,10 +8300,35 @@ export default function App() {
                     <span className="text-ink/75">Subtotal (Gross Value)</span>
                     <span className="font-mono font-semibold">{inr(cartSummary.sub)}</span>
                   </div>
-                  {cartSummary.disc > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-semibold">
-                      <span>Coupon {appliedCoupon}</span>
-                      <span className="font-mono">−{inr(cartSummary.disc)}</span>
+                  {cartSummary.disc > 0 ? (
+                    <div className="flex items-center justify-between text-emerald-800 font-bold bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-200">
+                      <span className="truncate">Coupon Share ({appliedCoupon})</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono font-black">−{inr(cartSummary.disc)}</span>
+                        <button
+                          type="button"
+                          onClick={() => { setAppliedCoupon(''); setCouponInput(''); }}
+                          className="text-[10px] underline text-rose-600 hover:text-rose-800 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <input
+                        value={couponInput}
+                        onChange={e => setCouponInput(e.target.value.toUpperCase())}
+                        placeholder="Promo code (e.g. WELCOME15)"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-ink/20 bg-white text-[11px] font-mono uppercase focus:outline-none focus:border-brass"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyCouponCode(couponInput)}
+                        className="px-2.5 py-1.5 rounded-lg bg-brass/25 hover:bg-brass text-ink text-[11px] font-bold transition cursor-pointer shrink-0"
+                      >
+                        Apply
+                      </button>
                     </div>
                   )}
                   {effectiveAuraDiscount > 0 && (
@@ -9599,6 +9802,155 @@ export default function App() {
                       </div>
                     </div>
                   )}
+
+                  {/* User-Wise Behavior Tracking & Personalization Intelligence */}
+                  <div className="bg-white rounded-2xl border border-ink/10 shadow-sm overflow-hidden">
+                    <div className="p-4 border-b border-ink/10 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-bone/60 to-white">
+                      <div>
+                        <b className="text-sm text-ink flex items-center gap-1.5">
+                          <Users className="w-4 h-4 text-brass" />
+                          <span>User-Wise Behavior &amp; Personalization Profiles ({(adminChatbotStats?.userProfiles || []).length})</span>
+                        </b>
+                        <p className="text-[11px] text-ink/60 mt-0.5">
+                          Aggregated per-user searches, browsed products, wishlists, orders &amp; AI questions powering &ldquo;Suggested for You&rdquo;.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        <span className="px-2.5 py-1 rounded-lg bg-bone border border-ink/10 text-ink">
+                          Events: {adminChatbotStats?.behaviorSummary?.totalTrackedEvents ?? 0}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+                          Searches: {adminChatbotStats?.behaviorSummary?.totalSearches ?? 0}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-900">
+                          Views: {adminChatbotStats?.behaviorSummary?.totalProductViews ?? 0}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                          Wishlist/Orders: {(adminChatbotStats?.behaviorSummary?.totalWishlistSignals ?? 0) + (adminChatbotStats?.behaviorSummary?.totalOrderSignals ?? 0)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-ink/10 max-h-[520px] overflow-y-auto">
+                      {(() => {
+                        const profiles = (adminChatbotStats?.userProfiles || []).filter(up => {
+                          if (!chatbotAdminSearch.trim()) return true;
+                          const s = chatbotAdminSearch.toLowerCase();
+                          return (
+                            (up.userName || '').toLowerCase().includes(s) ||
+                            (up.userMobile || '').toLowerCase().includes(s) ||
+                            (up.recentSearches || []).some(q => q.toLowerCase().includes(s)) ||
+                            (up.topCategories || []).some(c => c.name.toLowerCase().includes(s))
+                          );
+                        });
+                        if (profiles.length === 0) {
+                          return (
+                            <div className="p-8 text-center text-xs text-ink/50">
+                              No user behavior profiles tracked yet. Browse products, search, wishlist, or ask AI Concierge to populate user-wise profiles.
+                            </div>
+                          );
+                        }
+                        return profiles.map(up => {
+                          const isExpanded = selectedAdminProfileKey === up.profileKey;
+                          return (
+                            <div key={up.profileKey} className="p-4 hover:bg-bone/25 transition text-xs space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                  <span className="w-7 h-7 rounded-full bg-ink text-gold text-[11px] font-black flex items-center justify-center shrink-0">
+                                    {(up.userName || 'G').charAt(0).toUpperCase()}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <b className="text-ink">{up.userName}</b>
+                                      {up.userMobile ? (
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                          +91 {up.userMobile}
+                                        </span>
+                                      ) : (
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-ink/60">
+                                          Guest Session
+                                        </span>
+                                      )}
+                                      <span className="text-[10px] font-bold text-brass">
+                                        {up.totalEvents} Events
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-[10px] text-ink/60 mt-0.5">
+                                      <span>Searches: <b>{up.searchCount}</b></span>
+                                      <span>· Views: <b>{up.viewCount}</b></span>
+                                      <span>· Wishlist: <b>{up.wishlistCount}</b></span>
+                                      <span>· Orders: <b>{up.orderCount}</b></span>
+                                      <span>· AI Chats: <b>{up.chatCount}</b></span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedAdminProfileKey(isExpanded ? null : up.profileKey)}
+                                  className="px-2.5 py-1 rounded-lg border border-ink/20 bg-white hover:bg-ink hover:text-gold text-[10px] font-bold transition cursor-pointer shrink-0"
+                                >
+                                  {isExpanded ? 'Hide Details ▲' : 'Inspect Profile ▼'}
+                                </button>
+                              </div>
+
+                              {/* Top Affinity Pills */}
+                              {up.topCategories?.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[10px] font-bold text-ink/50 uppercase">Top Interests:</span>
+                                  {up.topCategories.map(tc => (
+                                    <span key={tc.name} className="px-2 py-0.5 rounded-full bg-brass/15 text-ink border border-brass/30 text-[10px] font-semibold">
+                                      {tc.name} ({tc.score})
+                                    </span>
+                                  ))}
+                                  {up.topColors?.map(col => (
+                                    <span key={col.name} className="px-2 py-0.5 rounded-full bg-bone text-ink/80 border border-ink/15 text-[10px]">
+                                      {col.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              {isExpanded && (
+                                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2 border-t border-ink/10 text-[11px]">
+                                  <div className="p-2.5 rounded-xl bg-bone/50 border border-ink/10 space-y-1">
+                                    <b className="text-[10px] uppercase tracking-wider text-brass block">Recent Searches</b>
+                                    {up.recentSearches?.length ? (
+                                      <div className="flex flex-wrap gap-1">
+                                        {up.recentSearches.map((sq, idx) => (
+                                          <span key={idx} className="px-2 py-0.5 rounded bg-white border border-ink/10 text-[10px]">{sq}</span>
+                                        ))}
+                                      </div>
+                                    ) : <span className="text-ink/45 text-[10px]">None yet</span>}
+                                  </div>
+
+                                  <div className="p-2.5 rounded-xl bg-bone/50 border border-ink/10 space-y-1">
+                                    <b className="text-[10px] uppercase tracking-wider text-brass block">AI Questions Asked</b>
+                                    {up.recentQueries?.length ? (
+                                      <ul className="space-y-0.5 text-[10px] text-ink/80 list-disc pl-3.5">
+                                        {up.recentQueries.slice(0, 4).map((rq, idx) => (
+                                          <li key={idx} className="truncate">{rq}</li>
+                                        ))}
+                                      </ul>
+                                    ) : <span className="text-ink/45 text-[10px]">None yet</span>}
+                                  </div>
+
+                                  <div className="p-2.5 rounded-xl bg-bone/50 border border-ink/10 space-y-1">
+                                    <b className="text-[10px] uppercase tracking-wider text-brass block">Browsed, Wishlisted &amp; Ordered</b>
+                                    <div className="text-[10px] text-ink/80 space-y-0.5">
+                                      <div><b>Viewed:</b> {up.viewedProducts?.length ? up.viewedProducts.slice(0, 3).map(x => x.title).join(', ') : '—'}</div>
+                                      <div><b>Wishlisted:</b> {up.wishlistedProducts?.length ? up.wishlistedProducts.slice(0, 3).map(x => x.title).join(', ') : '—'}</div>
+                                      <div><b>Ordered:</b> {up.orderedProducts?.length ? up.orderedProducts.slice(0, 3).map(x => x.title).join(', ') : '—'}</div>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </div>
 
                   {/* Conversation Ledger */}
                   <div className="bg-white rounded-2xl border border-ink/10 shadow-sm overflow-hidden">
@@ -13992,10 +14344,10 @@ export default function App() {
                       <span className="text-ink/70">Subtotal (Gross Value):</span>
                       <span className="font-mono font-semibold">{inr(gst.subtotalGross)}</span>
                     </div>
-                    {gst.discount > 0 && (
-                      <div className="flex justify-between text-xs text-emerald-700 font-semibold">
-                        <span>Coupon Discount ({invoiceModalOrder.coupon || 'PROMO'}):</span>
-                        <span className="font-mono">−{inr(gst.discount)}</span>
+                    {Number(gst.discount || invoiceModalOrder.disc || 0) > 0 && (
+                      <div className="flex justify-between text-xs text-emerald-800 font-bold bg-emerald-50 px-1.5 py-1 rounded-md border border-emerald-200">
+                        <span>Coupon Share ({invoiceModalOrder.coupon || 'PROMO'}):</span>
+                        <span className="font-mono font-black">−{inr(Number(gst.discount || invoiceModalOrder.disc || 0))}</span>
                       </div>
                     )}
                     {invoiceModalOrder.auraPoints > 0 && (

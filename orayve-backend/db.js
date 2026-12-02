@@ -364,6 +364,53 @@ export async function initDatabase() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
+      CREATE TABLE IF NOT EXISTS public.user_behavior_events (
+        event_id VARCHAR(64) PRIMARY KEY,
+        user_mobile VARCHAR(32),
+        user_name VARCHAR(120),
+        session_id VARCHAR(128),
+        event_type VARCHAR(32) NOT NULL,
+        product_id VARCHAR(64),
+        product_title VARCHAR(255),
+        category VARCHAR(100),
+        color VARCHAR(64),
+        price NUMERIC(10, 2),
+        query_text TEXT,
+        metadata JSONB DEFAULT '{}'::jsonb,
+        device_type VARCHAR(32) DEFAULT 'Desktop',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ube_mobile_created ON public.user_behavior_events (user_mobile, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_ube_session_created ON public.user_behavior_events (session_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_ube_type_created ON public.user_behavior_events (event_type, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS public.user_preference_profiles (
+        profile_key VARCHAR(128) PRIMARY KEY,
+        user_mobile VARCHAR(32),
+        user_name VARCHAR(120),
+        category_scores JSONB DEFAULT '{}'::jsonb,
+        color_scores JSONB DEFAULT '{}'::jsonb,
+        recent_searches JSONB DEFAULT '[]'::jsonb,
+        viewed_product_ids JSONB DEFAULT '[]'::jsonb,
+        wishlisted_product_ids JSONB DEFAULT '[]'::jsonb,
+        ordered_product_ids JSONB DEFAULT '[]'::jsonb,
+        recent_queries JSONB DEFAULT '[]'::jsonb,
+        avg_price_min NUMERIC(10,2) DEFAULT 0,
+        avg_price_max NUMERIC(10,2) DEFAULT 0,
+        total_events INT DEFAULT 0,
+        search_count INT DEFAULT 0,
+        view_count INT DEFAULT 0,
+        wishlist_count INT DEFAULT 0,
+        order_count INT DEFAULT 0,
+        chat_count INT DEFAULT 0,
+        last_active_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_upp_last_active ON public.user_preference_profiles (last_active_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_upp_mobile ON public.user_preference_profiles (user_mobile);
+
       INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
       VALUES 
         ('WELCOME15', 'P', 15, 500, 500, TRUE),
