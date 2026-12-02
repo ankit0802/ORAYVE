@@ -2284,6 +2284,16 @@ app.post('/api/chatbot/ask', async (req, res) => {
     'Track my latest order'
   ];
 
+  // Pre-parse product shopping signals (price ceiling, color, category) so product queries never collide with wallet/heritage
+  const underMatch = q.match(/(?:under|below|less than|upto|up to|<)\s*₹?\s*([\d,]{3,8})/i);
+  const maxPrice = underMatch ? parseInt(underMatch[1].replace(/,/g, ''), 10) : null;
+  const knownColors = ['black', 'pitch black', 'cognac', 'tan', 'brown', 'espresso', 'oxblood', 'navy', 'emerald', 'gold', 'silver', 'rose', 'champagne', 'olive', 'burgundy', 'charcoal'];
+  const matchedColor = knownColors.find(c => q.includes(c)) || null;
+  const matchedCatObj = CATEGORIES.find(c => {
+    const cl = c.name.toLowerCase();
+    return q.includes(cl) || cl.split(/[\s&']+/).some(w => w.length >= 4 && q.includes(w.replace(/s$/, '')));
+  });
+
   // 1. Warranty validation check
   const wrtMatch = raw.match(/\b(ORV-[A-Z0-9-]+)\b/i);
   if (wrtMatch || /(warranty|authentic|serial|certificate)/i.test(q)) {
@@ -2339,16 +2349,6 @@ app.post('/api/chatbot/ask', async (req, res) => {
       actions.push({ label: 'Explore Collections', type: 'OPEN_VIEW', view: 'store' });
     }
   }
-  // Pre-parse product shopping signals (price ceiling, color, category) so product queries never collide with wallet/heritage
-  const underMatch = q.match(/(?:under|below|less than|upto|up to|<)\s*₹?\s*([\d,]{3,8})/i);
-  const maxPrice = underMatch ? parseInt(underMatch[1].replace(/,/g, ''), 10) : null;
-  const knownColors = ['black', 'pitch black', 'cognac', 'tan', 'brown', 'espresso', 'oxblood', 'navy', 'emerald', 'gold', 'silver', 'rose', 'champagne', 'olive', 'burgundy', 'charcoal'];
-  const matchedColor = knownColors.find(c => q.includes(c)) || null;
-  const matchedCatObj = CATEGORIES.find(c => {
-    const cl = c.name.toLowerCase();
-    return q.includes(cl) || cl.split(/[\s&']+/).some(w => w.length >= 4 && q.includes(w.replace(/s$/, '')));
-  });
-
   // 3. Wallet balance / Aura points (explicit wallet/aura/balance/passbook queries without price/color shopping filters)
   else if (/(aura|points|passbook|balance|credit|debit|\bmy wallet\b|\bwallet status\b)/i.test(q) && !maxPrice && !matchedColor) {
     intent = 'wallet_status';
