@@ -308,6 +308,5 @@ export {
   Volume2,
   FileCheck2,
   Moon,
-  MousePointerClick,
-  HeartCrack
+  MousePointerClick
 };
