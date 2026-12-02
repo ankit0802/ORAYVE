@@ -791,6 +791,8 @@ export default function App() {
 
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponInput, setCouponInput] = useState('');
+  const [showAvailableCoupons, setShowAvailableCoupons] = useState(false);
+  const orderCompletedFlowRef = useRef(false);
 
   // Storefront Filtering & Smart Search
   const [selectedCat, setSelectedCat] = useState('All Categories');
@@ -1541,6 +1543,34 @@ export default function App() {
       const targetStep = state?.checkoutStep || (urlStep >= 1 && urlStep <= 3 ? urlStep : 1);
       const targetTab = state?.adminTab || urlTab || 'analytics';
       const targetModal = state?.modal || (urlTopic ? `info_${urlTopic}` : urlModal) || null;
+      const prevSnap = prevNavSnapshotRef.current;
+
+      // If user completed an order (on Order Confirmed step 3 or Orders page) and pressed Back, return straight to Home
+      if (
+        (prevSnap?.view === 'checkout' && prevSnap?.checkoutStep === 3) ||
+        (prevSnap?.view === 'orders' && (targetView === 'checkout' || orderCompletedFlowRef.current))
+      ) {
+        orderCompletedFlowRef.current = false;
+        closeAllModals();
+        setCheckoutStep(1);
+        setView('store');
+        const homeSnap = {
+          view: 'store',
+          productId: null,
+          checkoutStep: 1,
+          adminTab: 'analytics',
+          modal: null,
+          scrollY: 0,
+          depth: 0
+        };
+        window.history.replaceState(homeSnap, '', '/');
+        prevNavSnapshotRef.current = homeSnap;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(() => {
+          isPopNavigatingRef.current = false;
+        }, 150);
+        return;
+      }
 
       // 1. Synchronize modals
       if (!targetModal) {
@@ -1987,8 +2017,19 @@ export default function App() {
   }, [cart, wishlist, orders, addresses, users, currentUser, products, categories, coupons]);
 
   // Live Database Sync Helper
+  const broadcastLiveSync = (eventType = 'ORDERS_UPDATED') => {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('orayve_live_sync');
+        ch.postMessage({ type: eventType, at: Date.now() });
+        ch.close();
+      }
+      localStorage.setItem('orayve_sync_ping', JSON.stringify({ type: eventType, at: Date.now() }));
+    } catch {}
+  };
+
   const refreshLiveOrders = () => {
-    fetch('/api/orders')
+    fetch(`/api/orders?_t=${Date.now()}`, { cache: 'no-store' })
       .then(r => r.json())
       .then(res => {
         if (res.success && Array.isArray(res.data)) {
@@ -2114,14 +2155,64 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Re-fetch live orders, stock, and users whenever Admin or Orders view is opened
+  // Re-fetch live orders, stock, and users whenever Admin or Orders view is opened, plus fast 5s polling & cross-tab instant sync
   useEffect(() => {
     if (view === 'admin' || view === 'orders') {
       refreshLiveOrders();
       refreshLiveProducts();
       refreshLiveUsers();
+
+      const fastPoll = setInterval(() => {
+        refreshLiveOrders();
+        refreshLiveUsers();
+      }, 5000);
+
+      const onFocusOrVisible = () => {
+        if (document.visibilityState === 'visible') {
+          refreshLiveOrders();
+          refreshLiveUsers();
+        }
+      };
+
+      window.addEventListener('focus', onFocusOrVisible);
+      document.addEventListener('visibilitychange', onFocusOrVisible);
+
+      return () => {
+        clearInterval(fastPoll);
+        window.removeEventListener('focus', onFocusOrVisible);
+        document.removeEventListener('visibilitychange', onFocusOrVisible);
+      };
     }
   }, [view, adminTab]);
+
+  // Cross-tab instant sync for cancellations, returns, and new orders
+  useEffect(() => {
+    let ch = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        ch = new BroadcastChannel('orayve_live_sync');
+        ch.onmessage = (ev) => {
+          if (ev?.data?.type === 'ORDERS_UPDATED') {
+            refreshLiveOrders();
+            refreshLiveUsers();
+          }
+        };
+      }
+    } catch {}
+
+    const onStorageSync = (e) => {
+      if (e.key === 'orayve_sync_ping') {
+        refreshLiveOrders();
+        refreshLiveUsers();
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+
+    return () => {
+      try { if (ch) ch.close(); } catch {}
+      window.removeEventListener('storage', onStorageSync);
+    };
+  }, []);
 
   // ============================================================================
   // VISITOR COUNTER & REAL-TIME ANALYTICS (PERSISTENT IN NEON DB)
@@ -3046,14 +3137,26 @@ export default function App() {
     }
 
     try {
-      await fetch(`/api/orders/${cancelModalOrder.id}/cancel`, {
+      const cancelRes = await fetch(`/api/orders/${cancelModalOrder.id}/cancel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cancelPayload)
       });
+      const cancelJson = await cancelRes.json().catch(() => null);
+      if (cancelJson?.success && cancelJson?.data) {
+        setOrders(prev => prev.map(o => o.id === cancelModalOrder.id ? {
+          ...o,
+          status: cancelJson.data.status,
+          cancelInfo: cancelJson.data.cancelInfo
+        } : o));
+      }
     } catch (err) {
       console.warn('Backend cancel sync warning:', err);
     }
+
+    refreshLiveOrders();
+    refreshLiveUsers();
+    broadcastLiveSync('ORDERS_UPDATED');
 
     setIsSubmittingCancel(false);
     setCancelModalOrder(null);
@@ -3161,14 +3264,26 @@ export default function App() {
     } : o));
 
     try {
-      await fetch(`/api/orders/${returnModalOrder.id}/return`, {
+      const returnRes = await fetch(`/api/orders/${returnModalOrder.id}/return`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(returnPayload)
       });
+      const returnJson = await returnRes.json().catch(() => null);
+      if (returnJson?.success && returnJson?.data) {
+        setOrders(prev => prev.map(o => o.id === returnModalOrder.id ? {
+          ...o,
+          status: returnJson.data.status,
+          returnInfo: returnJson.data.returnInfo
+        } : o));
+      }
     } catch (err) {
       console.warn('Backend return sync warning:', err);
     }
+
+    refreshLiveOrders();
+    refreshLiveUsers();
+    broadcastLiveSync('ORDERS_UPDATED');
 
     const isAllItems = returnSelectedItems.length >= returnModalOrder.items.length;
     const spentAuraOnReturn = Number(returnModalOrder.auraPoints || 0);
@@ -4005,9 +4120,11 @@ export default function App() {
     // Refresh live inventory & orders from Neon DB
     refreshLiveProducts();
     refreshLiveOrders();
+    broadcastLiveSync('ORDERS_UPDATED');
 
     setCart([]);
     setAppliedCoupon('');
+    orderCompletedFlowRef.current = true;
     setCheckoutStep(3);
     playOrderSuccessSound();
     showToast(`Order ${orderId} confirmed!`);
@@ -5547,7 +5664,9 @@ export default function App() {
                             setSelectedCat(c.name);
                             setSearchQuery('');
                             setCurrentPage(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                            setTimeout(() => {
+                              searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 60);
                           }}
                           className="ocard"
                           aria-label={`${c.name} offers`}
@@ -6920,6 +7039,94 @@ export default function App() {
                       Apply
                     </button>
                   </div>
+
+                  {/* View All Available Coupons Toggle & Drawer */}
+                  {(() => {
+                    const activeCoupons = coupons.filter(c => c.on);
+                    return (
+                      <div className="mt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!showAvailableCoupons) refreshLiveCoupons();
+                            setShowAvailableCoupons(prev => !prev);
+                          }}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brass hover:text-ink transition cursor-pointer"
+                        >
+                          <Ticket className="w-3 h-3" />
+                          <span>{showAvailableCoupons ? 'Hide Available Coupons' : `View All Available Coupons (${activeCoupons.length})`}</span>
+                          {showAvailableCoupons ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                        </button>
+
+                        {showAvailableCoupons && (
+                          <div className="mt-2 p-2.5 rounded-xl bg-bone/70 border border-brass/30 space-y-2 max-h-56 overflow-y-auto">
+                            {activeCoupons.length === 0 ? (
+                              <p className="text-[11px] text-ink/60 text-center py-2">No active coupons available right now.</p>
+                            ) : (
+                              activeCoupons.map(cp => {
+                                const isApplied = appliedCoupon === cp.code;
+                                const isEligible = cartSummary.sub >= (cp.min || 0);
+                                const discDesc = cp.type === 'P'
+                                  ? `${cp.val}% OFF${cp.max && cp.max < 1000000 ? ` (up to ${inr(cp.max)})` : ''}`
+                                  : `${inr(cp.val)} FLAT OFF`;
+                                return (
+                                  <div
+                                    key={cp.code}
+                                    className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-[11px] transition ${
+                                      isApplied
+                                        ? 'bg-emerald-50 border-emerald-300'
+                                        : 'bg-white border-ink/10 hover:border-brass/50'
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-mono font-extrabold text-[11px] px-1.5 py-0.5 rounded bg-ink text-gold">
+                                          {cp.code}
+                                        </span>
+                                        <span className="font-bold text-ink truncate">{discDesc}</span>
+                                      </div>
+                                      <p className="text-[10px] text-ink/60 mt-0.5">
+                                        Min. order: <b>{inr(cp.min || 0)}</b>
+                                        {!isEligible && (
+                                          <span className="text-amber-700 font-semibold ml-1">
+                                            · Add {inr((cp.min || 0) - cartSummary.sub)} more
+                                          </span>
+                                        )}
+                                      </p>
+                                    </div>
+                                    {isApplied ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setAppliedCoupon('');
+                                          setCouponInput('');
+                                          showToast(`Removed coupon ${cp.code}`);
+                                        }}
+                                        className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[10px] hover:bg-rose-100 hover:text-rose-800 transition shrink-0 cursor-pointer"
+                                      >
+                                        Applied · Remove
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCouponInput(cp.code);
+                                          applyCouponCode(cp.code);
+                                        }}
+                                        className="px-2.5 py-1 rounded-lg bg-brass text-ink font-bold text-[10px] hover:bg-ink hover:text-gold transition shrink-0 cursor-pointer"
+                                      >
+                                        Apply
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="border-t border-ink/10 pt-3 space-y-2 w-full min-w-0">
@@ -7644,11 +7851,10 @@ export default function App() {
         <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 min-w-0">
           <button
             onClick={() => {
-              if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
-                window.history.back();
-              } else {
-                setView('store');
-              }
+              orderCompletedFlowRef.current = false;
+              setCheckoutStep(1);
+              setView('store');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="text-xs font-bold mb-4 flex items-center gap-1 hover:text-brass cursor-pointer"
           >

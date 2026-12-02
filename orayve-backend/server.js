@@ -1274,6 +1274,7 @@ app.post('/api/checkout/place-order', async (req, res) => {
 
 // GET /api/orders (Fetches all live orders from Neon PostgreSQL or in-memory)
 app.get('/api/orders', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const { mobile } = req.query;
 
   if (pool) {
@@ -2335,6 +2336,11 @@ app.post('/api/orders/:id/cancel', async (req, res) => {
   if (order) {
     order.status = nextStatus;
     order.cancelInfo = cancelData;
+    const inMem = ORDERS.find(o => o.id === orderId);
+    if (inMem) {
+      inMem.status = nextStatus;
+      inMem.cancelInfo = cancelData;
+    }
   }
 
   if (pool) {
@@ -2426,6 +2432,11 @@ app.post('/api/orders/:id/return', async (req, res) => {
   if (order) {
     order.status = nextStatus;
     order.returnInfo = returnData;
+    const inMem = ORDERS.find(o => o.id === orderId);
+    if (inMem) {
+      inMem.status = nextStatus;
+      inMem.returnInfo = returnData;
+    }
   }
 
   if (pool) {
