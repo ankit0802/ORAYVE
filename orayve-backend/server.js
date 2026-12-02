@@ -1950,31 +1950,40 @@ app.delete('/api/admin/staff/:id', guardSuperAdminWrite, async (req, res) => {
 // VISITOR COUNTER & REAL-TIME ANALYTICS (PERSISTENT IN NEON DB)
 // ============================================================================
 
+// In-memory fallback visitor tracking when DB pool is not configured
+const MEMORY_VISITORS = {
+  totalVisits: 1,
+  uniqueVisitors: 1,
+  sessions: new Map()
+};
+
 // POST /api/analytics/visit (Record session heartbeat / new page visit)
 app.post('/api/analytics/visit', async (req, res) => {
-  const { sessionId, path = '/', userAgent = '', isNewSession = false, userId = null, userName = null } = req.body;
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const { sessionId, path = '/', userAgent = '', isNewSession = false, isHeartbeat = false, userId = null, userName = null } = req.body;
   const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
   const ipHash = crypto.createHash('md5').update(String(ip)).digest('hex').substring(0, 16);
 
-  let totalVisits = 1;
-  let uniqueVisitors = 1;
+  let totalVisits = MEMORY_VISITORS.totalVisits;
+  let uniqueVisitors = MEMORY_VISITORS.uniqueVisitors;
   let liveActiveCount = 1;
 
   if (pool) {
     try {
-      // 1. Increment visitor counters in database (guaranteed persistent across deploys)
+      // 1. Increment total_visits ONLY on actual visits (not 30s heartbeats or SPA view switches),
+      //    and unique_visitors ONLY when isNewSession === true
       const incRes = await pool.query(`
         UPDATE public.visitor_counters
-        SET total_visits = total_visits + 1,
-            unique_visitors = unique_visitors + (CASE WHEN $1 = true THEN 1 ELSE 0 END),
+        SET total_visits = total_visits + (CASE WHEN $1 = false THEN 1 ELSE 0 END),
+            unique_visitors = unique_visitors + (CASE WHEN $2 = true THEN 1 ELSE 0 END),
             updated_at = NOW()
         WHERE id = 'global_storefront'
         RETURNING total_visits, unique_visitors;
-      `, [Boolean(isNewSession)]);
+      `, [Boolean(isHeartbeat), Boolean(isNewSession)]);
 
       if (incRes.rows && incRes.rows.length) {
-        totalVisits = parseInt(incRes.rows[0].total_visits, 10);
-        uniqueVisitors = parseInt(incRes.rows[0].unique_visitors, 10);
+        totalVisits = Math.max(1, parseInt(incRes.rows[0].total_visits, 10) || 1);
+        uniqueVisitors = Math.max(1, parseInt(incRes.rows[0].unique_visitors, 10) || 1);
       }
 
       // 2. Upsert visitor session
@@ -1995,7 +2004,7 @@ app.post('/api/analytics/visit', async (req, res) => {
       `);
 
       if (liveRes.rows && liveRes.rows.length) {
-        liveActiveCount = Math.max(1, parseInt(liveRes.rows[0].live_count, 10));
+        liveActiveCount = Math.max(1, parseInt(liveRes.rows[0].live_count, 10) || 1);
       }
 
       // Cleanup old sessions older than 1 day to keep DB tidy
@@ -2003,6 +2012,30 @@ app.post('/api/analytics/visit', async (req, res) => {
     } catch (e) {
       console.error('[DB] Error recording visit:', e.message);
     }
+  } else {
+    if (!isHeartbeat) MEMORY_VISITORS.totalVisits += 1;
+    if (isNewSession && sessionId && !MEMORY_VISITORS.sessions.has(sessionId)) {
+      MEMORY_VISITORS.uniqueVisitors += 1;
+    }
+    if (sessionId) {
+      MEMORY_VISITORS.sessions.set(sessionId, {
+        session_id: sessionId,
+        user_name: userName || null,
+        path,
+        user_agent: userAgent,
+        last_seen: new Date().toISOString()
+      });
+    }
+    const cutoff = Date.now() - 5 * 60 * 1000;
+    let live = 0;
+    for (const [k, s] of MEMORY_VISITORS.sessions.entries()) {
+      const t = new Date(s.last_seen).getTime();
+      if (t >= cutoff) live++;
+      else if (Date.now() - t > 24 * 3600 * 1000) MEMORY_VISITORS.sessions.delete(k);
+    }
+    totalVisits = MEMORY_VISITORS.totalVisits;
+    uniqueVisitors = MEMORY_VISITORS.uniqueVisitors;
+    liveActiveCount = Math.max(1, live);
   }
 
   res.json({
@@ -2017,8 +2050,9 @@ app.post('/api/analytics/visit', async (req, res) => {
 
 // GET /api/analytics/visitors (Fetch current visitor counts and live active patrons)
 app.get('/api/analytics/visitors', async (req, res) => {
-  let totalVisits = 1;
-  let uniqueVisitors = 1;
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  let totalVisits = MEMORY_VISITORS.totalVisits;
+  let uniqueVisitors = MEMORY_VISITORS.uniqueVisitors;
   let liveActiveCount = 1;
   let recentSessions = [];
 
@@ -2026,8 +2060,8 @@ app.get('/api/analytics/visitors', async (req, res) => {
     try {
       const counterRes = await pool.query('SELECT total_visits, unique_visitors FROM public.visitor_counters WHERE id = $1', ['global_storefront']);
       if (counterRes.rows && counterRes.rows.length) {
-        totalVisits = parseInt(counterRes.rows[0].total_visits, 10);
-        uniqueVisitors = parseInt(counterRes.rows[0].unique_visitors, 10);
+        totalVisits = Math.max(1, parseInt(counterRes.rows[0].total_visits, 10) || 1);
+        uniqueVisitors = Math.max(1, parseInt(counterRes.rows[0].unique_visitors, 10) || 1);
       }
 
       const liveRes = await pool.query(`
@@ -2036,10 +2070,9 @@ app.get('/api/analytics/visitors', async (req, res) => {
         WHERE last_seen > NOW() - INTERVAL '5 minutes';
       `);
       if (liveRes.rows && liveRes.rows.length) {
-        liveActiveCount = Math.max(1, parseInt(liveRes.rows[0].live_count, 10));
+        liveActiveCount = Math.max(1, parseInt(liveRes.rows[0].live_count, 10) || 1);
       }
 
-      // Recent sessions for Super Admin analytics
       const recentRes = await pool.query(`
         SELECT session_id, user_name, path, user_agent, last_seen, created_at
         FROM public.visitor_sessions
@@ -2052,6 +2085,11 @@ app.get('/api/analytics/visitors', async (req, res) => {
     } catch (e) {
       console.error('[DB] Error fetching visitor stats:', e.message);
     }
+  } else {
+    const cutoff = Date.now() - 5 * 60 * 1000;
+    const allSess = Array.from(MEMORY_VISITORS.sessions.values()).sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen));
+    liveActiveCount = Math.max(1, allSess.filter(s => new Date(s.last_seen).getTime() >= cutoff).length);
+    recentSessions = allSess.slice(0, 25);
   }
 
   res.json({
@@ -2203,6 +2241,320 @@ app.put('/api/admin/feedbacks/:id/status', guardSuperAdminWrite, async (req, res
     console.error('[Feedback] Admin update error:', err.message);
     res.status(500).json({ success: false, message: 'Failed to update feedback status.' });
   }
+});
+
+// ============================================================================
+// AI ATELIER CONCIERGE CHATBOT & CONSUMER ANALYTICS (DB-PERSISTED)
+// ============================================================================
+const CHATBOT_LOGS = [];
+
+function detectConsumerSentiment(text = '') {
+  const q = text.toLowerCase();
+  if (/(thank|love|amazing|great|awesome|perfect|beautiful|good|nice|happy|best|excellent|kanpur)/i.test(q)) {
+    return 'positive';
+  }
+  if (/(bad|issue|problem|wrong|delay|late|slow|broken|fail|error|worst|not working|refund|cancel|angry)/i.test(q)) {
+    return 'frustrated';
+  }
+  if (/(\?|show|find|under|below|above|between|price|color|colour|available|stock|how|what|which|status|check|verify|wallet|points|coupon|discount)/i.test(q)) {
+    return 'curious';
+  }
+  return 'neutral';
+}
+
+app.post('/api/chatbot/ask', async (req, res) => {
+  const { message = '', sessionId = '', userMobile = null, userName = null, deviceType = 'Desktop' } = req.body;
+  const raw = String(message || '').trim();
+  if (!raw) {
+    return res.status(400).json({ success: false, message: 'Message is required' });
+  }
+
+  const q = raw.toLowerCase();
+  const sentiment = detectConsumerSentiment(raw);
+  const cleanMob = userMobile ? String(userMobile).replace(/[^0-9]/g, '').slice(-10) : '';
+
+  let intent = 'general';
+  let reply = '';
+  let matchedProducts = [];
+  let actions = [];
+  let quickReplies = [
+    'Leather wallets under ₹1,500',
+    'Available coupons & offers',
+    'Check my Aura wallet',
+    'Track my latest order'
+  ];
+
+  // 1. Warranty validation check
+  const wrtMatch = raw.match(/\b(ORV-[A-Z0-9-]+)\b/i);
+  if (wrtMatch || /(warranty|authentic|serial|certificate)/i.test(q)) {
+    intent = 'warranty_check';
+    if (wrtMatch) {
+      const code = wrtMatch[1].toUpperCase();
+      const prod = PRODUCTS.find(p => String(p.warrantyCode || '').toUpperCase() === code);
+      if (prod) {
+        reply = `Valid ORAYVE Warranty Code (${code})! Authentic Kanpur-curated piece: "${prod.title}" (${prod.cat}), 1-Year Atelier Warranty Active.`;
+        matchedProducts = [{
+          id: prod.id,
+          title: prod.title,
+          cat: prod.cat,
+          price: prod.v?.[0]?.price || 999,
+          mrp: prod.v?.[0]?.mrp || 1499,
+          color: prod.v?.[0]?.color || 'Signature',
+          photo: prod.v?.[0]?.photo || (prod.imgs && prod.imgs[0]) || '',
+          warrantyCode: prod.warrantyCode
+        }];
+        actions.push({ label: `Inspect ${prod.title.slice(0, 22)}`, type: 'OPEN_PRODUCT', pid: prod.id });
+      } else {
+        reply = `Wrong warranty code: "${code}" was not found in the ORAYVE Kanpur Atelier registry. Please double-check the code printed on your Warranty Card.`;
+      }
+    } else {
+      reply = 'You can verify any ORAYVE product by pasting its Warranty Code (e.g. ORV-WRT-...) right here, or open My Orders → Authenticity & Warranty.';
+      actions.push({ label: 'Open My Orders & Warranty', type: 'OPEN_VIEW', view: 'orders' });
+    }
+  }
+  // 2. Order status / tracking
+  else if (/(order|track|delivery|ship|dispatch|status|ord-)/i.test(q)) {
+    intent = 'order_status';
+    const ordMatch = raw.match(/\b(ORD-\d{4}-\d+)\b/i);
+    let userOrders = [];
+    if (ordMatch) {
+      const found = ORDERS.find(o => o.id.toUpperCase() === ordMatch[1].toUpperCase());
+      if (found) userOrders = [found];
+    } else if (cleanMob) {
+      userOrders = ORDERS.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+    }
+
+    const STATUS_NAMES = ['Order Placed', 'Packed at Atelier', 'Shipped & Out for Delivery', 'Delivered', 'Cancel Requested', 'Refund Initiated', 'Return Requested', 'Pickup Scheduled', 'Return Refunded', 'Replacement Requested', 'Replacement Pickup', 'Replacement Delivered', 'Completed'];
+    if (userOrders.length > 0) {
+      const latest = userOrders[0];
+      const stName = STATUS_NAMES[latest.status] || 'In Progress';
+      reply = `Your latest order #${latest.id} (₹${Number(latest.total || 0).toLocaleString('en-IN')}) is currently "${stName}". You can open the live Visual Transit Map or view your order history below.`;
+      actions.push({ label: `Track #${latest.id} Transit Map`, type: 'OPEN_TRANSIT', orderId: latest.id });
+      actions.push({ label: 'Open My Orders', type: 'OPEN_VIEW', view: 'orders' });
+    } else if (!cleanMob && !ordMatch) {
+      reply = 'Sign in to check your live order status automatically, or share your Order ID (like ORD-2026-...) right here!';
+      actions.push({ label: 'Sign In / View Orders', type: 'OPEN_VIEW', view: 'orders' });
+    } else {
+      reply = 'No orders found for your account yet. Explore our Kanpur-crafted leather collections and enjoy instant express delivery!';
+      actions.push({ label: 'Explore Collections', type: 'OPEN_VIEW', view: 'store' });
+    }
+  }
+  // 3. Wallet balance / Aura points
+  else if (/(wallet|aura|points|passbook|balance|credit|debit)/i.test(q)) {
+    intent = 'wallet_status';
+    if (cleanMob) {
+      const u = USERS.find(x => (x.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+      let pts = u && u.points !== undefined ? u.points : 500;
+      if (pool) {
+        try {
+          const wq = await pool.query('SELECT balance_points FROM public.user_wallets WHERE user_mobile = $1', [cleanMob]);
+          if (wq.rows.length > 0) pts = parseInt(wq.rows[0].balance_points, 10);
+        } catch {}
+      }
+      reply = `Your ORAYVE Aura Wallet balance is ${pts.toLocaleString('en-IN')} Pts (worth ₹${pts.toLocaleString('en-IN')}, redeemable at 1 Pt = ₹1 across all Kanpur collections).`;
+      actions.push({ label: 'Open Aura Passbook', type: 'OPEN_PASSBOOK' });
+    } else {
+      reply = 'Every ORAYVE member receives 500 Aura Welcome Points (₹500 value) on sign-up! Sign in to view your live Aura Passbook and credit/debit history.';
+      actions.push({ label: 'Sign In to Check Wallet', type: 'OPEN_AUTH' });
+    }
+  }
+  // 4. Coupons & discounts
+  else if (/(coupon|promo|voucher|discount|offer|code)/i.test(q)) {
+    intent = 'coupon_inquiry';
+    const active = COUPONS.filter(c => c.on);
+    if (active.length > 0) {
+      const listStr = active.map(c => `${c.code} (${c.type === 'P' ? `${c.val}% OFF` : `₹${c.val} FLAT OFF`} on min ₹${c.min})`).join(' · ');
+      reply = `Active ORAYVE Vouchers: ${listStr}. You can apply any of these in 1 click inside your Bag!`;
+    } else {
+      reply = 'Explore our curated Kanpur leather accessories and pair 3 pieces with our AI Stylist for 15% OFF!';
+    }
+    actions.push({ label: 'Go to Bag & Coupons', type: 'OPEN_VIEW', view: 'cart' });
+    actions.push({ label: 'Open AI Stylist (15% OFF)', type: 'OPEN_STYLIST' });
+  }
+  // 5. Kanpur Heritage & Brand Story
+  else if (/(kanpur|leather|quality|craft|artisan|origin|made in|tannery|brand)/i.test(q)) {
+    intent = 'heritage_info';
+    reply = 'ORAYVE is proudly rooted in Kanpur — India’s historic, world-famous Leather Capital. Every wallet, belt, handbag, and travel piece is crafted from Grade A1 full-grain leather curated from Kanpur’s finest master tanneries and finished with cryptographic authenticity seals.';
+    actions.push({ label: 'Browse Leather Wallets', type: 'FILTER_CATEGORY', cat: 'Wallets' });
+    actions.push({ label: "Browse Men's Belts", type: 'FILTER_CATEGORY', cat: "Men's Belts" });
+  }
+  // 6. Dynamic Product, Category, Price Range & Color Availability Search
+  else {
+    // Parse optional price ceiling (e.g. "under 1500", "below 2000", "< 1000")
+    const underMatch = q.match(/(?:under|below|less than|upto|up to|<)\s*₹?\s*(\d{3,6})/i);
+    const maxPrice = underMatch ? parseInt(underMatch[1], 10) : null;
+
+    // Parse optional color mention
+    const knownColors = ['black', 'pitch black', 'cognac', 'tan', 'brown', 'espresso', 'oxblood', 'navy', 'emerald', 'gold', 'silver', 'rose', 'champagne', 'olive', 'burgundy', 'charcoal'];
+    const matchedColor = knownColors.find(c => q.includes(c)) || null;
+
+    // Parse optional category mention
+    const matchedCatObj = CATEGORIES.find(c => {
+      const cl = c.name.toLowerCase();
+      return q.includes(cl) || cl.split(/[\s&']+/).some(w => w.length >= 4 && q.includes(w.replace(/s$/, '')));
+    });
+
+    if (maxPrice || matchedColor) intent = 'price_color_search';
+    else if (matchedCatObj) intent = 'product_search';
+
+    let results = [...PRODUCTS];
+    if (matchedCatObj) {
+      results = results.filter(p => p.cat === matchedCatObj.name);
+    }
+    if (matchedColor) {
+      results = results.filter(p => (p.v || []).some(v => v.color.toLowerCase().includes(matchedColor)));
+    }
+    if (maxPrice) {
+      results = results.filter(p => (p.v || []).some(v => v.price <= maxPrice));
+    }
+
+    // Score remaining text relevance if no strict filter or to rank matches
+    if (!matchedCatObj && !matchedColor && !maxPrice) {
+      const scored = results.map(p => ({ p, score: scoreProductMatch(p, raw) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+      if (scored.length > 0) {
+        intent = 'product_search';
+        results = scored.map(x => x.p);
+      } else {
+        results = [];
+      }
+    }
+
+    if (results.length > 0) {
+      matchedProducts = results.slice(0, 4).map(p => {
+        const bestVar = (matchedColor ? p.v.find(v => v.color.toLowerCase().includes(matchedColor)) : null) || p.v[0] || {};
+        const colorsAvail = (p.v || []).filter(v => (v.stock || 0) > 0).map(v => v.color);
+        return {
+          id: p.id,
+          title: p.title,
+          cat: p.cat,
+          price: bestVar.price || 999,
+          mrp: bestVar.mrp || 1499,
+          color: bestVar.color || 'Signature',
+          colorsAvailable: colorsAvail,
+          inStock: colorsAvail.length > 0,
+          photo: bestVar.photo || (p.imgs && p.imgs[0]) || '',
+          warrantyCode: p.warrantyCode
+        };
+      });
+
+      const filterSummary = [
+        matchedCatObj?.name,
+        matchedColor ? `in ${matchedColor}` : null,
+        maxPrice ? `under ₹${maxPrice.toLocaleString('en-IN')}` : null
+      ].filter(Boolean).join(' ');
+
+      reply = `Found ${results.length} Kanpur-curated ${filterSummary || 'matching'} piece${results.length > 1 ? 's' : ''}. Tap any product below to inspect colors, stock & warranty, or apply this filter to the storefront!`;
+      if (matchedCatObj) {
+        actions.push({ label: `View All ${matchedCatObj.name}`, type: 'FILTER_CATEGORY', cat: matchedCatObj.name });
+      } else {
+        actions.push({ label: `Show Results in Store`, type: 'SEARCH_QUERY', query: raw });
+      }
+    } else {
+      reply = `I'm the ORAYVE Kanpur Atelier Concierge! Ask me about any of our ${PRODUCTS.length} pieces across ${CATEGORIES.length} collections (e.g., "Wallets under ₹1,500", "Black handbags", "Track my order", "My Aura wallet", or paste a Warranty Code).`;
+      actions.push({ label: 'Browse All Collections', type: 'OPEN_VIEW', view: 'store' });
+    }
+  }
+
+  const interactionId = 'chat_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+  const logRecord = {
+    interaction_id: interactionId,
+    session_id: sessionId || 'anon',
+    user_mobile: cleanMob || null,
+    user_name: userName || 'Guest Patron',
+    user_message: raw,
+    bot_reply: reply,
+    detected_intent: intent,
+    sentiment,
+    matched_products_count: matchedProducts.length,
+    action_taken: actions[0]?.type || null,
+    device_type: deviceType || 'Desktop',
+    created_at: new Date().toISOString()
+  };
+
+  CHATBOT_LOGS.unshift(logRecord);
+  if (CHATBOT_LOGS.length > 300) CHATBOT_LOGS.length = 300;
+
+  if (pool) {
+    pool.query(`
+      INSERT INTO public.chatbot_interactions (
+        interaction_id, session_id, user_mobile, user_name, user_message,
+        bot_reply, detected_intent, sentiment, matched_products_count, action_taken, device_type
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+    `, [
+      logRecord.interaction_id,
+      logRecord.session_id,
+      logRecord.user_mobile,
+      logRecord.user_name,
+      logRecord.user_message,
+      logRecord.bot_reply,
+      logRecord.detected_intent,
+      logRecord.sentiment,
+      logRecord.matched_products_count,
+      logRecord.action_taken,
+      logRecord.device_type
+    ]).catch(e => console.error('[Chatbot DB insert error]:', e.message));
+  }
+
+  res.json({
+    success: true,
+    data: {
+      interactionId,
+      reply,
+      intent,
+      sentiment,
+      matchedProducts,
+      actions,
+      quickReplies
+    }
+  });
+});
+
+// GET /api/admin/chatbot/analytics (Super Admin & Viewer Admin AI Bot Statistics)
+app.get('/api/admin/chatbot/analytics', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  let logs = [...CHATBOT_LOGS];
+
+  if (pool) {
+    try {
+      const q = await pool.query(`
+        SELECT interaction_id, session_id, user_mobile, user_name, user_message,
+               bot_reply, detected_intent, sentiment, matched_products_count, action_taken, device_type, created_at
+        FROM public.chatbot_interactions
+        ORDER BY created_at DESC
+        LIMIT 250;
+      `);
+      if (q.rows) logs = q.rows;
+    } catch (e) {
+      console.error('[Chatbot Admin Analytics DB error]:', e.message);
+    }
+  }
+
+  const totalQueries = logs.length;
+  const uniqueSessions = new Set(logs.map(l => l.session_id).filter(Boolean)).size;
+  const mobileCount = logs.filter(l => String(l.device_type || '').toLowerCase().includes('mobile')).length;
+  const desktopCount = Math.max(0, totalQueries - mobileCount);
+
+  const sentimentBreakdown = { positive: 0, curious: 0, neutral: 0, frustrated: 0 };
+  const intentBreakdown = {};
+  logs.forEach(l => {
+    const s = l.sentiment || 'neutral';
+    sentimentBreakdown[s] = (sentimentBreakdown[s] || 0) + 1;
+    const it = l.detected_intent || 'general';
+    intentBreakdown[it] = (intentBreakdown[it] || 0) + 1;
+  });
+
+  res.json({
+    success: true,
+    data: {
+      totalQueries,
+      uniqueSessions,
+      mobileCount,
+      desktopCount,
+      sentimentBreakdown,
+      intentBreakdown,
+      interactions: logs
+    }
+  });
 });
 
 // GET /api/admin/analytics

@@ -349,6 +349,21 @@ export async function initDatabase() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
+      CREATE TABLE IF NOT EXISTS public.chatbot_interactions (
+        interaction_id VARCHAR(64) PRIMARY KEY,
+        session_id VARCHAR(128),
+        user_mobile VARCHAR(32),
+        user_name VARCHAR(120),
+        user_message TEXT NOT NULL,
+        bot_reply TEXT NOT NULL,
+        detected_intent VARCHAR(64) DEFAULT 'general',
+        sentiment VARCHAR(32) DEFAULT 'neutral',
+        matched_products_count INT DEFAULT 0,
+        action_taken VARCHAR(120),
+        device_type VARCHAR(32) DEFAULT 'Desktop',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
       INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
       VALUES 
         ('WELCOME15', 'P', 15, 500, 500, TRUE),

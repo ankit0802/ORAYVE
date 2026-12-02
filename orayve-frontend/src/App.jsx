@@ -1190,6 +1190,174 @@ export default function App() {
   const [showWalletPassbook, setShowWalletPassbook] = useState(false);
   const [walletAlertTxs, setWalletAlertTxs] = useState([]);
 
+  // AI Atelier Concierge Chatbot & Consumer Sentiment State
+  const hasRecordedInitialVisitRef = useRef(false);
+  const [chatbotOpen, setChatbotOpen] = useState(false);
+  const [chatbotHidden, setChatbotHidden] = useState(() => {
+    try {
+      return localStorage.getItem('orv_chatbot_hidden') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [chatbotInput, setChatbotInput] = useState('');
+  const [isChatbotThinking, setIsChatbotThinking] = useState(false);
+  const [chatbotMessages, setChatbotMessages] = useState([
+    {
+      id: 'bot_welcome',
+      sender: 'bot',
+      text: 'Welcome to ORAYVE — crafted in Kanpur, India’s Leather Capital. Ask me about products, prices, colors, stock, order tracking, warranty codes, or your Aura Wallet!',
+      quickReplies: [
+        'Leather wallets under ₹1,500',
+        'Kanpur leather craftsmanship',
+        'Available coupons & offers',
+        'Check my Aura wallet'
+      ],
+      matchedProducts: [],
+      actions: []
+    }
+  ]);
+  const [adminChatbotStats, setAdminChatbotStats] = useState(null);
+  const [chatbotAdminSearch, setChatbotAdminSearch] = useState('');
+  const chatbotScrollRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('orv_chatbot_hidden', String(chatbotHidden));
+    } catch {}
+  }, [chatbotHidden]);
+
+  useEffect(() => {
+    if (chatbotOpen && chatbotScrollRef.current) {
+      chatbotScrollRef.current.scrollTop = chatbotScrollRef.current.scrollHeight;
+    }
+  }, [chatbotMessages, chatbotOpen, isChatbotThinking]);
+
+  const fetchAdminChatbotStats = async () => {
+    try {
+      const res = await fetch(`/api/admin/chatbot/analytics?_t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setAdminChatbotStats(data.data);
+      }
+    } catch (e) {
+      console.warn('Chatbot analytics fetch error:', e);
+    }
+  };
+
+  const handleChatbotAction = (act) => {
+    if (!act) return;
+    if (act.type === 'OPEN_PRODUCT' && act.pid) {
+      setChatbotOpen(false);
+      openProduct(act.pid);
+    } else if (act.type === 'FILTER_CATEGORY' && act.cat) {
+      setChatbotOpen(false);
+      setOnlyWishlist(false);
+      setSelectedCat(act.cat);
+      setSearchQuery('');
+      setCurrentPage(1);
+      setView('store');
+      setTimeout(() => {
+        searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else if (act.type === 'SEARCH_QUERY' && act.query) {
+      setChatbotOpen(false);
+      setOnlyWishlist(false);
+      setSearchQuery(act.query);
+      setCurrentPage(1);
+      setView('store');
+      setTimeout(() => {
+        searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else if (act.type === 'OPEN_VIEW' && act.view) {
+      setChatbotOpen(false);
+      setView(act.view);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (act.type === 'OPEN_PASSBOOK') {
+      setChatbotOpen(false);
+      if (currentUser) setShowWalletPassbook(true);
+      else setAuthModal('login');
+    } else if (act.type === 'OPEN_AUTH') {
+      setChatbotOpen(false);
+      setAuthModal('login');
+    } else if (act.type === 'OPEN_STYLIST') {
+      setChatbotOpen(false);
+      setShowAiStylist(true);
+    } else if (act.type === 'OPEN_TRANSIT' && act.orderId) {
+      const found = orders.find(o => o.id === act.orderId) || { id: act.orderId, status: 0 };
+      setChatbotOpen(false);
+      openTransitModal(found);
+    }
+  };
+
+  const sendChatbotMessage = async (textOverride = null) => {
+    const msg = String(textOverride !== null ? textOverride : chatbotInput).trim();
+    if (!msg || isChatbotThinking) return;
+    if (textOverride === null) setChatbotInput('');
+
+    const userMsg = { id: 'u_' + Date.now(), sender: 'user', text: msg };
+    setChatbotMessages(prev => [...prev, userMsg]);
+    setIsChatbotThinking(true);
+
+    try {
+      const sessId = sessionStorage.getItem('orv_session_id') || '';
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      const res = await fetch('/api/chatbot/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: msg,
+          sessionId: sessId,
+          userMobile: currentUser?.mobile || null,
+          userName: currentUser?.name || null,
+          deviceType: isMobile ? 'Mobile' : 'Desktop'
+        })
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setChatbotMessages(prev => [
+          ...prev,
+          {
+            id: json.data.interactionId || 'b_' + Date.now(),
+            sender: 'bot',
+            text: json.data.reply,
+            matchedProducts: json.data.matchedProducts || [],
+            actions: json.data.actions || [],
+            quickReplies: json.data.quickReplies || []
+          }
+        ]);
+      } else {
+        throw new Error('Fallback');
+      }
+    } catch {
+      const ql = msg.toLowerCase();
+      const matched = products.filter(p => p.title.toLowerCase().includes(ql) || p.cat.toLowerCase().includes(ql)).slice(0, 3);
+      setChatbotMessages(prev => [
+        ...prev,
+        {
+          id: 'b_' + Date.now(),
+          sender: 'bot',
+          text: matched.length
+            ? `Found ${matched.length} Kanpur-crafted piece(s) matching "${msg}". Tap any card to inspect:`
+            : 'I can help you browse Kanpur leather collections, check prices, colors, coupons, orders, or your Aura Wallet!',
+          matchedProducts: matched.map(p => ({
+            id: p.id,
+            title: p.title,
+            cat: p.cat,
+            price: p.v?.[0]?.price || 999,
+            mrp: p.v?.[0]?.mrp || 1499,
+            color: p.v?.[0]?.color || 'Classic',
+            photo: p.v?.[0]?.photo || (p.imgs && p.imgs[0]) || ''
+          })),
+          actions: [{ label: 'Browse All Collections', type: 'OPEN_VIEW', view: 'store' }],
+          quickReplies: ['Wallets under ₹1,500', 'Available coupons & offers']
+        }
+      ]);
+    } finally {
+      setIsChatbotThinking(false);
+    }
+  };
+
   const markWalletTxsSeen = useCallback((txList, phone) => {
     const cleanMob = (phone || currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
     if (!cleanMob || !Array.isArray(txList)) return;
@@ -2341,7 +2509,9 @@ export default function App() {
       isNew = true;
     }
 
-    const recordVisit = async () => {
+    const recordVisit = async (forceHeartbeat = false) => {
+      const isHb = forceHeartbeat || hasRecordedInitialVisitRef.current;
+      hasRecordedInitialVisitRef.current = true;
       try {
         const res = await fetch('/api/analytics/visit', {
           method: 'POST',
@@ -2350,7 +2520,8 @@ export default function App() {
             sessionId,
             path: window.location.pathname + (view ? `?view=${view}` : ''),
             userAgent: navigator.userAgent,
-            isNewSession: isNew,
+            isNewSession: !isHb && isNew,
+            isHeartbeat: isHb,
             userId: currentUser?.id || null,
             userName: currentUser?.name || null
           })
@@ -2370,8 +2541,8 @@ export default function App() {
       }
     };
 
-    recordVisit();
-    const interval = setInterval(recordVisit, 30000); // 30s heartbeat
+    recordVisit(false);
+    const interval = setInterval(() => recordVisit(true), 30000); // 30s heartbeat (does not inflate totalVisits)
     return () => clearInterval(interval);
   }, [view, currentUser]);
 
@@ -2418,6 +2589,9 @@ export default function App() {
     if (adminLoggedIn && adminTab === 'feedbacks' && adminRole === 'SUPER_ADMIN') {
       fetchAdminFeedbacks();
       fetchVisitorSessions();
+    }
+    if (adminLoggedIn && adminTab === 'chatbot') {
+      fetchAdminChatbotStats();
     }
   }, [adminLoggedIn, adminTab, adminRole]);
 
@@ -5701,12 +5875,15 @@ export default function App() {
             <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-5">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-1.5 sm:gap-3">
                 <div>
-                  <p className="text-[10px] sm:text-[11px] uppercase tracking-[.28em] text-gold font-bold">Small Details. Big Presence.</p>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/30 text-gold text-[10px] font-extrabold uppercase tracking-[.22em] mb-1">
+                    <Award className="w-3 h-3 text-gold" />
+                    <span>Crafted in Kanpur · World-Famous Leather Capital</span>
+                  </div>
                   <h1 className="serif text-base sm:text-3xl font-medium mt-0.5 sm:mt-1 max-w-2xl">
-                    260 curated essentials across 13 signature collections.
+                    260 curated Kanpur leather &amp; lifestyle essentials across 13 collections.
                   </h1>
                   <p className="hidden sm:block text-xs text-bone/75 mt-1.5 max-w-xl">
-                    Wallets, belts, bags, watches, footwear, ties, rings and more — each backed by our 7-day return &amp; replacement guarantee.
+                    Small Details. Big Presence. Handcrafted from world-renowned Kanpur full-grain leather &amp; precision-curated accessories — backed by our 7-day return &amp; replacement guarantee.
                   </p>
                 </div>
 
@@ -6766,6 +6943,14 @@ export default function App() {
                       Buy Now
                     </button>
                   )}
+                </div>
+
+                {/* Kanpur Atelier Provenance Badge */}
+                <div className="p-2.5 rounded-xl bg-amber-50/70 border border-brass/30 flex items-center gap-2 text-[11px] text-ink/85">
+                  <Award className="w-4 h-4 text-brass shrink-0" />
+                  <span>
+                    <b className="text-ink">Kanpur Atelier Provenance:</b> Handcrafted &amp; curated from Kanpur, India&apos;s world-famous leather capital.
+                  </span>
                 </div>
 
                 {/* Single Compact Delivery & Pincode Checker */}
@@ -9012,6 +9197,7 @@ export default function App() {
                 items: [
                   { key: 'analytics:overview', tab: 'analytics', sub: 'overview', icon: 'trending', label: 'Business Overview', desc: 'Revenue KPIs & categories' },
                   { key: 'analytics:stock-alerts', tab: 'analytics', sub: 'stock-alerts', icon: 'alert', label: 'Low Stock Alerts', desc: 'SKUs ≤ 10 units left', badge: lowStockCount, alert: lowStockCount > 0 },
+                  { key: 'chatbot:insights', tab: 'chatbot', sub: 'insights', icon: 'sparkles', label: 'AI Concierge Stats', desc: 'Bot queries & consumer sentiment', badge: adminChatbotStats?.totalQueries || 0 },
                   ...(adminRole === 'SUPER_ADMIN' ? [
                     { key: 'feedbacks:reviews', tab: 'feedbacks', sub: 'reviews', icon: 'message', label: 'Guestbook Feedbacks', desc: 'Ratings & customer voice', badge: adminFeedbacks.length },
                     { key: 'feedbacks:visitors', tab: 'feedbacks', sub: 'visitors', icon: 'globe', label: 'Live Visitor Traffic', desc: 'Active patron footfall', badge: visitorCount.live || 1 }
@@ -9345,6 +9531,137 @@ export default function App() {
                     </span>
                   </div>
                 </div>
+
+              {/* Tab: AI Concierge Insights & Consumer Sentiment */}
+              {adminTab === 'chatbot' && (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
+                    <div>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
+                        <Sparkles className="w-3 h-3" /> Consumer Intelligence &amp; AI Concierge
+                      </div>
+                      <h3 className="serif text-xl font-bold text-ink">AI Concierge Analytics &amp; Patron Sentiment</h3>
+                      <p className="text-xs text-ink/60 mt-0.5">
+                        Every live AI conversation, detected shopping intent, and consumer sentiment stored in PostgreSQL for product &amp; UX insights.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fetchAdminChatbotStats();
+                        showToast('AI Concierge analytics refreshed');
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-ink/20 text-xs font-bold hover:bg-bone transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Refresh AI Data
+                    </button>
+                  </div>
+
+                  {/* KPI Summary */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs">
+                      <span className="text-[10px] uppercase font-bold text-ink/50 tracking-wider block">Total AI Queries</span>
+                      <div className="text-2xl font-black text-ink mt-1">{adminChatbotStats?.totalQueries ?? 0}</div>
+                      <span className="text-[10px] text-brass font-semibold mt-1 block">Persisted in Neon DB</span>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs">
+                      <span className="text-[10px] uppercase font-bold text-ink/50 tracking-wider block">Unique Patrons</span>
+                      <div className="text-2xl font-black text-ink mt-1">{adminChatbotStats?.uniqueSessions ?? 0}</div>
+                      <span className="text-[10px] text-ink/50 mt-1 block">Active &amp; past sessions</span>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs">
+                      <span className="text-[10px] uppercase font-bold text-ink/50 tracking-wider block">Device Split</span>
+                      <div className="text-sm font-black text-ink mt-2 flex items-center gap-3">
+                        <span className="inline-flex items-center gap-1"><Smartphone className="w-3.5 h-3.5 text-brass" /> {adminChatbotStats?.mobileCount ?? 0} Mobile</span>
+                        <span className="inline-flex items-center gap-1"><Monitor className="w-3.5 h-3.5 text-ink/60" /> {adminChatbotStats?.desktopCount ?? 0} Desktop</span>
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs">
+                      <span className="text-[10px] uppercase font-bold text-ink/50 tracking-wider block">Consumer Sentiment</span>
+                      <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Positive: {adminChatbotStats?.sentimentBreakdown?.positive ?? 0}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Curious: {adminChatbotStats?.sentimentBreakdown?.curious ?? 0}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Frustrated: {adminChatbotStats?.sentimentBreakdown?.frustrated ?? 0}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Intent Breakdown */}
+                  {adminChatbotStats?.intentBreakdown && Object.keys(adminChatbotStats.intentBreakdown).length > 0 && (
+                    <div className="bg-white p-4 rounded-2xl border border-ink/10 shadow-xs space-y-2.5">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-ink/70">Top Customer Intents</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {Object.entries(adminChatbotStats.intentBreakdown).map(([intentKey, cnt]) => (
+                          <span key={intentKey} className="px-3 py-1 rounded-xl bg-bone border border-ink/10 text-xs font-bold text-ink">
+                            {intentKey.replace(/_/g, ' ')}: <b className="text-brass">{cnt}</b>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Conversation Ledger */}
+                  <div className="bg-white rounded-2xl border border-ink/10 shadow-sm overflow-hidden">
+                    <div className="p-4 border-b border-ink/10 flex flex-wrap items-center justify-between gap-3">
+                      <b className="text-sm text-ink">Live Consumer AI Chat Ledger ({(adminChatbotStats?.interactions || []).length})</b>
+                      <input
+                        type="text"
+                        value={chatbotAdminSearch}
+                        onChange={e => setChatbotAdminSearch(e.target.value)}
+                        placeholder="Search user question, intent, sentiment..."
+                        className="px-3 py-1.5 rounded-xl border border-ink/20 text-xs w-64 max-w-full"
+                      />
+                    </div>
+                    <div className="divide-y divide-ink/10 max-h-[460px] overflow-y-auto">
+                      {(() => {
+                        const list = (adminChatbotStats?.interactions || []).filter(item => {
+                          if (!chatbotAdminSearch.trim()) return true;
+                          const s = chatbotAdminSearch.toLowerCase();
+                          return (
+                            (item.user_message || '').toLowerCase().includes(s) ||
+                            (item.detected_intent || '').toLowerCase().includes(s) ||
+                            (item.sentiment || '').toLowerCase().includes(s) ||
+                            (item.user_name || '').toLowerCase().includes(s)
+                          );
+                        });
+                        if (list.length === 0) {
+                          return (
+                            <div className="p-10 text-center text-xs text-ink/50">
+                              No AI Concierge interactions recorded yet. Ask a question in the Storefront AI chatbot to see live analytics here.
+                            </div>
+                          );
+                        }
+                        return list.map((log, i) => (
+                          <div key={log.interaction_id || i} className="p-4 space-y-1.5 hover:bg-bone/30 transition text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <b className="text-ink">{log.user_name || 'Guest Patron'}</b>
+                                {log.user_mobile && <span className="font-mono text-[10px] text-ink/60">+91 {log.user_mobile}</span>}
+                                <span className="px-2 py-0.5 rounded-full bg-bone border border-ink/10 text-[10px] font-bold uppercase text-brass">
+                                  {(log.detected_intent || 'general').replace(/_/g, ' ')}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  log.sentiment === 'positive' ? 'bg-emerald-100 text-emerald-800' :
+                                  log.sentiment === 'frustrated' ? 'bg-rose-100 text-rose-800' :
+                                  log.sentiment === 'curious' ? 'bg-amber-100 text-amber-900' :
+                                  'bg-stone-100 text-ink/70'
+                                }`}>
+                                  {log.sentiment || 'neutral'}
+                                </span>
+                              </div>
+                              <span className="text-[10px] font-mono text-ink/50">
+                                {log.device_type || 'Web'} · {log.created_at ? new Date(log.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'Recent'}
+                              </span>
+                            </div>
+                            <p className="font-semibold text-ink">Q: &ldquo;{log.user_message}&rdquo;</p>
+                            <p className="text-ink/70 text-[11px] leading-relaxed">AI: {log.bot_reply}</p>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Tab 1: Analytics */}
               {adminTab === 'analytics' && (() => {
@@ -12009,6 +12326,188 @@ export default function App() {
       )}
 
       {/* ==================================================================== */}
+      {/* FLOATING AI ATELIER CONCIERGE CHATBOT (BOTTOM-LEFT WITH DISMISS/RESTORE) */}
+      {/* ==================================================================== */}
+      {view !== 'admin' && (
+        <>
+          {!chatbotOpen && !chatbotHidden && (
+            <div className="fixed bottom-16 left-3 sm:bottom-8 sm:left-5 z-40 flex items-center">
+              <button
+                type="button"
+                onClick={() => setChatbotOpen(true)}
+                className="flex items-center gap-2 pl-3.5 pr-8 py-2.5 rounded-full bg-ink text-bone border border-brass/60 shadow-2xl hover:bg-brass hover:text-ink transition transform hover:scale-105 cursor-pointer text-xs font-bold"
+              >
+                <Sparkles className="w-4 h-4 text-gold shrink-0" />
+                <span>Ask ORAYVE AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setChatbotHidden(true);
+                }}
+                aria-label="Hide AI Concierge"
+                title="Hide AI Concierge"
+                className=" -ml-6 mr-1 w-5 h-5 rounded-full bg-white/15 hover:bg-rose-600 text-bone hover:text-white flex items-center justify-center transition cursor-pointer z-10"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {!chatbotOpen && chatbotHidden && (
+            <button
+              type="button"
+              onClick={() => {
+                setChatbotHidden(false);
+                setChatbotOpen(true);
+              }}
+              title="Bring back ORAYVE AI Concierge"
+              className="fixed bottom-16 left-0 sm:bottom-8 z-40 pl-2 pr-2.5 py-2 rounded-r-xl bg-ink/90 text-gold border border-l-0 border-brass/50 shadow-lg hover:bg-ink text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI</span>
+            </button>
+          )}
+
+          {chatbotOpen && (
+            <div className="fixed bottom-4 left-3 right-3 sm:right-auto sm:left-5 sm:bottom-8 sm:w-[400px] max-h-[78vh] z-50 bg-white rounded-3xl border-2 border-brass/50 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              {/* Header */}
+              <div className="p-3.5 sm:p-4 bg-ink text-bone flex items-center justify-between gap-2 border-b border-brass/30 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-brass/20 border border-gold/40 flex items-center justify-center text-gold shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <b className="serif text-sm font-bold text-bone block truncate">ORAYVE AI Concierge</b>
+                    <span className="text-[10px] text-emerald-300 font-mono flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Kanpur Atelier Live Assistant
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChatbotOpen(false)}
+                  className="w-7 h-7 rounded-full border border-white/20 flex items-center justify-center text-bone/70 hover:text-bone hover:bg-white/10 transition cursor-pointer shrink-0"
+                  title="Close chat"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Messages Feed */}
+              <div ref={chatbotScrollRef} className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-bone/40 text-xs overscroll-contain">
+                {chatbotMessages.map(msg => (
+                  <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'} space-y-2`}>
+                    <div className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl leading-relaxed shadow-2xs ${
+                      msg.sender === 'user'
+                        ? 'bg-ink text-bone rounded-br-sm'
+                        : 'bg-white text-ink border border-ink/10 rounded-bl-sm'
+                    }`}>
+                      {msg.text}
+                    </div>
+
+                    {/* Matched Products Carousel/List inside Chat */}
+                    {Array.isArray(msg.matchedProducts) && msg.matchedProducts.length > 0 && (
+                      <div className="w-full space-y-1.5">
+                        {msg.matchedProducts.map(mp => (
+                          <div
+                            key={mp.id}
+                            onClick={() => handleChatbotAction({ type: 'OPEN_PRODUCT', pid: mp.id })}
+                            className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-white border border-brass/30 hover:border-ink transition cursor-pointer shadow-2xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={imgUrl(mp.photo ? { photo: mp.photo } : mp)}
+                                alt={mp.title}
+                                className="w-10 h-10 rounded-lg object-cover bg-bone shrink-0"
+                                onError={e => { e.currentTarget.src = FB; }}
+                              />
+                              <div className="min-w-0">
+                                <p className="font-bold text-ink truncate text-[11px]">{mp.title}</p>
+                                <p className="text-[10px] text-ink/60 truncate">
+                                  {mp.cat} · {mp.color} · <b className="text-ink">{inr(mp.price)}</b>
+                                </p>
+                              </div>
+                            </div>
+                            <span className="px-2 py-1 rounded-lg bg-ink text-gold text-[10px] font-bold shrink-0">View →</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    {Array.isArray(msg.actions) && msg.actions.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {msg.actions.map((act, aIdx) => (
+                          <button
+                            key={aIdx}
+                            type="button"
+                            onClick={() => handleChatbotAction(act)}
+                            className="px-2.5 py-1 rounded-lg bg-brass text-ink hover:bg-ink hover:text-gold font-bold text-[11px] transition shadow-2xs cursor-pointer"
+                          >
+                            {act.label} →
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Quick Replies */}
+                    {Array.isArray(msg.quickReplies) && msg.quickReplies.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {msg.quickReplies.map((qr, qIdx) => (
+                          <button
+                            key={qIdx}
+                            type="button"
+                            onClick={() => sendChatbotMessage(qr)}
+                            className="px-2.5 py-1 rounded-full bg-white border border-brass/40 text-ink/80 hover:border-ink hover:text-ink text-[10px] font-semibold transition cursor-pointer"
+                          >
+                            {qr}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {isChatbotThinking && (
+                  <div className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white border border-ink/10 w-fit text-[11px] text-ink/60">
+                    <AuraMark className="w-3 h-3 text-brass animate-spin" />
+                    <span>Searching ORAYVE Kanpur Vault...</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Input Bar */}
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  sendChatbotMessage();
+                }}
+                className="p-2.5 bg-white border-t border-ink/10 flex items-center gap-2 shrink-0"
+              >
+                <input
+                  type="text"
+                  value={chatbotInput}
+                  onChange={e => setChatbotInput(e.target.value)}
+                  placeholder="Ask about products, prices, orders, wallet..."
+                  className="flex-1 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={isChatbotThinking || !chatbotInput.trim()}
+                  className="px-3.5 py-2 rounded-xl bg-ink text-gold hover:bg-brass hover:text-ink font-bold text-xs transition cursor-pointer disabled:opacity-40 shrink-0"
+                >
+                  Send
+                </button>
+              </form>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ==================================================================== */}
       {/* FLOATING ACTION BUTTON                                               */}
       {/* ==================================================================== */}
       {cartSummary.count > 0 && (view === 'store' || view === 'product') && (
@@ -12031,9 +12530,9 @@ export default function App() {
           <div className="max-w-[1400px] mx-auto px-4 py-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-6 text-xs">
             <div>
               <p className="serif text-xl font-bold">Orayve</p>
-              <p className="text-gold text-[10px] uppercase tracking-[.25em] mt-1 font-bold">Small Details. Big Presence.</p>
+              <p className="text-gold text-[10px] uppercase tracking-[.22em] mt-1 font-bold">Crafted in Kanpur · Small Details. Big Presence.</p>
               <p className="text-bone/70 mt-3 leading-relaxed">
-                Everyday accessories chosen for clean design and honest value, hand-inspected and delivered in signature Orayve packaging.
+                Rooted in Kanpur — world-famous for fine full-grain leathercraft — every ORAYVE piece is artisan-curated, hand-inspected, and delivered in signature packaging.
               </p>
               <a href="mailto:support@orayve.in" className="inline-block mt-3 text-gold hover:underline">
                 support@orayve.in
