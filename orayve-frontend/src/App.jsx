@@ -841,6 +841,7 @@ export default function App() {
   const [selectedColor, setSelectedColor] = useState('All');
   const [showColorDropdown, setShowColorDropdown] = useState(false);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [shareModalData, setShareModalData] = useState(null);
   const [sortBy, setSortBy] = useState('featured');
   const [currentPage, setCurrentPage] = useState(1);
@@ -1630,6 +1631,7 @@ export default function App() {
     setAdminWalletAdjustModal(null);
     setShowColorDropdown(false);
     setShowSortDropdown(false);
+    setShowCategoryDropdown(false);
     setMenuOpen(false);
   }, []);
 
@@ -6030,12 +6032,103 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Custom Luxury Category Dropdown (Matches Color & Sort UI on Mobile & Desktop) */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCategoryDropdown(prev => !prev);
+                      setShowColorDropdown(false);
+                      setShowSortDropdown(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs cursor-pointer ${
+                      selectedCat !== 'All Categories'
+                        ? 'bg-ink text-gold border-brass ring-1 ring-gold/40 font-bold'
+                        : 'bg-white text-ink border-ink/20 hover:border-brass/70'
+                    }`}
+                  >
+                    <Layers className={`w-3.5 h-3.5 ${selectedCat !== 'All Categories' ? 'text-gold' : 'text-brass'}`} />
+                    <span className="max-w-[130px] sm:max-w-none truncate">
+                      {selectedCat === 'All Categories' ? 'Category: All' : selectedCat}
+                    </span>
+                    <span className={`text-[10px] ${selectedCat !== 'All Categories' ? 'text-gold font-bold' : 'text-ink/50'}`}>
+                      {showCategoryDropdown ? '▲' : '▼'}
+                    </span>
+                  </button>
+
+                  {showCategoryDropdown && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setShowCategoryDropdown(false)}
+                      />
+
+                      <div className="absolute left-0 mt-1.5 w-60 sm:w-64 max-h-72 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-brass/40 py-2 z-40 animate-in fade-in zoom-in-95 duration-150">
+                        <div className="px-3 pb-1.5 border-b border-ink/10 flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-ink/60">
+                            Filter by Category ({categories.length})
+                          </span>
+                          {selectedCat !== 'All Categories' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOnlyWishlist(false);
+                                setSelectedCat('All Categories');
+                                setCurrentPage(1);
+                                setShowCategoryDropdown(false);
+                              }}
+                              className="text-[10px] text-brass hover:text-ink font-bold cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="py-1">
+                          {['All Categories', ...categories.map(c => c.name)].map(catName => {
+                            const isSelected = selectedCat === catName;
+                            const count = catName === 'All Categories'
+                              ? products.length
+                              : products.filter(p => p.cat === catName).length;
+                            return (
+                              <button
+                                key={catName}
+                                type="button"
+                                onClick={() => {
+                                  setOnlyWishlist(false);
+                                  setSelectedCat(catName);
+                                  setCurrentPage(1);
+                                  setShowCategoryDropdown(false);
+                                }}
+                                className={`w-full px-3 py-1.5 text-xs text-left flex items-center justify-between hover:bg-bone transition cursor-pointer ${
+                                  isSelected ? 'bg-amber-50 font-bold text-ink' : 'text-ink/80'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Tag className="w-3 h-3 text-brass shrink-0" />
+                                  <span className="truncate">{catName}</span>
+                                  <span className="text-[10px] text-ink/45 font-mono shrink-0">({count})</span>
+                                </div>
+                                {isSelected && <Check className="w-3.5 h-3.5 text-brass shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
                 {/* Custom Luxury Color Dropdown (No full-screen mobile takeover) */}
                 <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setShowColorDropdown(prev => !prev)}
+                    onClick={() => {
+                      setShowColorDropdown(prev => !prev);
+                      setShowCategoryDropdown(false);
+                      setShowSortDropdown(false);
+                    }}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs cursor-pointer ${
                       selectedColor !== 'All'
                         ? 'bg-ink text-gold border-brass ring-1 ring-gold/40 font-bold'
@@ -6124,7 +6217,11 @@ export default function App() {
                 <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setShowSortDropdown(prev => !prev)}
+                    onClick={() => {
+                      setShowSortDropdown(prev => !prev);
+                      setShowCategoryDropdown(false);
+                      setShowColorDropdown(false);
+                    }}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs cursor-pointer ${
                       sortBy !== 'featured'
                         ? 'bg-ink text-gold border-brass ring-1 ring-gold/40 font-bold'
