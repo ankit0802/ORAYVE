@@ -412,6 +412,85 @@ app.get('/api/delivery/check-pincode', (req, res) => {
   });
 });
 
+// GET /api/pincode/:pin (Auto-resolve District & State from 6-digit Indian Pincode)
+app.get('/api/pincode/:pin', async (req, res) => {
+  const pin = String(req.params.pin || '').trim();
+  if (!/^[1-9][0-9]{5}$/.test(pin)) {
+    return res.status(400).json({ success: false, message: 'Invalid 6-digit Indian pincode' });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { signal: controller.signal });
+    clearTimeout(timer);
+    const json = await resp.json();
+    const first = Array.isArray(json) ? json[0] : null;
+    if (first?.Status === 'Success' && Array.isArray(first.PostOffice) && first.PostOffice.length > 0) {
+      const po = first.PostOffice[0];
+      return res.json({
+        success: true,
+        data: {
+          pincode: pin,
+          district: po.District || po.Block || po.Name || '',
+          state: po.State || '',
+          source: 'IndiaPost'
+        }
+      });
+    }
+  } catch (e) {
+    // Fallback to Indian postal prefix table below
+  }
+
+  const p2 = pin.slice(0, 2);
+  const p3 = pin.slice(0, 3);
+  const PREFIX_MAP = {
+    '110': ['New Delhi', 'Delhi'],
+    '122': ['Gurugram', 'Haryana'],
+    '201': ['Gautam Buddha Nagar', 'Uttar Pradesh'],
+    '302': ['Jaipur', 'Rajasthan'],
+    '380': ['Ahmedabad', 'Gujarat'],
+    '400': ['Mumbai', 'Maharashtra'],
+    '411': ['Pune', 'Maharashtra'],
+    '500': ['Hyderabad', 'Telangana'],
+    '560': ['Bengaluru', 'Karnataka'],
+    '600': ['Chennai', 'Tamil Nadu'],
+    '700': ['Kolkata', 'West Bengal'],
+    '800': ['Patna', 'Bihar']
+  };
+  const STATE_PREFIX = {
+    '11': 'Delhi', '12': 'Haryana', '13': 'Haryana', '14': 'Punjab', '15': 'Punjab', '16': 'Chandigarh',
+    '17': 'Himachal Pradesh', '18': 'Jammu and Kashmir', '19': 'Jammu and Kashmir',
+    '20': 'Uttar Pradesh', '21': 'Uttar Pradesh', '22': 'Uttar Pradesh', '23': 'Uttar Pradesh', '24': 'Uttar Pradesh', '25': 'Uttar Pradesh', '26': 'Uttar Pradesh', '27': 'Uttar Pradesh', '28': 'Uttar Pradesh',
+    '30': 'Rajasthan', '31': 'Rajasthan', '32': 'Rajasthan', '33': 'Rajasthan', '34': 'Rajasthan',
+    '36': 'Gujarat', '37': 'Gujarat', '38': 'Gujarat', '39': 'Gujarat',
+    '40': 'Maharashtra', '41': 'Maharashtra', '42': 'Maharashtra', '43': 'Maharashtra', '44': 'Maharashtra',
+    '45': 'Madhya Pradesh', '46': 'Madhya Pradesh', '47': 'Madhya Pradesh', '48': 'Madhya Pradesh', '49': 'Chhattisgarh',
+    '50': 'Telangana', '51': 'Andhra Pradesh', '52': 'Andhra Pradesh', '53': 'Andhra Pradesh',
+    '56': 'Karnataka', '57': 'Karnataka', '58': 'Karnataka', '59': 'Karnataka',
+    '60': 'Tamil Nadu', '61': 'Tamil Nadu', '62': 'Tamil Nadu', '63': 'Tamil Nadu', '64': 'Tamil Nadu',
+    '67': 'Kerala', '68': 'Kerala', '69': 'Kerala',
+    '70': 'West Bengal', '71': 'West Bengal', '72': 'West Bengal', '73': 'West Bengal', '74': 'West Bengal',
+    '75': 'Odisha', '76': 'Odisha', '77': 'Odisha',
+    '78': 'Assam', '79': 'Meghalaya',
+    '80': 'Bihar', '81': 'Bihar', '82': 'Jharkhand', '83': 'Jharkhand', '84': 'Bihar', '85': 'Bihar'
+  };
+
+  if (PREFIX_MAP[p3]) {
+    return res.json({
+      success: true,
+      data: { pincode: pin, district: PREFIX_MAP[p3][0], state: PREFIX_MAP[p3][1], source: 'PrefixFallback' }
+    });
+  }
+  if (STATE_PREFIX[p2]) {
+    return res.json({
+      success: true,
+      data: { pincode: pin, district: '', state: STATE_PREFIX[p2], source: 'StateFallback' }
+    });
+  }
+  return res.status(404).json({ success: false, message: 'Pincode details not found' });
+});
+
 // ============================================================================
 // 2. AUTHENTICATION & USER APIS
 // ============================================================================
@@ -2223,8 +2302,12 @@ async function debitWallet(mobile, points, orderId, description) {
   }
 }
 
+// In-memory fallback wallet ledger when DB pool is not configured
+const MEMORY_WALLET_TXS = new Map();
+
 // GET /api/wallet (Fetches user's Aura Credit Points and full passbook history)
 app.get('/api/wallet', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const { mobile } = req.query;
   if (!mobile) {
     return res.status(400).json({ success: false, message: 'Mobile number required' });
@@ -2270,24 +2353,28 @@ app.get('/api/wallet', async (req, res) => {
     }
   }
 
+  const u = USERS.find(x => (x.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+  const memPts = u && u.points !== undefined ? u.points : 500;
+  const memTxs = MEMORY_WALLET_TXS.get(cleanMob) || [
+    {
+      id: 'tx_init',
+      type: 'CREDIT',
+      points: 500,
+      amount: 500,
+      description: 'Welcome to ORAYVE Aura Club Membership Bonus',
+      status: 'SUCCESS',
+      date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    }
+  ];
+
   res.json({
     success: true,
     data: {
       mobile: cleanMob,
-      points: 500,
-      currencyValue: 500,
+      points: memPts,
+      currencyValue: memPts,
       rate: '1 Aura Point = ₹1.00',
-      transactions: [
-        {
-          id: 'tx_init',
-          type: 'CREDIT',
-          points: 500,
-          amount: 500,
-          description: 'Welcome to ORAYVE Aura Club Membership Bonus',
-          status: 'SUCCESS',
-          date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-        }
-      ]
+      transactions: memTxs
     }
   });
 });
@@ -3577,6 +3664,28 @@ app.post('/api/admin/wallets/adjust', guardSuperAdminWrite, async (req, res) => 
     u.points = Math.max(0, (u.points || 500) + change);
     newBalance = u.points;
   }
+
+  const existingMemTxs = MEMORY_WALLET_TXS.get(cleanMob) || [
+    {
+      id: 'tx_init',
+      type: 'CREDIT',
+      points: 500,
+      amount: 500,
+      description: 'Welcome to ORAYVE Aura Club Membership Bonus',
+      status: 'SUCCESS',
+      date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    }
+  ];
+  const newTx = {
+    id: 'tx_adj_' + Date.now(),
+    type: isCredit ? 'CREDIT' : 'DEBIT',
+    points: Math.abs(delta),
+    amount: Math.abs(delta),
+    description: description || (isCredit ? 'Admin loyalty bonus' : 'Admin adjustment'),
+    status: 'SUCCESS',
+    date: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+  };
+  MEMORY_WALLET_TXS.set(cleanMob, [newTx, ...existingMemTxs]);
 
   res.json({
     success: true,

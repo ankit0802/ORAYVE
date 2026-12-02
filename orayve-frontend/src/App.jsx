@@ -793,6 +793,42 @@ export default function App() {
   const [couponInput, setCouponInput] = useState('');
   const [showAvailableCoupons, setShowAvailableCoupons] = useState(false);
   const orderCompletedFlowRef = useRef(false);
+  const closingModalViaBackRef = useRef(false);
+  const [addrPin, setAddrPin] = useState('');
+  const [addrCity, setAddrCity] = useState('');
+  const [addrState, setAddrState] = useState('Maharashtra');
+  const [isLookingUpPin, setIsLookingUpPin] = useState(false);
+  const [pinLookupMsg, setPinLookupMsg] = useState('');
+
+  const handleAddrPinChange = async (rawVal) => {
+    const clean = String(rawVal || '').replace(/\D/g, '').slice(0, 6);
+    setAddrPin(clean);
+    setPinLookupMsg('');
+    if (clean.length === 6) {
+      setIsLookingUpPin(true);
+      try {
+        const res = await fetch(`/api/pincode/${clean}`);
+        const json = await res.json();
+        if (json.success && json.data) {
+          if (json.data.district) setAddrCity(json.data.district);
+          if (json.data.state) {
+            const rawSt = String(json.data.state).trim().toLowerCase();
+            const matchedState = INDIAN_STATES.find(s =>
+              s.toLowerCase() === rawSt ||
+              rawSt.includes(s.toLowerCase()) ||
+              s.toLowerCase().includes(rawSt)
+            );
+            if (matchedState) setAddrState(matchedState);
+          }
+          setPinLookupMsg(json.data.district ? `Auto-filled: ${json.data.district}, ${json.data.state}` : `State detected: ${json.data.state}`);
+        }
+      } catch {
+        // Silent fallback: user can still type city/state manually
+      } finally {
+        setIsLookingUpPin(false);
+      }
+    }
+  };
 
   // Storefront Filtering & Smart Search
   const [selectedCat, setSelectedCat] = useState('All Categories');
@@ -1150,6 +1186,22 @@ export default function App() {
     ];
   });
   const [showWalletPassbook, setShowWalletPassbook] = useState(false);
+  const [walletAlertTxs, setWalletAlertTxs] = useState([]);
+
+  const markWalletTxsSeen = useCallback((txList, phone) => {
+    const cleanMob = (phone || currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+    if (!cleanMob || !Array.isArray(txList)) return;
+    try {
+      const storageKey = `orv_seen_wallet_tx_${cleanMob}`;
+      const prevSeen = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      const seenSet = new Set(prevSeen);
+      txList.forEach(tx => {
+        const key = tx.id ? String(tx.id) : `${tx.type}_${tx.points}_${tx.description}_${tx.date}`;
+        seenSet.add(key);
+      });
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(seenSet).slice(-100)));
+    } catch {}
+  }, [currentUser?.mobile]);
 
   useEffect(() => {
     try {
@@ -1162,13 +1214,39 @@ export default function App() {
     const cleanMob = (phone || currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
     if (!cleanMob) return;
     try {
-      const res = await fetch(`/api/wallet?mobile=${cleanMob}`);
+      const res = await fetch(`/api/wallet?mobile=${cleanMob}&_t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         const payload = data.data || data;
         const pts = Number(payload.points ?? payload.balancePoints ?? 500);
+        const txs = Array.isArray(payload.transactions) ? payload.transactions : [];
         setWalletPoints(pts);
-        setWalletTransactions(payload.transactions || []);
+        setWalletTransactions(txs);
+
+        // Check for unseen Credit/Debit transactions to notify user on sign-in / return
+        try {
+          const storageKey = `orv_seen_wallet_tx_${cleanMob}`;
+          const rawSeen = localStorage.getItem(storageKey);
+          const seenSet = new Set(rawSeen ? JSON.parse(rawSeen) : []);
+
+          const unseen = txs.filter(tx => {
+            const key = tx.id ? String(tx.id) : `${tx.type}_${tx.points}_${tx.description}_${tx.date}`;
+            const isWelcomeBonus = String(tx.id || '').startsWith('tx_init') || String(tx.id || '').startsWith('tx_welcome') || String(tx.description || '').includes('Welcome to ORAYVE Aura Club');
+            if (!rawSeen && isWelcomeBonus) {
+              seenSet.add(key);
+              return false;
+            }
+            return !seenSet.has(key);
+          });
+
+          if (!rawSeen) {
+            localStorage.setItem(storageKey, JSON.stringify(Array.from(seenSet)));
+          }
+
+          if (unseen.length > 0) {
+            setWalletAlertTxs(unseen);
+          }
+        } catch {}
       }
     } catch (err) {
       console.warn('Wallet fetch error:', err);
@@ -1176,10 +1254,21 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (currentUser?.mobile) {
-      fetchUserWallet(currentUser.mobile);
-      fetchUserVipStatus(currentUser.mobile);
-    }
+    if (!currentUser?.mobile) return;
+    fetchUserWallet(currentUser.mobile);
+    fetchUserVipStatus(currentUser.mobile);
+
+    const onWakeSync = () => {
+      if (document.visibilityState === 'visible') {
+        fetchUserWallet(currentUser.mobile);
+      }
+    };
+    window.addEventListener('focus', onWakeSync);
+    document.addEventListener('visibilitychange', onWakeSync);
+    return () => {
+      window.removeEventListener('focus', onWakeSync);
+      document.removeEventListener('visibilitychange', onWakeSync);
+    };
   }, [currentUser?.mobile]);
 
   // ============================================================================
@@ -1431,7 +1520,7 @@ export default function App() {
     if (showAiStylist) return 'stylist';
     if (showVipModal) return 'vip';
     if (showWalletPassbook) return 'passbook';
-    if (authModal) return `auth_${authModal}`;
+    if (authModal) return 'auth';
     if (shareModalData) return 'share';
     if (infoTopic) return `info_${infoTopic}`;
     if (certModalOrder) return `cert_${certModalOrder.id}`;
@@ -1544,11 +1633,15 @@ export default function App() {
       const targetTab = state?.adminTab || urlTab || 'analytics';
       const targetModal = state?.modal || (urlTopic ? `info_${urlTopic}` : urlModal) || null;
       const prevSnap = prevNavSnapshotRef.current;
+      const wasClosingModal = closingModalViaBackRef.current;
+      closingModalViaBackRef.current = false;
 
       // If user completed an order (on Order Confirmed step 3 or Orders page) and pressed Back, return straight to Home
+      // Do NOT redirect if we are merely closing an in-page modal (e.g. GST Bill) on Order Confirmed step 3
       if (
-        (prevSnap?.view === 'checkout' && prevSnap?.checkoutStep === 3) ||
-        (prevSnap?.view === 'orders' && (targetView === 'checkout' || orderCompletedFlowRef.current))
+        !wasClosingModal &&
+        ((prevSnap?.view === 'checkout' && prevSnap?.checkoutStep === 3) ||
+          (prevSnap?.view === 'orders' && (targetView === 'checkout' || orderCompletedFlowRef.current)))
       ) {
         orderCompletedFlowRef.current = false;
         closeAllModals();
@@ -1581,7 +1674,7 @@ export default function App() {
         else if (targetModal === 'stylist') setShowAiStylist(true);
         else if (targetModal === 'vip') setShowVipModal(true);
         else if (targetModal === 'passbook') setShowWalletPassbook(true);
-        else if (targetModal.startsWith('auth_')) setAuthModal(targetModal.replace('auth_', ''));
+        else if (targetModal === 'auth' || targetModal.startsWith('auth_')) setAuthModal(targetModal.startsWith('auth_') ? targetModal.replace('auth_', '') : 'login');
         else if (targetModal.startsWith('info_')) setInfoTopic(targetModal.replace('info_', ''));
         else if (targetModal === 'share') setShareModalData({ title: 'ORAYVE Luxury Leathercraft', text: 'Explore bespoke artisan luxury at ORAYVE', url: window.location.href });
       }
@@ -1667,6 +1760,7 @@ export default function App() {
       if (prev.modal && !currentSnapshot.modal && !viewChanged && !prodChanged && !stepChanged && !tabChanged) {
         if (window.history.state && window.history.state.modal === prev.modal && (window.history.state.depth || 0) > 0) {
           prevNavSnapshotRef.current = currentSnapshot;
+          closingModalViaBackRef.current = true;
           window.history.back();
           return;
         }
@@ -7363,6 +7457,10 @@ export default function App() {
                         }).catch(() => {});
 
                         e.currentTarget.reset();
+                        setAddrPin('');
+                        setAddrCity('');
+                        setAddrState('Maharashtra');
+                        setPinLookupMsg('');
                         showToast('Address saved & selected for delivery');
                       }}
                       className="p-6 sm:p-8 rounded-3xl bg-white border border-brass/40 space-y-5 shadow-xl"
@@ -7461,11 +7559,19 @@ export default function App() {
                             type="text"
                             required
                             name="pin"
+                            value={addrPin}
+                            onChange={e => handleAddrPinChange(e.target.value)}
                             maxLength={6}
                             placeholder="e.g. 560038"
                             pattern="[0-9]{6}"
                             className="w-full text-xs font-mono font-medium tracking-wider"
                           />
+                          {isLookingUpPin && (
+                            <p className="text-[10px] text-brass font-semibold mt-1">Detecting district &amp; state...</p>
+                          )}
+                          {!isLookingUpPin && pinLookupMsg && (
+                            <p className="text-[10px] text-emerald-700 font-semibold mt-1">{pinLookupMsg}</p>
+                          )}
                         </div>
                         <div>
                           <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/80 mb-1.5">
@@ -7475,6 +7581,8 @@ export default function App() {
                             type="text"
                             required
                             name="city"
+                            value={addrCity}
+                            onChange={e => setAddrCity(e.target.value)}
                             placeholder="e.g. Bengaluru"
                             className="w-full text-xs font-medium"
                           />
@@ -7485,7 +7593,8 @@ export default function App() {
                           </label>
                           <select
                             name="state"
-                            defaultValue="Maharashtra"
+                            value={addrState}
+                            onChange={e => setAddrState(e.target.value)}
                             className="w-full text-xs font-medium cursor-pointer"
                           >
                             {INDIAN_STATES.map(st => (
@@ -7822,6 +7931,7 @@ export default function App() {
 
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <button
+                  type="button"
                   onClick={() => setInvoiceModalOrder(lastPlacedOrder)}
                   className="px-6 py-2.5 rounded-xl bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink shadow-md transition flex items-center gap-2 cursor-pointer"
                 >
@@ -7829,6 +7939,7 @@ export default function App() {
                   <span>GST Tax Invoice</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setView('orders');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -7837,6 +7948,19 @@ export default function App() {
                 >
                   <Package className="w-4 h-4 text-brass" />
                   <span>Track in My Orders</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    orderCompletedFlowRef.current = false;
+                    setCheckoutStep(1);
+                    setView('store');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-6 py-2.5 rounded-xl bg-brass text-ink text-xs font-bold hover:bg-ink hover:text-gold shadow-md transition flex items-center gap-2 cursor-pointer"
+                >
+                  <Store className="w-4 h-4" />
+                  <span>Continue Shopping</span>
                 </button>
               </div>
             </div>
@@ -12369,6 +12493,8 @@ export default function App() {
                         if (authAfterRedirect) {
                           setAuthAfterRedirect(false);
                           proceedToCheckout();
+                        } else {
+                          setView('store');
                         }
                       } catch {
                         const nu = {
@@ -12392,6 +12518,8 @@ export default function App() {
                         if (authAfterRedirect) {
                           setAuthAfterRedirect(false);
                           proceedToCheckout();
+                        } else {
+                          setView('store');
                         }
                       }
                     }
@@ -12804,6 +12932,9 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setWelcomeCelebrationUser(null);
+                    setAuthModal(null);
+                    setView('store');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                     showToast(`Welcome to ORAYVE, ${welcomeCelebrationUser.name.split(' ')[0]}! Explore our curated vault.`);
                   }}
                   className="w-8 h-8 rounded-full border border-bone/20 flex items-center justify-center text-bone/70 hover:text-bone hover:bg-white/10 text-xs font-bold transition cursor-pointer"
@@ -12919,6 +13050,9 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setWelcomeCelebrationUser(null);
+                    setAuthModal(null);
+                    setView('store');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                     showToast(`Welcome to ORAYVE! Your private vault is ready.`);
                   }}
                   className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-brass via-gold to-brass text-ink font-extrabold text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition shadow-lg shadow-brass/25 cursor-pointer inline-flex items-center justify-center gap-2"
@@ -14388,6 +14522,105 @@ export default function App() {
                 className="px-4 py-2 rounded-xl bg-ink text-bone font-bold text-xs hover:bg-brass hover:text-ink transition whitespace-nowrap"
               >
                 Close Passbook
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AURA PASSBOOK CREDIT / DEBIT NOTIFICATION POPUP */}
+      {walletAlertTxs.length > 0 && currentUser && (
+        <div className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border-2 border-brass/50 my-auto space-y-4 animate-in zoom-in-95 duration-150 relative">
+            <div className="flex items-start justify-between pb-3 border-b border-ink/10">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 flex items-center justify-center text-ink shadow-md shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase tracking-wider">
+                    <AuraMark className="w-2.5 h-2.5 text-amber-700" /> Aura Passbook Update
+                  </span>
+                  <h3 className="serif text-lg font-bold text-ink mt-0.5">
+                    {walletAlertTxs.length === 1
+                      ? (walletAlertTxs[0].type === 'DEBIT' ? 'Aura Points Debited' : 'Aura Credits Received!')
+                      : `${walletAlertTxs.length} New Passbook Notifications`}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  markWalletTxsSeen(walletAlertTxs, currentUser.mobile);
+                  setWalletAlertTxs([]);
+                }}
+                className="w-7 h-7 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone transition cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              {walletAlertTxs.map((tx, idx) => {
+                const isCredit = tx.type !== 'DEBIT';
+                return (
+                  <div
+                    key={tx.id || idx}
+                    className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                      isCredit
+                        ? 'bg-emerald-50/70 border-emerald-200'
+                        : 'bg-rose-50/70 border-rose-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                        isCredit ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                      }`}>
+                        {isCredit ? 'Credit Added' : 'Debit Adjusted'}
+                      </span>
+                      <span className={`font-mono text-sm font-black ${isCredit ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        {isCredit ? '+' : '-'}{Number(tx.points || tx.amount || 0).toLocaleString('en-IN')} Pts ({inr(tx.amount || tx.points || 0)})
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-ink leading-snug">
+                      Reason: <span className="font-semibold text-ink/80">{tx.description || (isCredit ? 'Credited by ORAYVE Admin' : 'Adjusted by ORAYVE Admin')}</span>
+                    </p>
+                    <p className="text-[10px] text-ink/50 font-mono">
+                      {tx.date || 'Just now'}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="p-3 rounded-xl bg-bone/80 border border-ink/10 flex items-center justify-between text-xs">
+              <span className="font-semibold text-ink/70">Updated Aura Balance:</span>
+              <b className="font-mono font-black text-amber-900">
+                {walletPoints.toLocaleString('en-IN')} Pts ({inr(walletPoints)})
+              </b>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  markWalletTxsSeen(walletAlertTxs, currentUser.mobile);
+                  setWalletAlertTxs([]);
+                  setShowWalletPassbook(true);
+                }}
+                className="px-4 py-2 rounded-xl border border-ink/20 text-xs font-bold text-ink hover:bg-bone transition cursor-pointer"
+              >
+                View Full Passbook
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  markWalletTxsSeen(walletAlertTxs, currentUser.mobile);
+                  setWalletAlertTxs([]);
+                }}
+                className="px-5 py-2 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-xs transition shadow-md cursor-pointer"
+              >
+                Got It
               </button>
             </div>
           </div>
