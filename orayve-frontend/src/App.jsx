@@ -4205,7 +4205,7 @@ export default function App() {
       {/* HEADER                                                               */}
       {/* ==================================================================== */}
       <header className="sticky top-0 z-40 w-full min-w-full bg-ink text-bone shadow-md">
-        {(view === 'admin' || adminLoggedIn) ? (
+        {view === 'admin' ? (
           /* ================================================================= */
           /* DEDICATED ADMIN HEADER                                            */
           /* ================================================================= */
@@ -4285,15 +4285,7 @@ export default function App() {
                   {/* View Storefront Toggle */}
                   <button
                     onClick={() => {
-                      if (view === 'admin') {
-                        if (window.history.state && typeof window.history.state.depth === 'number' && window.history.state.depth > 0) {
-                          window.history.back();
-                        } else {
-                          setView('store');
-                        }
-                      } else {
-                        setView('admin');
-                      }
+                      setView(view === 'admin' ? 'store' : 'admin');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-[10px] sm:text-xs font-bold cursor-pointer shrink-0"
