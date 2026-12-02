@@ -1,9 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Manrope:wght@300;400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
-/* Set default 90% presentation scale for refined editorial proportions */
+/* Set default 90% presentation scale across rem typography & spacing while keeping full-bleed viewport width */
 html {
-  zoom: 0.9;
+  font-size: 90%;
 }
 
 @theme {
