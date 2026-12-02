@@ -4,6 +4,7 @@ import {
   Crown,
   Share2,
   Heart,
+  HeartCrack,
   ShoppingBag,
   User,
   MoreVertical,
@@ -226,6 +227,7 @@ export {
   Crown,
   Share2,
   Heart,
+  HeartCrack,
   ShoppingBag,
   User,
   MoreVertical,
@@ -306,5 +308,6 @@ export {
   Volume2,
   FileCheck2,
   Moon,
-  MousePointerClick
+  MousePointerClick,
+  HeartCrack
 };

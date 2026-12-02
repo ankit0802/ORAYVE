@@ -7,6 +7,7 @@ import {
   Crown,
   Share2,
   Heart,
+  HeartCrack,
   ShoppingBag,
   User,
   MoreVertical,
@@ -4924,9 +4925,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setOnlyWishlist(!onlyWishlist);
+                  const nextWish = !onlyWishlist;
+                  setOnlyWishlist(nextWish);
                   setView('store');
+                  setSearchQuery('');
                   setCurrentPage(1);
+                  if (nextWish) {
+                    setTimeout(() => {
+                      searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 60);
+                  }
                 }}
                 className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition ${
                   onlyWishlist ? 'bg-gold text-ink border-gold' : 'border-brass/40 text-bone bg-white/5'
@@ -5057,6 +5065,11 @@ export default function App() {
                           setMenuOpen(false);
                           setOnlyWishlist(true);
                           setView('store');
+                          setSearchQuery('');
+                          setCurrentPage(1);
+                          setTimeout(() => {
+                            searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }, 60);
                         }}
                         className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
@@ -5384,9 +5397,16 @@ export default function App() {
               {/* Wishlist Button */}
               <button
                 onClick={() => {
-                  setOnlyWishlist(!onlyWishlist);
+                  const nextWish = !onlyWishlist;
+                  setOnlyWishlist(nextWish);
                   setView('store');
+                  setSearchQuery('');
                   setCurrentPage(1);
+                  if (nextWish) {
+                    setTimeout(() => {
+                      searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 60);
+                  }
                 }}
                 className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 transition items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
                 title="Wishlist"
@@ -5528,6 +5548,11 @@ export default function App() {
                           setMenuOpen(false);
                           setOnlyWishlist(true);
                           setView('store');
+                          setSearchQuery('');
+                          setCurrentPage(1);
+                          setTimeout(() => {
+                            searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }, 60);
                         }}
                         className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
@@ -5755,6 +5780,7 @@ export default function App() {
                               e.preventDefault();
                               return;
                             }
+                            setOnlyWishlist(false);
                             setSelectedCat(c.name);
                             setSearchQuery('');
                             setCurrentPage(1);
@@ -5804,8 +5830,13 @@ export default function App() {
                     <button
                       key={c}
                       onClick={() => {
+                        setOnlyWishlist(false);
                         setSelectedCat(c);
+                        setSearchQuery('');
                         setCurrentPage(1);
+                        setTimeout(() => {
+                          searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 60);
                       }}
                       className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-medium transition ${
                         isActive
@@ -6281,6 +6312,34 @@ export default function App() {
                     </div>
                   );
                 })}
+              </div>
+            ) : onlyWishlist ? (
+              <div className="my-8 py-14 px-6 rounded-3xl bg-white border border-brass/30 shadow-sm text-center max-w-lg mx-auto space-y-4">
+                <div className="w-16 h-16 mx-auto rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-xs">
+                  <HeartCrack className="w-8 h-8" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="serif text-xl sm:text-2xl font-bold text-ink">
+                    You don&apos;t like me?
+                  </h3>
+                  <p className="text-xs sm:text-sm text-ink/70 font-medium leading-relaxed">
+                    You haven&apos;t wishlisted anything for me yet. Tap the heart on any ORAYVE piece you adore to save it here.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyWishlist(false);
+                    setSelectedCat('All Categories');
+                    setSearchQuery('');
+                    setCurrentPage(1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-6 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-xs uppercase tracking-wider transition shadow-md inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 text-gold" />
+                  <span>Add Products</span>
+                </button>
               </div>
             ) : (
               <p className="py-20 text-center text-ink/60">No products match your search.</p>
@@ -11901,7 +11960,18 @@ export default function App() {
                 <button onClick={() => setView('orders')} className="block text-left text-bone/75 hover:text-gold">
                   My orders
                 </button>
-                <button onClick={() => { setOnlyWishlist(true); setView('store'); }} className="block text-left text-bone/75 hover:text-gold">
+                <button
+                  onClick={() => {
+                    setOnlyWishlist(true);
+                    setView('store');
+                    setSearchQuery('');
+                    setCurrentPage(1);
+                    setTimeout(() => {
+                      searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 60);
+                  }}
+                  className="block text-left text-bone/75 hover:text-gold"
+                >
                   Wishlist
                 </button>
                 <button
