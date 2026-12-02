@@ -109,6 +109,27 @@ let CATEGORIES = CAT_DEFS.map(c => ({ name: c[0], hsn: c[1] }));
 let PRODUCTS = [];
 let prodCount = 0;
 
+// Guaranteed-unique Product Warranty Code registry (prevents duplicates across all existing & future products)
+const USED_WARRANTY_CODES = new Set();
+function generateUniqueWarrantyCode(pidHint = '', deterministicSeed = '') {
+  const cleanHint = String(pidHint || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'ORV';
+  if (deterministicSeed) {
+    const hash = crypto.createHash('sha256').update(`ORAYVE-WRT-${deterministicSeed}`).digest('hex').slice(0, 6).toUpperCase();
+    const candidate = `ORV-WRT-${cleanHint}-${hash}`;
+    if (!USED_WARRANTY_CODES.has(candidate)) {
+      USED_WARRANTY_CODES.add(candidate);
+      return candidate;
+    }
+  }
+  let code = '';
+  do {
+    const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+    code = `ORV-WRT-${cleanHint}-${randHex}`;
+  } while (USED_WARRANTY_CODES.has(code));
+  USED_WARRANTY_CODES.add(code);
+  return code;
+}
+
 CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
   const photos = ph.split(' ');
   for (let i = 0; i < 20; i++) {
@@ -119,6 +140,7 @@ CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
     const id = 'p' + prodCount;
     PRODUCTS.push({
       id,
+      warrantyCode: generateUniqueWarrantyCode(sk, id),
       title: `${PRE[i]} ${sty[i % 4]} ${noun}`,
       cat,
       design: sty[i % 4],
@@ -1324,11 +1346,14 @@ app.post('/api/checkout/place-order', async (req, res) => {
           const seals = ['SEAL-OBSIDIAN-CERTIFIED', 'SEAL-AURUM-CERTIFIED', 'SEAL-LUMIERE-CERTIFIED', 'SEAL-VELVET-CERTIFIED'];
           const seal = seals[idx % seals.length];
 
+          const matchedCatalogProd = PRODUCTS.find(p => p.id === item.pid || p.title === item.title);
+          const prodWarrantyCode = matchedCatalogProd?.warrantyCode || generateUniqueWarrantyCode(item.cat || 'ORV', item.pid || item.title);
+
           pool.query(`
-            INSERT INTO public.authenticity_certificates (certificate_id, order_id, user_mobile, product_id, product_name, variant_title, serial_number, material_grade, artisan_seal, issued_at, warranty_until, status)
-            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW() + INTERVAL '1 year', 'ACTIVE')
+            INSERT INTO public.authenticity_certificates (certificate_id, order_id, user_mobile, product_id, product_name, variant_title, serial_number, warranty_code, material_grade, artisan_seal, issued_at, warranty_until, status)
+            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW() + INTERVAL '1 year', 'ACTIVE')
             ON CONFLICT (serial_number) DO NOTHING;
-          `, [oId, mobile || 'Guest', item.pid || 'p1', item.title, item.color || 'Standard', certSerial, materialGrade, seal]).catch(e => console.error('[DB] Cert insert error:', e.message));
+          `, [oId, mobile || 'Guest', item.pid || 'p1', item.title, item.color || 'Standard', certSerial, prodWarrantyCode, materialGrade, seal]).catch(e => console.error('[DB] Cert insert error:', e.message));
         }
 
         // Update user lifetime spend and VIP tier
@@ -2744,6 +2769,7 @@ app.post('/api/stylist/recommend', (req, res) => {
 // PHASE 2: DIGITAL CERTIFICATE OF AUTHENTICITY & WARRANTY VAULT
 // ============================================================================
 app.get('/api/certificates/:orderId', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const { orderId } = req.params;
 
   if (pool) {
@@ -2751,7 +2777,7 @@ app.get('/api/certificates/:orderId', async (req, res) => {
       const q = await pool.query(`
         SELECT c.certificate_id as "certificateId", c.order_id as "orderId", c.user_mobile as "userMobile",
                c.product_id as "productId", c.product_name as "productName", c.variant_title as "variantTitle",
-               c.serial_number as "serialNumber", c.material_grade as "materialGrade", c.artisan_seal as "artisanSeal",
+               c.serial_number as "serialNumber", c.warranty_code as "warrantyCode", c.material_grade as "materialGrade", c.artisan_seal as "artisanSeal",
                c.issued_at as "issuedAt", c.warranty_until as "warrantyUntil", c.status,
                o.order_number as "orderNumber"
         FROM public.authenticity_certificates c
@@ -2761,68 +2787,117 @@ app.get('/api/certificates/:orderId', async (req, res) => {
       `, [orderId]);
 
       if (q.rows.length > 0) {
-        return res.json({ success: true, data: q.rows });
+        const enriched = q.rows.map(row => {
+          const prod = PRODUCTS.find(p => p.id === row.productId || p.title === row.productName);
+          return {
+            ...row,
+            warrantyCode: row.warrantyCode || prod?.warrantyCode || row.serialNumber
+          };
+        });
+        return res.json({ success: true, data: enriched });
       }
     } catch (e) {
       console.error('[DB] Error fetching certificates:', e.message);
     }
   }
 
-  // Fallback: check order items and generate real-time certificate entries
+  // Fallback: check order items and generate certificate entries linked to each product's unique warrantyCode
   const matchedOrder = ORDERS.find(o => o.id === orderId);
   const items = matchedOrder?.items || [
-    { title: 'Kensington Slim Cardholder Leather Wallet', cat: 'Wallets', color: 'Midnight Noir', price: 1499 }
+    { pid: PRODUCTS[0]?.id, title: PRODUCTS[0]?.title || 'Kensington Slim Cardholder Leather Wallet', cat: 'Wallets', color: 'Midnight Noir', price: 1499 }
   ];
 
   const now = new Date();
   const nextYear = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
   const orderNumClean = (orderId || '').replace(/\D/g, '') || '323081';
 
-  const certificates = items.map((it, idx) => ({
-    certificateId: `cert_${orderNumClean}_${idx + 1}`,
-    orderId: orderId,
-    orderNumber: orderId,
-    productId: it.pid || `p${idx + 1}`,
-    productName: it.title,
-    variantTitle: it.color || 'Signature Atelier Edition',
-    serialNumber: `ORV-2026-${orderNumClean}-${idx + 1}`,
-    materialGrade: (it.title && it.title.includes('Leather')) || it.cat === 'Wallets'
-      ? 'Grade A1 Full-Grain Italian Calfskin Leather'
-      : it.cat === 'Chains & Necklaces' || it.cat === 'Rings'
-      ? '18K Micro-Plated Surgical Steel (Hypoallergenic ISO 9001)'
-      : 'Atelier Certified Premium Alloy & Anti-Tarnish Finish',
-    artisanSeal: idx % 2 === 0 ? 'SEAL-OBSIDIAN-CERTIFIED' : 'SEAL-AURUM-CERTIFIED',
-    issuedAt: now.toISOString(),
-    warrantyUntil: nextYear.toISOString(),
-    status: 'ACTIVE'
-  }));
+  const certificates = items.map((it, idx) => {
+    const matchedProd = PRODUCTS.find(p => p.id === it.pid || p.title === it.title);
+    const prodWarrantyCode = matchedProd?.warrantyCode || generateUniqueWarrantyCode(it.cat || 'ORV', it.pid || it.title);
+    return {
+      certificateId: `cert_${orderNumClean}_${idx + 1}`,
+      orderId: orderId,
+      orderNumber: orderId,
+      productId: matchedProd?.id || it.pid || `p${idx + 1}`,
+      productName: it.title,
+      variantTitle: it.color || 'Signature Atelier Edition',
+      serialNumber: `ORV-2026-${orderNumClean}-${idx + 1}`,
+      warrantyCode: prodWarrantyCode,
+      materialGrade: (it.title && it.title.includes('Leather')) || it.cat === 'Wallets'
+        ? 'Grade A1 Full-Grain Italian Calfskin Leather'
+        : it.cat === 'Chains & Necklaces' || it.cat === 'Rings'
+        ? '18K Micro-Plated Surgical Steel Grade 316L'
+        : 'Atelier Certified Premium Alloy & Anti-Tarnish Finish',
+      artisanSeal: idx % 2 === 0 ? 'SEAL-OBSIDIAN-CERTIFIED' : 'SEAL-AURUM-CERTIFIED',
+      issuedAt: now.toISOString(),
+      warrantyUntil: nextYear.toISOString(),
+      status: 'ACTIVE'
+    };
+  });
 
   res.json({ success: true, data: certificates });
 });
 
 // GET /api/certificates/verify/:serial
 app.get('/api/certificates/verify/:serial', async (req, res) => {
-  const { serial } = req.params;
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const code = String(req.params.serial || '').trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ success: false, verified: false, message: 'Please enter a warranty code to verify.' });
+  }
 
+  // 1. Check PostgreSQL authenticity_certificates (by warranty_code or serial_number) and public.products (by warranty_code)
   if (pool) {
     try {
       const q = await pool.query(`
-        SELECT certificate_id, serial_number, product_name, variant_title, material_grade, artisan_seal, issued_at, warranty_until, status
+        SELECT certificate_id as "certificateId", serial_number as "serialNumber", warranty_code as "warrantyCode",
+               product_name as "productName", variant_title as "variantTitle", material_grade as "materialGrade",
+               artisan_seal as "artisanSeal", issued_at as "issuedAt", warranty_until as "warrantyUntil", status
         FROM public.authenticity_certificates
-        WHERE serial_number = $1 OR serial_number = $2;
-      `, [serial, serial.toUpperCase()]);
+        WHERE UPPER(serial_number) = $1 OR UPPER(COALESCE(warranty_code, '')) = $1
+        LIMIT 1;
+      `, [code]);
 
       if (q.rows.length > 0) {
         const cert = q.rows[0];
-        const expiry = new Date(cert.warranty_until);
+        const expiry = new Date(cert.warrantyUntil || Date.now() + 365 * 24 * 3600 * 1000);
         const daysLeft = Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / (24 * 3600 * 1000)));
         return res.json({
           success: true,
           verified: true,
           data: {
             ...cert,
+            warrantyCode: cert.warrantyCode || cert.serialNumber,
             warrantyDaysLeft: daysLeft,
             isWarrantyValid: daysLeft > 0 && cert.status === 'ACTIVE'
+          }
+        });
+      }
+
+      const qp = await pool.query(`
+        SELECT product_id as "productId", title as "productName", category_name as "category",
+               design_style as "designStyle", warranty_code as "warrantyCode"
+        FROM public.products
+        WHERE UPPER(COALESCE(warranty_code, '')) = $1
+        LIMIT 1;
+      `, [code]);
+
+      if (qp.rows.length > 0) {
+        const prod = qp.rows[0];
+        return res.json({
+          success: true,
+          verified: true,
+          data: {
+            ...prod,
+            serialNumber: prod.warrantyCode,
+            variantTitle: prod.designStyle || 'Signature Atelier Edition',
+            materialGrade: prod.category === 'Wallets' || prod.category === "Men's Belts"
+              ? 'Grade A1 Full-Grain Italian Calfskin Leather'
+              : 'ORAYVE Certified Atelier Craftsmanship',
+            artisanSeal: 'SEAL-OBSIDIAN-CERTIFIED',
+            status: 'ACTIVE',
+            warrantyDaysLeft: 365,
+            isWarrantyValid: true
           }
         });
       }
@@ -2831,29 +2906,65 @@ app.get('/api/certificates/verify/:serial', async (req, res) => {
     }
   }
 
-  // Simulated verify response for valid ORAYVE serial patterns
-  if (serial && serial.toUpperCase().startsWith('ORV-')) {
-    const now = new Date();
-    const expiry = new Date(now.getTime() + 300 * 24 * 3600 * 1000);
+  // 2. Check in-memory PRODUCTS catalog by unique product warrantyCode
+  const matchedProd = PRODUCTS.find(p => String(p.warrantyCode || '').toUpperCase() === code);
+  if (matchedProd) {
     return res.json({
       success: true,
       verified: true,
       data: {
-        serialNumber: serial.toUpperCase(),
-        productName: 'ORAYVE Atelier Luxury Accessory',
-        variantTitle: 'Atelier Handcrafted Edition',
-        materialGrade: 'Grade A1 Atelier Material & Micro-Coated Finish',
+        productId: matchedProd.id,
+        productName: matchedProd.title,
+        category: matchedProd.cat,
+        variantTitle: matchedProd.v?.[0]?.color || matchedProd.design || 'Signature Atelier Edition',
+        serialNumber: matchedProd.warrantyCode,
+        warrantyCode: matchedProd.warrantyCode,
+        materialGrade: matchedProd.title?.includes('Leather') || matchedProd.cat === 'Wallets' || matchedProd.cat === "Men's Belts"
+          ? 'Grade A1 Full-Grain Italian Calfskin Leather'
+          : 'ORAYVE Certified Atelier Craftsmanship',
         artisanSeal: 'SEAL-OBSIDIAN-CERTIFIED',
-        issuedAt: new Date(now.getTime() - 65 * 24 * 3600 * 1000).toISOString(),
-        warrantyUntil: expiry.toISOString(),
         status: 'ACTIVE',
-        warrantyDaysLeft: 300,
+        warrantyDaysLeft: 365,
         isWarrantyValid: true
       }
     });
   }
 
-  res.status(404).json({ success: false, verified: false, message: 'Invalid or unregistered certificate serial number.' });
+  // 3. Check in-memory ORDERS certificates (ORV-YYYY-ORDER-IDX)
+  for (const o of ORDERS) {
+    const cleanNum = (o.id || '').replace(/\D/g, '') || '323081';
+    const items = o.items || [];
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx];
+      const expectedSerial = `ORV-2026-${cleanNum}-${idx + 1}`;
+      if (expectedSerial.toUpperCase() === code) {
+        const prod = PRODUCTS.find(p => p.id === it.pid || p.title === it.title);
+        return res.json({
+          success: true,
+          verified: true,
+          data: {
+            productId: prod?.id || it.pid,
+            productName: it.title,
+            category: it.cat || prod?.cat,
+            variantTitle: it.color || 'Signature Edition',
+            serialNumber: expectedSerial,
+            warrantyCode: prod?.warrantyCode || expectedSerial,
+            materialGrade: 'ORAYVE Certified Atelier Craftsmanship',
+            artisanSeal: 'SEAL-OBSIDIAN-CERTIFIED',
+            status: 'ACTIVE',
+            warrantyDaysLeft: 365,
+            isWarrantyValid: true
+          }
+        });
+      }
+    }
+  }
+
+  res.status(404).json({
+    success: false,
+    verified: false,
+    message: 'Wrong warranty code. No matching ORAYVE product found for this code.'
+  });
 });
 
 // POST /api/certificates/claim-warranty
@@ -2893,59 +3004,105 @@ app.post('/api/certificates/claim-warranty', async (req, res) => {
 // ============================================================================
 // PHASE 3: VISUAL TRANSIT JOURNEY MAP & 1-MINUTE DOORSTEP PICK & SWAP
 // ============================================================================
-app.get('/api/orders/:orderId/transit', (req, res) => {
+app.get('/api/orders/:orderId/transit', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const { orderId } = req.params;
-  const order = ORDERS.find(o => o.id === orderId) || {
-    id: orderId,
-    status: 1,
-    trackingAwb: `BD-2026-${(orderId || '').replace(/\D/g, '') || '323081'}-LX`,
-    courierPartner: 'Blue Dart Luxury Express',
-    transitHub: 'BOM Air Cargo Gateway',
-    addr: { city: 'Bengaluru', pincode: '560001' }
+  let order = ORDERS.find(o => o.id === orderId);
+
+  if (pool) {
+    try {
+      const q = await pool.query(`
+        SELECT order_number as id, order_status as status, shipping_address_snapshot as addr,
+               tracking_awb as "trackingAwb", courier_partner as "courierPartner", transit_hub as "transitHub",
+               delivered_at as "deliveredAt", completed_at as "completedAt"
+        FROM public.orders
+        WHERE order_number = $1
+        LIMIT 1;
+      `, [orderId]);
+      if (q.rows.length > 0) {
+        const r = q.rows[0];
+        let parsedAddr = r.addr;
+        try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
+        order = {
+          ...(order || {}),
+          id: r.id,
+          status: parseInt(r.status) || 0,
+          addr: parsedAddr || order?.addr || { city: 'Bengaluru', pincode: '560001' },
+          trackingAwb: r.trackingAwb || order?.trackingAwb,
+          courierPartner: r.courierPartner || order?.courierPartner,
+          transitHub: r.transitHub || order?.transitHub,
+          deliveredAt: r.deliveredAt,
+          completedAt: r.completedAt
+        };
+      }
+    } catch (e) {
+      console.error('[DB] Transit fetch error:', e.message);
+    }
+  }
+
+  if (!order) {
+    order = {
+      id: orderId,
+      status: 0,
+      trackingAwb: `BD-2026-${(orderId || '').replace(/\D/g, '') || '323081'}-LX`,
+      courierPartner: 'Blue Dart Luxury Express',
+      transitHub: 'BOM Air Cargo Gateway',
+      addr: { city: 'Bengaluru', pincode: '560001' }
+    };
+  }
+
+  const status = parseInt(order.status) || 0;
+  const STATUS_LABELS = {
+    0: 'Order Placed',
+    1: 'Packed at Atelier',
+    2: 'Shipped & Out for Delivery',
+    3: 'Delivered',
+    4: 'Cancellation Requested',
+    5: 'Cancelled · Refund Initiated',
+    6: 'Return Requested',
+    7: 'Return Pickup Scheduled',
+    8: 'Return Refunded',
+    9: 'Replacement Requested',
+    10: 'Replacement Pickup Scheduled',
+    11: 'Replacement Delivered',
+    12: 'Order Completed'
   };
 
-  const status = Number(order.status) || 0;
-  const progressMap = { 0: 20, 1: 50, 2: 80, 3: 100, 4: 20, 5: 30, 6: 25, 7: 60, 8: 100, 9: 60, 10: 75, 11: 100, 12: 100 };
-  const progressPct = progressMap[status] !== undefined ? progressMap[status] : 45;
+  const progressMap = { 0: 20, 1: 45, 2: 80, 3: 100, 4: 50, 5: 100, 6: 35, 7: 70, 8: 100, 9: 40, 10: 75, 11: 100, 12: 100 };
+  const progressPct = progressMap[status] !== undefined ? progressMap[status] : 20;
+  const destCity = order.addr?.city || 'Destination City';
+  const destPin = order.addr?.pincode || order.addr?.pin || '';
 
-  const milestones = [
-    {
-      step: 1,
-      title: 'Atelier Quality QC & Sealed in Velvet Box',
-      location: 'ORAYVE Master Atelier, Mumbai',
-      done: true,
-      timestamp: '2 hours after order'
-    },
-    {
-      step: 2,
-      title: 'Dispatched via Blue Dart Luxury Air Gateway',
-      location: order.transitHub || 'BOM Air Cargo Gateway',
-      done: status >= 1,
-      timestamp: status >= 1 ? 'Next day, 08:30 AM' : 'Pending dispatch'
-    },
-    {
-      step: 3,
-      title: 'Arrived at Regional Luxury Distribution Hub',
-      location: `${order.addr?.city || 'Destination Hub'} Sorting Center`,
-      done: status >= 1,
-      timestamp: status >= 1 ? 'Today, 06:15 AM' : 'Estimated next day'
-    },
-    {
-      step: 4,
-      title: 'White-Glove Courier Out for Doorstep Delivery',
-      location: `${order.addr?.city || 'Local Area'} Route`,
-      done: status >= 2,
-      active: status === 2,
-      timestamp: status >= 2 ? 'Out for Delivery (Rider assigned)' : 'Estimated 10:00 AM - 02:00 PM'
-    },
-    {
-      step: 5,
-      title: 'Doorstep Delivery & Digital Warranty Activated',
-      location: `${order.addr?.city || 'Destination'}, ${order.addr?.pincode || ''}`,
-      done: status >= 3 && status !== 9 && status !== 10,
-      timestamp: status >= 3 ? 'Delivered & Handed to recipient' : 'Expected within 24-48 hrs'
-    }
-  ];
+  let milestones;
+  if (status === 4 || status === 5) {
+    milestones = [
+      { step: 1, title: 'Order Placed & Logged', location: 'ORAYVE Atelier Registry', done: true, timestamp: 'Completed' },
+      { step: 2, title: 'Cancellation Requested by Patron', location: 'Dispatch Intercepted', done: true, timestamp: 'Logged' },
+      { step: 3, title: status === 5 ? 'Refund Initiated / Credited' : 'Cancellation Verification in Progress', location: status === 5 ? 'Aura Wallet / Bank Settlement' : 'Atelier Operations', done: status === 5, active: status === 4, timestamp: status === 5 ? 'Completed' : 'In Progress' }
+    ];
+  } else if (status === 6 || status === 7 || status === 8) {
+    milestones = [
+      { step: 1, title: 'Original Order Delivered', location: `${destCity} ${destPin}`.trim(), done: true, timestamp: 'Completed' },
+      { step: 2, title: 'Return Request Approved', location: 'ORAYVE Concierge', done: true, timestamp: 'Logged' },
+      { step: 3, title: 'Reverse Courier Pickup', location: `${destCity} Doorstep`, done: status >= 7, active: status === 6, timestamp: status >= 7 ? 'Pickup Scheduled' : 'Awaiting Pickup Slot' },
+      { step: 4, title: 'Return QC & Refund Settled', location: 'ORAYVE Master Atelier', done: status === 8, active: status === 7, timestamp: status === 8 ? 'Refund Completed' : 'Pending Pickup & QC' }
+    ];
+  } else if (status === 9 || status === 10 || status === 11) {
+    milestones = [
+      { step: 1, title: 'Original Order Delivered', location: `${destCity} ${destPin}`.trim(), done: true, timestamp: 'Completed' },
+      { step: 2, title: 'Doorstep Replacement Initiated', location: 'ORAYVE Master Atelier', done: true, timestamp: 'Logged' },
+      { step: 3, title: 'Replacement Dispatched & Pickup Assigned', location: `${destCity} Express Hub`, done: status >= 10, active: status === 9, timestamp: status >= 10 ? 'In Transit' : 'Preparing Replacement' },
+      { step: 4, title: 'Replacement Delivered & Swapped', location: `${destCity} ${destPin}`.trim(), done: status === 11, active: status === 10, timestamp: status === 11 ? 'Delivered' : 'Scheduled' }
+    ];
+  } else {
+    milestones = [
+      { step: 1, title: 'Order Placed & Atelier Quality Check', location: 'ORAYVE Master Atelier, Mumbai', done: true, active: status === 0, timestamp: status === 0 ? 'Order confirmed · Preparing velvet box' : 'Completed' },
+      { step: 2, title: 'Packed & Sealed in Velvet Presentation Box', location: order.transitHub || 'BOM Air Cargo Gateway', done: status >= 1, active: status === 1, timestamp: status >= 1 ? 'Packed & Ready for Courier' : 'Pending Packing' },
+      { step: 3, title: 'Shipped via Blue Dart Luxury Express', location: `${destCity} Distribution Hub`, done: status >= 2, active: status === 2, timestamp: status >= 2 ? 'In Transit / Out for Delivery' : 'Awaiting Dispatch' },
+      { step: 4, title: 'White-Glove Courier Out for Doorstep Delivery', location: `${destCity} Local Route`, done: status >= 2, active: status === 2, timestamp: status >= 2 ? 'Out for Delivery' : 'Pending Dispatch' },
+      { step: 5, title: 'Doorstep Delivery & Digital Warranty Activated', location: `${destCity}${destPin ? `, ${destPin}` : ''}`, done: status >= 3, active: status === 3 || status === 12, timestamp: status >= 3 ? 'Delivered & Verified' : 'Expected within 24-48 hrs' }
+    ];
+  }
 
   res.json({
     success: true,
@@ -2954,9 +3111,10 @@ app.get('/api/orders/:orderId/transit', (req, res) => {
       awb: order.trackingAwb || `BD-2026-${(order.id || '').replace(/\D/g, '') || '323081'}-LX`,
       courier: order.courierPartner || 'Blue Dart Luxury Express',
       transitHub: order.transitHub || 'BOM Air Cargo Gateway',
-      city: order.addr?.city || 'Bengaluru',
-      pincode: order.addr?.pincode || '560001',
+      city: destCity,
+      pincode: destPin,
       status,
+      statusLabel: STATUS_LABELS[status] || 'In Progress',
       progressPct,
       eta: 'Tomorrow by 02:00 PM',
       milestones
@@ -3229,9 +3387,12 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
   const pid = 'p' + Date.now();
   const catObj = CATEGORIES.find(c => c.name === cat);
   const hsn = catObj ? catObj.hsn : '71171990';
+  const catCode = cat.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'ORV';
+  const warrantyCode = generateUniqueWarrantyCode(catCode);
 
   const newProd = {
     id: pid,
+    warrantyCode,
     title: title.trim(),
     cat,
     design: (design || 'Classic').trim(),
@@ -3260,10 +3421,10 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
   if (pool) {
     try {
       pool.query(`
-        INSERT INTO public.products (product_id, title, category_name, slug, design_style, hsn_code, imgs, total_units_sold)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 0)
+        INSERT INTO public.products (product_id, title, category_name, slug, design_style, hsn_code, imgs, total_units_sold, warranty_code)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8)
         ON CONFLICT (product_id) DO NOTHING;
-      `, [newProd.id, newProd.title, newProd.cat, newProd.id, newProd.design, newProd.hsn, JSON.stringify(newProd.imgs)]).catch(() => {});
+      `, [newProd.id, newProd.title, newProd.cat, newProd.id, newProd.design, newProd.hsn, JSON.stringify(newProd.imgs), newProd.warrantyCode]).catch(() => {});
 
       for (const v of newProd.v) {
         pool.query(`
@@ -4419,9 +4580,12 @@ async function loadAddressesFromDatabase() {
 async function loadInventoryFromDatabase() {
   if (!pool) return;
   try {
+    await pool.query('ALTER TABLE public.products ADD COLUMN IF NOT EXISTS warranty_code TEXT UNIQUE;').catch(() => {});
+    await pool.query('ALTER TABLE public.authenticity_certificates ADD COLUMN IF NOT EXISTS warranty_code TEXT;').catch(() => {});
+
     // 1. Load any custom products created by admin in public.products
     const qPAll = await pool.query(`
-      SELECT p.product_id, p.title, p.category_name, p.design_style, p.hsn_code, p.imgs, p.total_units_sold, p.rating_avg, p.review_count,
+      SELECT p.product_id, p.title, p.category_name, p.design_style, p.hsn_code, p.imgs, p.total_units_sold, p.rating_avg, p.review_count, p.warranty_code,
              COALESCE(
                json_agg(
                  json_build_object(
@@ -4451,6 +4615,7 @@ async function loadInventoryFromDatabase() {
         } catch {}
         const customProd = {
           id: row.product_id,
+          warrantyCode: row.warranty_code || generateUniqueWarrantyCode(row.category_name || 'ORV', row.product_id),
           title: row.title,
           cat: row.category_name,
           design: row.design_style || 'Classic Signature',
@@ -4483,13 +4648,25 @@ async function loadInventoryFromDatabase() {
     const stockMap = new Map();
     qV.rows.forEach(r => stockMap.set(r.sku, r.stock_quantity));
 
-    const qP = await pool.query('SELECT title, total_units_sold FROM public.products;');
+    const qP = await pool.query('SELECT product_id, title, total_units_sold, warranty_code FROM public.products;');
     const soldMap = new Map();
-    qP.rows.forEach(r => soldMap.set(r.title, r.total_units_sold));
+    const wcMap = new Map();
+    qP.rows.forEach(r => {
+      soldMap.set(r.title, r.total_units_sold);
+      if (r.warranty_code) {
+        wcMap.set(r.product_id, r.warranty_code);
+        USED_WARRANTY_CODES.add(r.warranty_code);
+      }
+    });
 
     for (const p of PRODUCTS) {
       if (soldMap.has(p.title)) {
         p.sold = soldMap.get(p.title);
+      }
+      if (wcMap.has(p.id)) {
+        p.warrantyCode = wcMap.get(p.id);
+      } else if (p.warrantyCode) {
+        pool.query('UPDATE public.products SET warranty_code = $1 WHERE product_id = $2 AND warranty_code IS NULL;', [p.warrantyCode, p.id]).catch(() => {});
       }
       for (const v of p.v) {
         if (stockMap.has(v.sku)) {

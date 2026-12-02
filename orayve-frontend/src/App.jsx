@@ -1364,14 +1364,17 @@ export default function App() {
       }
     } catch {
       const cleanNum = (order.id || '').replace(/\D/g, '') || '323081';
-      const certs = (order.items || [{ title: 'Atelier Luxury Piece', cat: 'Accessories', color: 'Classic', price: 1499 }]).map((it, idx) => ({
-        certificateId: `cert_${cleanNum}_${idx + 1}`,
-        orderId: order.id,
-        orderNumber: order.id,
-        productId: it.pid || `p${idx + 1}`,
-        productName: it.title,
-        variantTitle: it.color || 'Signature Atelier Edition',
-        serialNumber: `ORV-2026-${cleanNum}-${idx + 1}`,
+      const certs = (order.items || [{ title: 'Atelier Luxury Piece', cat: 'Accessories', color: 'Classic', price: 1499 }]).map((it, idx) => {
+        const matchedProd = products.find(p => p.id === it.pid || p.title === it.title);
+        return {
+          certificateId: `cert_${cleanNum}_${idx + 1}`,
+          orderId: order.id,
+          orderNumber: order.id,
+          productId: matchedProd?.id || it.pid || `p${idx + 1}`,
+          productName: it.title,
+          variantTitle: it.color || 'Signature Atelier Edition',
+          serialNumber: `ORV-2026-${cleanNum}-${idx + 1}`,
+          warrantyCode: matchedProd?.warrantyCode || `ORV-2026-${cleanNum}-${idx + 1}`,
         materialGrade: it.title?.includes('Leather') || it.cat === 'Wallets' || it.cat === "Men's Belts"
           ? 'Grade A1 Full-Grain Italian Calfskin Leather'
           : it.cat === 'Chains & Necklaces' || it.cat === 'Rings'
@@ -1383,7 +1386,8 @@ export default function App() {
         issuedAt: new Date(order.at || Date.now()).toISOString(),
         warrantyUntil: new Date(Date.now() + 320 * 24 * 3600 * 1000).toISOString(),
         status: 'ACTIVE'
-      }));
+        };
+      });
       setOrderCertificates(certs);
       setActiveCert(certs[0] || null);
     } finally {
@@ -1438,9 +1442,10 @@ export default function App() {
 
   const openTransitModal = async (order) => {
     setTransitModalOrder(order);
+    setTransitData(null);
     setIsTransitLoading(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/transit`);
+      const res = await fetch(`/api/orders/${order.id}/transit?_t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setTransitData(data.data);
@@ -1451,6 +1456,19 @@ export default function App() {
       setIsTransitLoading(false);
     }
   };
+
+  // Keep Visual Transit Map synchronized immediately when Admin updates order status
+  useEffect(() => {
+    if (!transitModalOrder?.id) return;
+    const latestOrder = orders.find(o => o.id === transitModalOrder.id);
+    if (latestOrder && latestOrder.status !== transitModalOrder.status) {
+      setTransitModalOrder(latestOrder);
+      fetch(`/api/orders/${latestOrder.id}/transit?_t=${Date.now()}`, { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => { if (d.success) setTransitData(d.data); })
+        .catch(() => {});
+    }
+  }, [orders, transitModalOrder?.id, transitModalOrder?.status]);
 
   const handleDoorstepSwapConfirm = async (e) => {
     e?.preventDefault();
@@ -1637,12 +1655,12 @@ export default function App() {
       const wasClosingModal = closingModalViaBackRef.current;
       closingModalViaBackRef.current = false;
 
-      // If user completed an order (on Order Confirmed step 3 or Orders page) and pressed Back, return straight to Home
-      // Do NOT redirect if we are merely closing an in-page modal (e.g. GST Bill) on Order Confirmed step 3
+      // If user is on Order Confirmed (step 3) and presses Back (not closing an in-page modal), return straight to Home
+      // Pressing Back from My Orders will naturally return to Order Confirmed (step 3) first so user can still view the bill
       if (
         !wasClosingModal &&
-        ((prevSnap?.view === 'checkout' && prevSnap?.checkoutStep === 3) ||
-          (prevSnap?.view === 'orders' && (targetView === 'checkout' || orderCompletedFlowRef.current)))
+        prevSnap?.view === 'checkout' &&
+        prevSnap?.checkoutStep === 3
       ) {
         orderCompletedFlowRef.current = false;
         closeAllModals();
@@ -15423,20 +15441,24 @@ export default function App() {
                 {/* Details Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
-                    <span className="text-[10px] text-bone/50 uppercase tracking-wider block font-bold">Cryptographic Serial Number</span>
-                    <div className="flex items-center justify-between">
-                      <b className="font-mono text-gold text-xs">{activeCert.serialNumber}</b>
+                    <span className="text-[10px] text-bone/50 uppercase tracking-wider block font-bold">Product Warranty Code</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <b className="font-mono text-gold text-xs break-all">{activeCert.warrantyCode || activeCert.serialNumber}</b>
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(activeCert.serialNumber);
-                          showToast('Serial number copied');
+                          const codeToCopy = activeCert.warrantyCode || activeCert.serialNumber;
+                          navigator.clipboard.writeText(codeToCopy);
+                          showToast('Warranty code copied');
                         }}
-                        className="text-[10px] bg-white/10 hover:bg-white/20 px-1.5 py-0.5 rounded text-bone cursor-pointer"
+                        className="text-[10px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-bone cursor-pointer shrink-0"
                       >
                         Copy
                       </button>
                     </div>
+                    {activeCert.serialNumber && activeCert.warrantyCode && activeCert.serialNumber !== activeCert.warrantyCode && (
+                      <span className="text-[9px] font-mono text-bone/45 block">Cert Ref: {activeCert.serialNumber}</span>
+                    )}
                   </div>
 
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
@@ -15479,18 +15501,18 @@ export default function App() {
               </div>
             )}
 
-            {/* Serial Number Public Verification Input */}
+            {/* Warranty Code Public Verification Input */}
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2">
               <label className="text-[11px] font-bold text-gold uppercase tracking-wider block">
-                Verify Any ORAYVE Piece by Serial Number
+                Verify Product Warranty Code
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={verifySerialInput}
                   onChange={e => setVerifySerialInput(e.target.value)}
-                  placeholder="e.g. ORV-2026-323081-1"
-                  className="flex-1 bg-black/40 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-mono text-bone focus:outline-none focus:border-gold"
+                  placeholder="Enter warranty code (e.g. ORV-WRT-...)"
+                  className="flex-1 bg-black/40 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-mono text-bone focus:outline-none focus:border-gold uppercase"
                   onKeyDown={e => { if (e.key === 'Enter') handleVerifySerial(verifySerialInput); }}
                 />
                 <button
@@ -15499,19 +15521,30 @@ export default function App() {
                   onClick={() => handleVerifySerial(verifySerialInput)}
                   className="px-4 py-2 rounded-xl bg-white/10 text-bone hover:bg-gold hover:text-ink transition font-bold text-xs cursor-pointer"
                 >
-                  {isVerifyingSerial ? 'Verifying...' : 'Verify Serial'}
+                  {isVerifyingSerial ? 'Verifying...' : 'Verify Code'}
                 </button>
               </div>
 
               {verifySerialResult && (
-                <div className={`p-2.5 rounded-xl text-xs font-medium ${verifySerialResult.verified ? 'bg-emerald-950/70 text-emerald-200 border border-emerald-500/40' : 'bg-rose-950/70 text-rose-200 border border-rose-500/40'}`}>
+                <div className={`p-3 rounded-xl text-xs font-medium space-y-1 ${verifySerialResult.verified ? 'bg-emerald-950/70 text-emerald-200 border border-emerald-500/40' : 'bg-rose-950/70 text-rose-200 border border-rose-500/40'}`}>
                   {verifySerialResult.verified ? (
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span><b>Authenticity Verified:</b> {verifySerialResult.data?.productName} ({verifySerialResult.data?.serialNumber}) · Warranty Status: Active ({verifySerialResult.data?.warrantyDaysLeft || 300} days remaining).</span>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold text-emerald-300">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>OK · Valid ORAYVE Warranty Code</span>
+                      </div>
+                      <div className="text-[11px] text-emerald-100/90 pl-5 space-y-0.5">
+                        <div><b>Product:</b> {verifySerialResult.data?.productName}{verifySerialResult.data?.category ? ` (${verifySerialResult.data.category})` : ''}</div>
+                        <div><b>Edition:</b> {verifySerialResult.data?.variantTitle || 'Signature Edition'} · <b>Code:</b> <span className="font-mono">{verifySerialResult.data?.warrantyCode || verifySerialResult.data?.serialNumber}</span></div>
+                        <div><b>Material:</b> {verifySerialResult.data?.materialGrade}</div>
+                        <div><b>Warranty Status:</b> {verifySerialResult.data?.status || 'ACTIVE'} ({verifySerialResult.data?.warrantyDaysLeft || 365} days remaining)</div>
+                      </div>
                     </div>
                   ) : (
-                    <div>{verifySerialResult.message || 'Serial number not found in registry.'}</div>
+                    <div className="flex items-center gap-1.5 font-bold">
+                      <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <span>Wrong Code: {verifySerialResult.message || 'No matching ORAYVE product found for this warranty code.'}</span>
+                    </div>
                   )}
                 </div>
               )}
@@ -15606,8 +15639,13 @@ export default function App() {
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 text-[10px] font-bold tracking-wider uppercase border border-blue-200">
-                  <Radar className="w-3 h-3" /> Live Blue Dart Luxury Express Tracking
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 text-[10px] font-bold tracking-wider uppercase border border-blue-200">
+                    <Radar className="w-3 h-3" /> Live Blue Dart Luxury Express Tracking
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase tracking-wider border border-amber-300">
+                    Status: {transitData?.statusLabel || STAT[transitModalOrder.status] || 'Order Placed'}
+                  </span>
                 </div>
                 <h3 className="serif text-xl font-bold text-ink">Visual Transit Journey Map</h3>
                 <p className="text-xs text-ink/60">
@@ -15639,28 +15677,32 @@ export default function App() {
 
             {/* Milestones Vertical Timeline */}
             <div className="space-y-3.5 py-1">
-              {(transitData?.milestones || [
-                { step: 1, title: 'Atelier Quality QC & Sealed in Velvet Box', location: 'ORAYVE Master Atelier, Mumbai', done: true, timestamp: 'Completed' },
-                { step: 2, title: 'Dispatched via Blue Dart Luxury Air Gateway', location: 'BOM Air Cargo Gateway', done: true, timestamp: 'In Transit' },
-                { step: 3, title: 'Arrived at Regional Luxury Distribution Hub', location: `${transitModalOrder.addr?.city || 'Local Area'} Sorting Center`, done: transitModalOrder.status >= 1, timestamp: 'Today, 06:15 AM' },
-                { step: 4, title: 'White-Glove Courier Out for Doorstep Delivery', location: 'Local Area Route (Rider Assigned)', done: transitModalOrder.status >= 2, timestamp: 'Est. 10:00 AM - 02:00 PM' },
-                { step: 5, title: 'Doorstep Delivery & Digital Warranty Activated', location: `${transitModalOrder.addr?.city || 'Destination'}`, done: transitModalOrder.status >= 3, timestamp: 'Pending Doorstep Delivery' }
-              ]).map((m, idx) => (
-                <div key={idx} className="flex items-start gap-3 text-xs">
-                  <div className="flex flex-col items-center">
-                    <div className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
-                      m.done ? 'bg-emerald-600 text-white shadow-xs' : 'bg-bone text-ink/40 border border-ink/20'
-                    }`}>
-                      {m.done ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+              {(() => {
+                const st = Number(transitData?.status ?? transitModalOrder.status ?? 0);
+                const list = transitData?.milestones || [
+                  { step: 1, title: 'Order Placed & Atelier Quality Check', location: 'ORAYVE Master Atelier, Mumbai', done: true, active: st === 0, timestamp: st === 0 ? 'Order confirmed' : 'Completed' },
+                  { step: 2, title: 'Packed & Sealed in Velvet Presentation Box', location: 'BOM Air Cargo Gateway', done: st >= 1, active: st === 1, timestamp: st >= 1 ? 'Packed & Ready' : 'Pending Packing' },
+                  { step: 3, title: 'Shipped via Blue Dart Luxury Express', location: `${transitModalOrder.addr?.city || 'Local Area'} Distribution Hub`, done: st >= 2, active: st === 2, timestamp: st >= 2 ? 'In Transit' : 'Awaiting Dispatch' },
+                  { step: 4, title: 'White-Glove Courier Out for Doorstep Delivery', location: `${transitModalOrder.addr?.city || 'Local Area'} Route`, done: st >= 2, active: st === 2, timestamp: st >= 2 ? 'Out for Delivery' : 'Pending Dispatch' },
+                  { step: 5, title: 'Doorstep Delivery & Digital Warranty Activated', location: `${transitModalOrder.addr?.city || 'Destination'}`, done: st >= 3, active: st === 3 || st === 12, timestamp: st >= 3 ? 'Delivered' : 'Pending Doorstep Delivery' }
+                ];
+                return list.map((m, idx) => (
+                  <div key={idx} className="flex items-start gap-3 text-xs">
+                    <div className="flex flex-col items-center">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
+                        m.done ? 'bg-emerald-600 text-white shadow-xs' : m.active ? 'bg-brass text-ink ring-2 ring-brass/40' : 'bg-bone text-ink/40 border border-ink/20'
+                      }`}>
+                        {m.done ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                      </div>
+                      {idx < list.length - 1 && <div className={`w-0.5 h-6 ${m.done ? 'bg-emerald-500' : 'bg-ink/10'}`} />}
                     </div>
-                    {idx < 4 && <div className={`w-0.5 h-6 ${m.done ? 'bg-emerald-500' : 'bg-ink/10'}`} />}
+                    <div className="flex-1 pb-1">
+                      <b className={`block text-xs ${m.done ? 'text-ink font-bold' : m.active ? 'text-brass font-bold' : 'text-ink/50'}`}>{m.title}</b>
+                      <span className="text-[10px] text-ink/60">{m.location} · {m.timestamp}</span>
+                    </div>
                   </div>
-                  <div className="flex-1 pb-1">
-                    <b className={`block text-xs ${m.done ? 'text-ink font-bold' : 'text-ink/50'}`}>{m.title}</b>
-                    <span className="text-[10px] text-ink/60">{m.location} · {m.timestamp}</span>
-                  </div>
-                </div>
-              ))}
+                ));
+              })()}
             </div>
 
             {/* Transit Metadata Card */}
