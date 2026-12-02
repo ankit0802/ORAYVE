@@ -165,6 +165,65 @@ let ADMIN_NOTIFICATIONS = [];
 // 1. PUBLIC STOREFRONT & CATALOG APIS
 // ============================================================================
 
+// Smart Search Scoring & Stemming Helper
+function normalizeSearchStem(word) {
+  const w = (word || '').toLowerCase().trim();
+  if (w.length <= 3) return w;
+  if (w.endsWith('ches') || w.endsWith('shes') || w.endsWith('xes') || w.endsWith('ses')) return w.slice(0, -2);
+  if (w.endsWith('ies') && w.length > 4) return w.slice(0, -3) + 'y';
+  if (w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+  return w;
+}
+
+function scoreProductMatch(p, rawQuery) {
+  const q = (rawQuery || '').trim().toLowerCase();
+  if (!q) return 1;
+  const title = (p.title || '').toLowerCase();
+  const cat = (p.cat || '').toLowerCase();
+  const design = (p.design || '').toLowerCase();
+  const variantText = (p.v || []).map(v => `${v.color || ''} ${v.sku || ''}`).join(' ').toLowerCase();
+  const combined = `${title} ${cat} ${design} ${variantText}`;
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  let totalScore = 0;
+
+  if (title.startsWith(q)) totalScore += 140;
+  else if (title.includes(q)) totalScore += 90;
+  if (cat.startsWith(q)) totalScore += 100;
+  else if (cat.includes(q)) totalScore += 70;
+  if (design.includes(q)) totalScore += 60;
+  if (variantText.includes(q)) totalScore += 35;
+
+  let matchedTokens = 0;
+  for (const tok of tokens) {
+    const stem = normalizeSearchStem(tok);
+    let tokenHit = false;
+    if (title.includes(tok) || (stem.length >= 3 && title.includes(stem))) {
+      totalScore += 50;
+      tokenHit = true;
+    }
+    if (cat.includes(tok) || (stem.length >= 3 && cat.includes(stem))) {
+      totalScore += 40;
+      tokenHit = true;
+    }
+    if (design.includes(tok) || (stem.length >= 3 && design.includes(stem))) {
+      totalScore += 30;
+      tokenHit = true;
+    }
+    if (variantText.includes(tok) || (stem.length >= 3 && variantText.includes(stem))) {
+      totalScore += 20;
+      tokenHit = true;
+    }
+    if (tokenHit) matchedTokens++;
+  }
+
+  // Require all tokens to match if multiple words are entered, unless full query substring matched
+  if (tokens.length > 1 && matchedTokens < tokens.length && !combined.includes(q)) {
+    return 0;
+  }
+  return totalScore;
+}
+
 // GET /api/catalog/categories
 app.get('/api/catalog/categories', (req, res) => {
   const result = CATEGORIES.map(c => ({
@@ -172,6 +231,82 @@ app.get('/api/catalog/categories', (req, res) => {
     count: PRODUCTS.filter(p => p.cat === c.name).length
   }));
   res.json({ success: true, data: result });
+});
+
+// GET /api/catalog/suggest?q=...&limit=8
+app.get('/api/catalog/suggest', (req, res) => {
+  const rawQ = String(req.query.q || '').trim();
+  const limit = Math.min(15, Math.max(1, parseInt(req.query.limit || '8', 10)));
+  if (!rawQ) {
+    return res.json({ success: true, data: { query: '', categories: [], products: [], totalMatches: 0 } });
+  }
+
+  const qLower = rawQ.toLowerCase();
+  const qStem = normalizeSearchStem(qLower);
+
+  const matchingCategories = CATEGORIES.map(c => ({
+    name: c.name,
+    hsn: c.hsn,
+    count: PRODUCTS.filter(p => p.cat === c.name).length
+  }))
+    .filter(c => {
+      const cLower = c.name.toLowerCase();
+      return cLower.includes(qLower) || (qStem.length >= 3 && cLower.includes(qStem));
+    })
+    .slice(0, 4);
+
+  const scored = PRODUCTS
+    .map(p => ({ p, score: scoreProductMatch(p, rawQ) }))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score || (b.p.rate || 0) - (a.p.rate || 0));
+
+  const topProducts = scored.slice(0, limit).map(({ p, score }) => {
+    const firstVar = (p.v && p.v[0]) || {};
+    return {
+      id: p.id,
+      title: p.title,
+      cat: p.cat,
+      design: p.design,
+      rate: p.rate,
+      rev: p.rev,
+      price: firstVar.price || 0,
+      mrp: firstVar.mrp || 0,
+      photo: firstVar.photo || '',
+      color: firstVar.color || '',
+      score
+    };
+  });
+
+  res.json({
+    success: true,
+    data: {
+      query: rawQ,
+      categories: matchingCategories,
+      products: topProducts,
+      totalMatches: scored.length
+    }
+  });
+});
+
+// POST /api/catalog/search-log (Persist real search telemetry to DB)
+app.post('/api/catalog/search-log', async (req, res) => {
+  const query = String(req.body?.query || '').trim().slice(0, 200);
+  const resultsCount = Number(req.body?.resultsCount || 0);
+  const selectedProductId = req.body?.selectedProductId ? String(req.body.selectedProductId).slice(0, 64) : null;
+  const userMobile = req.body?.userMobile ? String(req.body.userMobile).slice(0, 20) : null;
+  if (!query) return res.json({ success: true });
+
+  if (pool) {
+    try {
+      await pool.query(
+        `INSERT INTO public.search_logs (query, results_count, selected_product_id, user_mobile) VALUES ($1, $2, $3, $4)`,
+        [query, resultsCount, selectedProductId, userMobile]
+      );
+    } catch (err) {
+      console.warn('[SearchLog] Insert skip:', err.message);
+    }
+  }
+  res.json({ success: true });
 });
 
 // GET /api/catalog/products
@@ -183,8 +318,11 @@ app.get('/api/catalog/products', (req, res) => {
     list = list.filter(p => p.cat === cat);
   }
   if (q && q.trim()) {
-    const query = q.trim().toLowerCase();
-    list = list.filter(p => (p.title + p.cat + p.design).toLowerCase().includes(query));
+    list = list
+      .map(p => ({ p, score: scoreProductMatch(p, q) }))
+      .filter(x => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map(x => x.p);
   }
   if (color && color !== 'All') {
     list = list.filter(p => p.v.some(v => v.color === color));

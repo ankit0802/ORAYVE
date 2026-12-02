@@ -340,6 +340,15 @@ export async function initDatabase() {
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
 
+      CREATE TABLE IF NOT EXISTS public.search_logs (
+        id BIGSERIAL PRIMARY KEY,
+        query VARCHAR(200) NOT NULL,
+        results_count INT DEFAULT 0,
+        selected_product_id VARCHAR(64),
+        user_mobile VARCHAR(20),
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
       INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
       VALUES 
         ('WELCOME15', 'P', 15, 500, 500, TRUE),

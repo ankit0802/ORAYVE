@@ -702,9 +702,13 @@ export default function App() {
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponInput, setCouponInput] = useState('');
 
-  // Storefront Filtering
+  // Storefront Filtering & Smart Search
   const [selectedCat, setSelectedCat] = useState('All Categories');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [activeSuggestIndex, setActiveSuggestIndex] = useState(-1);
+  const searchContainerRef = useRef(null);
+  const searchResultsRef = useRef(null);
   const [selectedColor, setSelectedColor] = useState('All');
   const [showColorDropdown, setShowColorDropdown] = useState(false);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
@@ -859,6 +863,15 @@ export default function App() {
     } catch {
       return 'analytics';
     }
+  });
+  const [adminSubTopic, setAdminSubTopic] = useState('overview');
+  const [mobileAdminDrawerOpen, setMobileAdminDrawerOpen] = useState(false);
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
+  const [expandedAdminGroups, setExpandedAdminGroups] = useState({
+    analytics: true,
+    users_orders: true,
+    catalog: true,
+    governance: true
   });
   const [adminSearch, setAdminSearch] = useState('');
   const [adminOrderFilter, setAdminOrderFilter] = useState('ALL');
@@ -3985,23 +3998,183 @@ export default function App() {
     return ['In stock', 'text-emerald-700'];
   };
 
+  // Smart Search Scoring & Stemming Helper
+  const normalizeSearchStem = (word) => {
+    const w = (word || '').toLowerCase().trim();
+    if (w.length <= 3) return w;
+    if (w.endsWith('ches') || w.endsWith('shes') || w.endsWith('xes') || w.endsWith('ses')) return w.slice(0, -2);
+    if (w.endsWith('ies') && w.length > 4) return w.slice(0, -3) + 'y';
+    if (w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+    return w;
+  };
+
+  const scoreProductMatch = useCallback((p, rawQuery) => {
+    const q = (rawQuery || '').trim().toLowerCase();
+    if (!q) return 1;
+    const title = (p.title || '').toLowerCase();
+    const cat = (p.cat || '').toLowerCase();
+    const design = (p.design || '').toLowerCase();
+    const variantText = (p.v || []).map(v => `${v.color || ''} ${v.sku || ''}`).join(' ').toLowerCase();
+    const combined = `${title} ${cat} ${design} ${variantText}`;
+
+    const tokens = q.split(/\s+/).filter(Boolean);
+    let score = 0;
+
+    if (title.startsWith(q)) score += 140;
+    else if (title.includes(q)) score += 90;
+    if (cat.startsWith(q)) score += 100;
+    else if (cat.includes(q)) score += 70;
+    if (design.includes(q)) score += 60;
+    if (variantText.includes(q)) score += 35;
+
+    let matchedTokens = 0;
+    for (const tok of tokens) {
+      const stem = normalizeSearchStem(tok);
+      let hit = false;
+      if (title.includes(tok) || (stem.length >= 3 && title.includes(stem))) {
+        score += 50;
+        hit = true;
+      }
+      if (cat.includes(tok) || (stem.length >= 3 && cat.includes(stem))) {
+        score += 40;
+        hit = true;
+      }
+      if (design.includes(tok) || (stem.length >= 3 && design.includes(stem))) {
+        score += 30;
+        hit = true;
+      }
+      if (variantText.includes(tok) || (stem.length >= 3 && variantText.includes(stem))) {
+        score += 20;
+        hit = true;
+      }
+      if (hit) matchedTokens++;
+    }
+
+    if (tokens.length > 1 && matchedTokens < tokens.length && !combined.includes(q)) {
+      return 0;
+    }
+    return score;
+  }, []);
+
+  // Close search autocomplete dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setShowSearchDropdown(false);
+        setActiveSuggestIndex(-1);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
+  }, []);
+
+  // Live Autocomplete Suggestions (Categories + Related Products)
+  const searchSuggestions = useMemo(() => {
+    const raw = searchQuery.trim();
+    if (!raw) return { categories: [], items: [], totalMatches: 0 };
+    const qLower = raw.toLowerCase();
+    const qStem = normalizeSearchStem(qLower);
+
+    const matchedCategories = categories
+      .map(c => ({
+        name: c.name,
+        count: products.filter(p => p.cat === c.name).length
+      }))
+      .filter(c => {
+        const cLower = c.name.toLowerCase();
+        return cLower.includes(qLower) || (qStem.length >= 3 && cLower.includes(qStem));
+      })
+      .slice(0, 4);
+
+    const scored = products
+      .map(p => ({ p, score: scoreProductMatch(p, raw) }))
+      .filter(x => x.score > 0)
+      .sort((a, b) => b.score - a.score || (b.p.rate || 0) - (a.p.rate || 0));
+
+    return {
+      categories: matchedCategories,
+      items: scored.slice(0, 7).map(x => x.p),
+      totalMatches: scored.length
+    };
+  }, [searchQuery, products, categories, scoreProductMatch]);
+
+  // Execute search, log telemetry, switch to store & scroll smoothly to results
+  const executeSearch = (rawQuery) => {
+    const trimmed = (rawQuery !== undefined ? rawQuery : searchQuery).trim();
+    setShowSearchDropdown(false);
+    setActiveSuggestIndex(-1);
+    setOnlyWishlist(false);
+    setSelectedColor('All');
+    if (trimmed) {
+      setSelectedCat('All Categories');
+    }
+    setCurrentPage(1);
+    const wasNotStore = view !== 'store';
+    if (wasNotStore) setView('store');
+
+    if (trimmed) {
+      const matchCount = products.filter(p => scoreProductMatch(p, trimmed) > 0).length;
+      fetch('/api/catalog/search-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: trimmed,
+          resultsCount: matchCount,
+          userMobile: currentUser?.mobile || null
+        })
+      }).catch(() => {});
+    }
+
+    setTimeout(() => {
+      const target = searchResultsRef.current || document.getElementById('search-results-section');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, wasNotStore ? 140 : 40);
+  };
+
+  // Highlight matching characters in dropdown title
+  const renderHighlightedTitle = (title, query) => {
+    const q = (query || '').trim();
+    if (!q) return title;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${escaped})`, 'ig');
+    const parts = String(title).split(regex);
+    return parts.map((part, idx) =>
+      part.toLowerCase() === q.toLowerCase() ? (
+        <mark key={idx} className="bg-amber-200/80 text-ink font-extrabold px-0.5 rounded-xs">
+          {part}
+        </mark>
+      ) : (
+        <span key={idx}>{part}</span>
+      )
+    );
+  };
+
   // Filtered products list
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    let list = products.filter(p => {
-      const matchCat = selectedCat === 'All Categories' || p.cat === selectedCat;
-      const matchQ = !q || (p.title + p.cat + p.design).toLowerCase().includes(q);
-      const matchColor = selectedColor === 'All' || p.v.some(v => v.color === selectedColor);
-      const matchWish = !onlyWishlist || wishlist.includes(p.id);
-      return matchCat && matchQ && matchColor && matchWish;
-    });
+    const q = searchQuery.trim();
+    let list = products
+      .map(p => {
+        const matchCat = selectedCat === 'All Categories' || p.cat === selectedCat;
+        const score = q ? scoreProductMatch(p, q) : 1;
+        const matchColor = selectedColor === 'All' || p.v.some(v => v.color === selectedColor);
+        const matchWish = !onlyWishlist || wishlist.includes(p.id);
+        return { p, score, ok: matchCat && score > 0 && matchColor && matchWish };
+      })
+      .filter(x => x.ok);
 
-    if (sortBy === 'rating') list.sort((a, b) => b.rate - a.rate);
-    if (sortBy === 'asc') list.sort((a, b) => getActiveVariant(a).price - getActiveVariant(b).price);
-    if (sortBy === 'desc') list.sort((a, b) => getActiveVariant(b).price - getActiveVariant(a).price);
+    if (sortBy === 'rating') list.sort((a, b) => b.p.rate - a.p.rate);
+    else if (sortBy === 'asc') list.sort((a, b) => getActiveVariant(a.p).price - getActiveVariant(b.p).price);
+    else if (sortBy === 'desc') list.sort((a, b) => getActiveVariant(b.p).price - getActiveVariant(a.p).price);
+    else if (q) list.sort((a, b) => b.score - a.score || (b.p.rate || 0) - (a.p.rate || 0));
 
-    return list;
-  }, [products, selectedCat, searchQuery, selectedColor, sortBy, onlyWishlist, wishlist, activeVariants]);
+    return list.map(x => x.p);
+  }, [products, selectedCat, searchQuery, selectedColor, sortBy, onlyWishlist, wishlist, activeVariants, scoreProductMatch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const displayedProducts = filteredProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -4026,7 +4199,7 @@ export default function App() {
   }, [products, selectedCat]);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-bone text-ink font-sans flex flex-col selection:bg-brass selection:text-ink">
+    <div className="min-h-screen w-full overflow-x-clip bg-bone text-ink font-sans flex flex-col selection:bg-brass selection:text-ink">
       
       {/* ==================================================================== */}
       {/* HEADER                                                               */}
@@ -4068,48 +4241,35 @@ export default function App() {
 
             {adminLoggedIn ? (
               <>
-                {/* Quick Admin Navigation Tabs (Desktop) */}
-                <div className="hidden lg:flex items-center gap-1.5 text-xs font-bold">
-                  {[
-                    ['analytics', 'Analytics'],
-                    ['orders', `Orders (${orders.length})`],
-                    ['products', 'Products'],
-                    ['categories', 'Categories'],
-                    ['users', `Users (${users.length})`],
-                    ['wallets', 'Wallets'],
-                    ['coupons', 'Coupons'],
-                    ['notifications', `🔔 Notifications (${adminNotifications.length})`],
-                    ...(adminRole === 'SUPER_ADMIN' ? [
-                      ['feedbacks', `📢 Feedbacks (${adminFeedbacks.length})`],
-                      ['staff', '🛡️ Admins']
-                    ] : [])
-                  ].map(([tab, label]) => (
-                    <button
-                      key={tab}
-                      onClick={() => {
-                        setView('admin');
-                        setAdminTab(tab);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={`px-3 py-1.5 rounded-lg transition ${
-                        view === 'admin' && adminTab === tab
-                          ? 'bg-brass text-ink shadow'
-                          : 'text-bone/70 hover:text-bone hover:bg-white/10'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                {/* Admin Header Quick Context Pill (Desktop) */}
+                <div className="hidden lg:flex items-center gap-2 text-xs text-bone/75 font-medium">
+                  <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Live Management Console</span>
+                  </span>
                 </div>
 
                 {/* Admin Right Controls */}
                 <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs font-semibold shrink-0">
+                  {/* Mobile Left Sections Drawer Trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setMobileAdminDrawerOpen(true)}
+                    aria-label="Open admin sections menu"
+                    className="md:hidden flex items-center gap-1 px-2 py-1 rounded-full bg-brass text-ink font-extrabold text-[10px] shadow-sm cursor-pointer shrink-0 active:scale-95"
+                  >
+                    <span>☰</span>
+                    <span>Menu</span>
+                  </button>
+
                   {/* Real-time Data Sync Status Pill */}
                   <button
                     onClick={() => {
                       refreshLiveOrders();
                       refreshLiveProducts();
                       refreshLiveUsers();
+                      refreshLiveNotifications();
+                      refreshStaffList();
                       updateSyncTimestamp();
                       showToast('Database refreshed');
                     }}
@@ -4163,6 +4323,18 @@ export default function App() {
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Neon DB Connected
                             </p>
                           </div>
+
+                          <button
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setView('admin');
+                              setMobileAdminDrawerOpen(true);
+                            }}
+                            className="md:hidden w-full text-left px-4 py-2.5 text-xs font-extrabold text-ink bg-amber-50/70 hover:bg-amber-100 flex items-center justify-between border-b border-ink/10"
+                          >
+                            <span>☰ Open Sections &amp; Topics Tree</span>
+                            <span className="text-brass">→</span>
+                          </button>
 
                           <button
                             onClick={() => {
@@ -4631,18 +4803,214 @@ export default function App() {
               </div>
             </div>
 
-            {/* Search bar — Below mobile action buttons, centered on desktop */}
-            <input
-              id="q"
-              value={searchQuery}
-              onChange={e => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-                if (view !== 'store') setView('store');
+            {/* Search bar with Small Search Button & Live Related Items Dropdown */}
+            <form
+              ref={searchContainerRef}
+              onSubmit={e => {
+                e.preventDefault();
+                if (activeSuggestIndex >= 0 && searchSuggestions.items[activeSuggestIndex]) {
+                  const picked = searchSuggestions.items[activeSuggestIndex];
+                  setShowSearchDropdown(false);
+                  setActiveSuggestIndex(-1);
+                  fetch('/api/catalog/search-log', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      query: searchQuery.trim(),
+                      resultsCount: searchSuggestions.totalMatches,
+                      selectedProductId: picked.id,
+                      userMobile: currentUser?.mobile || null
+                    })
+                  }).catch(() => {});
+                  openProduct(picked.id, 'store');
+                  return;
+                }
+                executeSearch(searchQuery);
               }}
-              placeholder="Search 260 wallets, watches, shoes, ties, rings..."
-              className="header-search w-full sm:w-auto sm:flex-1 sm:max-w-md !bg-white/10 !border-brass/40 !rounded-full !px-4 py-2 text-bone placeholder-bone/50 focus:outline-none focus:ring-1 focus:ring-gold text-xs sm:text-sm mt-0.5 sm:mt-0"
-            />
+              className="relative w-full sm:w-auto sm:flex-1 sm:max-w-md mt-0.5 sm:mt-0 z-40"
+            >
+              <div className="relative flex items-center w-full">
+                <input
+                  id="q"
+                  type="text"
+                  autoComplete="off"
+                  value={searchQuery}
+                  onFocus={() => {
+                    if (searchQuery.trim().length > 0) setShowSearchDropdown(true);
+                  }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    setCurrentPage(1);
+                    setActiveSuggestIndex(-1);
+                    setShowSearchDropdown(val.trim().length > 0);
+                    if (val.trim() && selectedCat !== 'All Categories') {
+                      setSelectedCat('All Categories');
+                    }
+                    if (view !== 'store') setView('store');
+                  }}
+                  onKeyDown={e => {
+                    if (!showSearchDropdown || !searchSuggestions.items.length) return;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setActiveSuggestIndex(prev => Math.min(searchSuggestions.items.length - 1, prev + 1));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setActiveSuggestIndex(prev => Math.max(-1, prev - 1));
+                    } else if (e.key === 'Escape') {
+                      setShowSearchDropdown(false);
+                      setActiveSuggestIndex(-1);
+                    }
+                  }}
+                  placeholder="Search 260 wallets, socks, watches, belts..."
+                  className="header-search w-full !bg-white/10 !border-brass/40 !rounded-full !pl-4 py-2 text-bone placeholder-bone/50 focus:outline-none focus:ring-1 focus:ring-gold text-xs sm:text-sm"
+                />
+
+                {/* Right-Aligned Clear & Small Search Button */}
+                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setShowSearchDropdown(false);
+                        setActiveSuggestIndex(-1);
+                        setCurrentPage(1);
+                      }}
+                      aria-label="Clear search"
+                      title="Clear search"
+                      className="w-6 h-6 rounded-full text-bone/70 hover:text-bone hover:bg-white/15 flex items-center justify-center text-xs transition cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    aria-label="Search"
+                    title="Search products"
+                    className="px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-r from-brass to-gold text-ink hover:brightness-110 active:scale-95 transition flex items-center gap-1 text-[11px] font-bold shadow-sm cursor-pointer shrink-0"
+                  >
+                    <span>🔍</span>
+                    <span className="hidden xs:inline">Search</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Related Items Autocomplete Dropdown */}
+              {showSearchDropdown && searchQuery.trim().length > 0 && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white text-ink rounded-2xl shadow-2xl border border-brass/50 overflow-hidden max-h-[68vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+                  {/* Dropdown Header */}
+                  <div className="px-3.5 py-2 bg-bone/70 border-b border-ink/10 flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-ink/80 truncate">
+                      Related items for <span className="text-brass font-extrabold">"{searchQuery.trim()}"</span>
+                    </span>
+                    <span className="text-[10px] font-mono font-bold bg-ink/10 text-ink px-2 py-0.5 rounded-full shrink-0">
+                      {searchSuggestions.totalMatches} match{searchSuggestions.totalMatches === 1 ? '' : 'es'}
+                    </span>
+                  </div>
+
+                  {/* Scrollable Suggestions Body */}
+                  <div className="overflow-y-auto divide-y divide-ink/5">
+                    {/* Matching Categories */}
+                    {searchSuggestions.categories.length > 0 && (
+                      <div className="p-2.5 bg-amber-50/40 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink/50 mr-1">Collections:</span>
+                        {searchSuggestions.categories.map(cat => (
+                          <button
+                            key={cat.name}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCat(cat.name);
+                              setSearchQuery('');
+                              setShowSearchDropdown(false);
+                              setCurrentPage(1);
+                              if (view !== 'store') setView('store');
+                              setTimeout(() => {
+                                const target = searchResultsRef.current || document.getElementById('search-results-section');
+                                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                              }, 60);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-white border border-brass/40 hover:bg-brass hover:text-ink text-[11px] font-bold text-ink flex items-center gap-1 shadow-2xs transition cursor-pointer"
+                          >
+                            <span>🏷️</span>
+                            <span>{cat.name}</span>
+                            <span className="text-[10px] text-ink/50">({cat.count})</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Related Products List */}
+                    {searchSuggestions.items.length > 0 ? (
+                      searchSuggestions.items.map((prod, idx) => {
+                        const firstVar = getActiveVariant(prod);
+                        const isHighlighted = idx === activeSuggestIndex;
+                        return (
+                          <button
+                            key={prod.id}
+                            type="button"
+                            onMouseEnter={() => setActiveSuggestIndex(idx)}
+                            onClick={() => {
+                              setShowSearchDropdown(false);
+                              setActiveSuggestIndex(-1);
+                              fetch('/api/catalog/search-log', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  query: searchQuery.trim(),
+                                  resultsCount: searchSuggestions.totalMatches,
+                                  selectedProductId: prod.id,
+                                  userMobile: currentUser?.mobile || null
+                                })
+                              }).catch(() => {});
+                              openProduct(prod.id, 'store');
+                            }}
+                            className={`w-full text-left px-3 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                              isHighlighted ? 'bg-amber-50' : 'hover:bg-bone/70'
+                            }`}
+                          >
+                            <img
+                              src={imgUrl(firstVar)}
+                              alt={prod.title}
+                              onError={e => { e.currentTarget.src = FB; }}
+                              className="w-10 h-10 rounded-lg object-cover border border-ink/10 shrink-0 bg-bone"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-ink truncate">
+                                {renderHighlightedTitle(prod.title, searchQuery)}
+                              </p>
+                              <p className="text-[10px] text-ink/60 truncate">
+                                {prod.cat} · {prod.design} · ★ {prod.rate}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="text-xs font-extrabold text-ink block">{inr(firstVar.price)}</span>
+                              <span className="text-[10px] text-brass font-bold">View →</span>
+                            </div>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <div className="p-4 text-center text-xs text-ink/60">
+                        No items closely match "{searchQuery.trim()}". Try searching wallets, socks, belts, watches, or rings.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dropdown Footer Action */}
+                  {searchSuggestions.totalMatches > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => executeSearch(searchQuery)}
+                      className="w-full px-3.5 py-2.5 bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold flex items-center justify-between transition cursor-pointer border-t border-ink/10 shrink-0"
+                    >
+                      <span>🔍 View all {searchSuggestions.totalMatches} results for "{searchQuery.trim()}"</span>
+                      <span>↓</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </form>
 
             {/* Header Action Buttons (Desktop Only) */}
             <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 text-xs font-semibold justify-end ml-auto">
@@ -5238,13 +5606,40 @@ export default function App() {
           </div>
 
           {/* Product Grid Header & Controls */}
-          <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <section
+            id="search-results-section"
+            ref={searchResultsRef}
+            className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 scroll-mt-32 sm:scroll-mt-24"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-ink/10">
-              <div>
-                <h2 className="serif text-lg font-bold">
-                  {onlyWishlist ? 'Your Wishlist' : selectedCat}
-                </h2>
-                <p className="text-xs text-ink/60">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="serif text-lg sm:text-xl font-bold text-ink">
+                    {searchQuery.trim() ? (
+                      <>
+                        Search results of <span className="text-brass">"{searchQuery.trim()}"</span>
+                      </>
+                    ) : onlyWishlist ? (
+                      'Your Wishlist'
+                    ) : (
+                      selectedCat
+                    )}
+                  </h2>
+                  {searchQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setShowSearchDropdown(false);
+                        setCurrentPage(1);
+                      }}
+                      className="px-2.5 py-0.5 rounded-full bg-ink/10 hover:bg-ink hover:text-bone text-[11px] font-bold transition cursor-pointer"
+                    >
+                      ✕ Clear
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs text-ink/60 mt-0.5">
                   {filteredProducts.length
                     ? `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filteredProducts.length)} of ${filteredProducts.length} products`
                     : '0 products found'}
@@ -7969,31 +8364,219 @@ export default function App() {
                 )}
               </div>
             </div>
-          ) : (
-            <div>
-              {/* Admin Nav Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
-                <div>
-                  <h1 className="serif text-xl sm:text-3xl font-bold flex flex-wrap items-center gap-2 sm:gap-3">
-                    Admin Console
-                    <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse"></span> Neon DB Live
-                    </span>
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider ${
-                      adminRole === 'SUPER_ADMIN' ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
-                    }`}>
-                      <span>{adminRole === 'SUPER_ADMIN' ? '👑' : '👁️'}</span>
-                      <span>{adminRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Staff Viewer'}</span>
-                    </span>
-                  </h1>
-                  <p className="text-[11px] sm:text-xs text-ink/60 mt-0.5 sm:mt-1">
-                    Logged in as <b className="text-ink">{adminName}</b> ({adminRole === 'SUPER_ADMIN' ? 'Master Authority' : 'Restricted Read-Only Access'})
-                  </p>
+          ) : (() => {
+            const lowStockCount = products.flatMap(p => (p.v || []).filter(v => (v.stock || 0) <= 10)).length;
+            const issueOrdersCount = orders.filter(o => [4, 5, 6, 7, 8, 9, 10, 11].includes(o.status)).length;
+            const adminNavGroups = [
+              {
+                id: 'analytics',
+                title: 'Analytics & Insights',
+                icon: '📊',
+                items: [
+                  { key: 'analytics:overview', tab: 'analytics', sub: 'overview', icon: '📈', label: 'Business Overview', desc: 'Revenue KPIs & categories' },
+                  { key: 'analytics:stock-alerts', tab: 'analytics', sub: 'stock-alerts', icon: '⚠️', label: 'Low Stock Alerts', desc: 'SKUs ≤ 10 units left', badge: lowStockCount, alert: lowStockCount > 0 },
+                  ...(adminRole === 'SUPER_ADMIN' ? [
+                    { key: 'feedbacks:reviews', tab: 'feedbacks', sub: 'reviews', icon: '📢', label: 'Guestbook Feedbacks', desc: 'Ratings & customer voice', badge: adminFeedbacks.length },
+                    { key: 'feedbacks:visitors', tab: 'feedbacks', sub: 'visitors', icon: '🌐', label: 'Live Visitor Traffic', desc: 'Active patron footfall', badge: visitorCount.live || 1 }
+                  ] : [])
+                ]
+              },
+              {
+                id: 'users_orders',
+                title: 'Users & Orders',
+                icon: '👥',
+                items: [
+                  { key: 'users:directory', tab: 'users', sub: 'directory', icon: '👤', label: 'User Details', desc: 'Profiles, ban & directory', badge: users.length },
+                  { key: 'orders:ALL', tab: 'orders', sub: 'ALL', icon: '📦', label: 'Orders', desc: 'All live orders & invoices', badge: orders.length },
+                  { key: 'orders:ISSUES', tab: 'orders', sub: 'ISSUES', icon: '🔄', label: 'Returns & Cancels', desc: 'Swaps, returns & refunds', badge: issueOrdersCount, alert: issueOrdersCount > 0 },
+                  { key: 'wallets:balances', tab: 'wallets', sub: 'balances', icon: '💳', label: 'Aura Wallets', desc: 'User points & VIP tiers' }
+                ]
+              },
+              {
+                id: 'catalog',
+                title: 'Catalog & Offers',
+                icon: '🏷️',
+                items: [
+                  { key: 'products:list', tab: 'products', sub: 'list', icon: '🛍️', label: 'All Products', desc: 'Inventory, pricing & SKUs', badge: products.length },
+                  { key: 'products:new', tab: 'products', sub: 'new', icon: '➕', label: 'Add New Product', desc: 'Create luxury product' },
+                  { key: 'categories:list', tab: 'categories', sub: 'list', icon: '🗂️', label: 'Categories & HSN', desc: 'Collections & GST codes', badge: categories.length },
+                  { key: 'coupons:list', tab: 'coupons', sub: 'list', icon: '🎟️', label: 'Discount Coupons', desc: 'Promo vouchers & rules', badge: coupons.filter(c => c.on).length }
+                ]
+              },
+              {
+                id: 'governance',
+                title: 'Audit & Governance',
+                icon: '🛡️',
+                items: [
+                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: '🔔', label: 'Notifications & Logs', desc: 'Settlements & purge feed', badge: adminNotifications.length },
+                  ...(adminRole === 'SUPER_ADMIN' ? [
+                    { key: 'staff:roles', tab: 'staff', sub: 'roles', icon: '👑', label: 'Admins & Staff Roles', desc: 'Access control & passwords', badge: staffList.length }
+                  ] : [])
+                ]
+              }
+            ];
+
+            const isTopicActive = (item) => {
+              if (adminTab !== item.tab) return false;
+              if (item.tab === 'orders') {
+                return (item.sub === 'ISSUES' && adminOrderFilter === 'ISSUES') || (item.sub === 'ALL' && adminOrderFilter !== 'ISSUES');
+              }
+              if (item.tab === 'products') {
+                return (item.sub === 'new' && Boolean(editingProduct?.isNew)) || (item.sub === 'list' && !editingProduct?.isNew);
+              }
+              if (item.tab === 'analytics') {
+                return (item.sub === 'stock-alerts' && adminSubTopic === 'stock-alerts') || (item.sub === 'overview' && adminSubTopic !== 'stock-alerts');
+              }
+              if (item.tab === 'feedbacks') {
+                return (item.sub === 'visitors' && adminSubTopic === 'visitors') || (item.sub === 'reviews' && adminSubTopic !== 'visitors');
+              }
+              return true;
+            };
+
+            const selectAdminTopic = (item) => {
+              if (view !== 'admin') setView('admin');
+              setAdminTab(item.tab);
+              setAdminSubTopic(item.sub);
+              if (item.tab === 'orders') {
+                setAdminOrderFilter(item.sub === 'ISSUES' ? 'ISSUES' : 'ALL');
+              } else if (item.tab === 'products') {
+                if (item.sub === 'new') {
+                  openNewProductModal();
+                } else {
+                  setEditingProduct(null);
+                }
+              }
+              setMobileAdminDrawerOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            let activeGroupObj = adminNavGroups[0];
+            let activeTopicObj = adminNavGroups[0].items[0];
+            for (const grp of adminNavGroups) {
+              const found = grp.items.find(isTopicActive);
+              if (found) {
+                activeGroupObj = grp;
+                activeTopicObj = found;
+                break;
+              }
+            }
+
+            const renderSidebarMenu = (compact = false, isMobileDrawer = false) => (
+              <div className="bg-white rounded-2xl border border-ink/10 shadow-md overflow-hidden flex flex-col">
+                {/* Sidebar Header */}
+                <div className="bg-ink text-bone px-3.5 py-3 flex items-center justify-between gap-2 border-b border-gold/20">
+                  {!compact && (
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-gold truncate">
+                          {adminRole === 'SUPER_ADMIN' ? 'Master Console' : 'Staff Console'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-bone truncate mt-0.5">{adminName || 'Administrator'}</p>
+                    </div>
+                  )}
+                  {isMobileDrawer ? (
+                    <button
+                      type="button"
+                      onClick={() => setMobileAdminDrawerOpen(false)}
+                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-bone flex items-center justify-center text-sm font-bold cursor-pointer shrink-0"
+                      aria-label="Close sections drawer"
+                    >
+                      ✕
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setDesktopSidebarCollapsed(prev => !prev)}
+                      title={compact ? 'Expand Navigation Sidebar' : 'Collapse Navigation Sidebar'}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-brass hover:text-ink text-bone flex items-center justify-center text-xs font-bold cursor-pointer shrink-0 mx-auto md:mx-0 transition"
+                    >
+                      {compact ? '»' : '«'}
+                    </button>
+                  )}
                 </div>
 
-                {/* Horizontal Scrollable Tabs Container for Mobile & Tablet */}
-                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 pt-0.5 scrollbar-none w-full md:w-auto overscroll-x-contain -mx-1 px-1 sm:mx-0 sm:px-0">
+                {/* Hierarchical Sections & Topics List */}
+                <div className="p-2.5 space-y-3 overflow-y-auto max-h-[calc(100vh-11rem)]">
+                  {adminNavGroups.map(group => {
+                    const isOpen = expandedAdminGroups[group.id] !== false;
+                    return (
+                      <div key={group.id} className="space-y-1">
+                        {!compact ? (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedAdminGroups(prev => ({ ...prev, [group.id]: !isOpen }))}
+                            className="w-full px-2 py-1 flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-brass hover:text-ink transition cursor-pointer rounded-lg hover:bg-bone/60"
+                          >
+                            <span className="flex items-center gap-1.5 truncate">
+                              <span>{group.icon}</span>
+                              <span>{group.title}</span>
+                            </span>
+                            <span className="text-[9px] text-ink/40">{isOpen ? '▾' : '▸'}</span>
+                          </button>
+                        ) : (
+                          <div className="text-center text-[10px] text-ink/40 py-0.5 border-t border-ink/5 first:border-t-0" title={group.title}>
+                            {group.icon}
+                          </div>
+                        )}
+
+                        {(isOpen || compact) && (
+                          <div className="space-y-1">
+                            {group.items.map(item => {
+                              const active = isTopicActive(item);
+                              return (
+                                <button
+                                  key={item.key}
+                                  type="button"
+                                  onClick={() => selectAdminTopic(item)}
+                                  title={compact ? `${group.title}: ${item.label}` : item.desc}
+                                  className={`w-full text-left rounded-xl transition-all duration-150 cursor-pointer flex items-center ${
+                                    compact ? 'justify-center p-2.5' : 'justify-between px-2.5 py-2 gap-2'
+                                  } ${
+                                    active
+                                      ? 'bg-ink text-bone shadow-sm border-l-4 border-gold'
+                                      : 'text-ink/80 hover:bg-bone hover:text-ink border-l-4 border-transparent'
+                                  }`}
+                                >
+                                  <div className={`flex items-center ${compact ? '' : 'gap-2.5 min-w-0'}`}>
+                                    <span className={`text-sm shrink-0 ${active ? 'scale-110' : ''}`}>{item.icon}</span>
+                                    {!compact && (
+                                      <div className="min-w-0">
+                                        <span className={`text-xs block truncate ${active ? 'font-bold text-bone' : 'font-semibold text-ink'}`}>
+                                          {item.label}
+                                        </span>
+                                        <span className={`text-[10px] block truncate ${active ? 'text-bone/60' : 'text-ink/45'}`}>
+                                          {item.desc}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  {!compact && item.badge !== undefined && (
+                                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                      active
+                                        ? 'bg-gold text-ink'
+                                        : item.alert
+                                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                        : 'bg-bone text-ink/70'
+                                    }`}>
+                                      {item.badge}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Sidebar Footer Actions */}
+                <div className="p-2.5 border-t border-ink/10 bg-bone/40 space-y-1.5">
                   <button
+                    type="button"
                     onClick={() => {
                       refreshLiveOrders();
                       refreshLiveProducts();
@@ -8003,48 +8586,123 @@ export default function App() {
                       updateSyncTimestamp();
                       showToast('Database synchronized');
                     }}
-                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white border border-ink/15 text-xs font-bold hover:bg-bone transition flex items-center gap-1 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Sync latest records from Neon DB"
+                    className={`w-full py-2 rounded-xl bg-white border border-ink/15 hover:border-brass text-xs font-bold text-ink flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs ${compact ? 'px-1' : 'px-3'}`}
+                    title="Sync latest Neon DB data"
                   >
-                    <span>🔄</span> <span className="hidden xs:inline">Sync DB</span>
+                    <span>🔄</span>
+                    {!compact && <span>Sync Live DB</span>}
                   </button>
-                  {[
-                    ['analytics', '📊 Analytics'],
-                    ['orders', `📦 Orders (${orders.length})`],
-                    ['products', `🏷️ Products (${products.length})`],
-                    ['categories', `🗂️ Categories (${categories.length})`],
-                    ['users', `👥 Customers (${users.length})`],
-                    ['wallets', '💳 Wallets'],
-                    ['coupons', '🎟️ Coupons'],
-                    ['notifications', `🔔 Logs (${adminNotifications.length})`],
-                    ...(adminRole === 'SUPER_ADMIN' ? [
-                      ['feedbacks', `📢 Feedbacks (${adminFeedbacks.length})`],
-                      ['staff', '🛡️ Admins']
-                    ] : [])
-                  ].map(([tab, label]) => (
-                    <button
-                      key={tab}
-                      onClick={() => {
-                        setAdminTab(tab);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1 ${
-                        adminTab === tab
-                          ? 'bg-ink text-bone shadow-md ring-2 ring-gold/60 scale-[1.02]'
-                          : 'bg-white text-ink/80 border border-ink/15 hover:bg-bone hover:border-gold/40'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
                   <button
+                    type="button"
                     onClick={handleAdminLogout}
-                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 whitespace-nowrap shrink-0 cursor-pointer"
+                    className={`w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 flex items-center justify-center gap-1.5 transition cursor-pointer ${compact ? 'px-1' : 'px-3'}`}
+                    title="Sign out Admin"
                   >
-                    <span>⎋</span> <span className="hidden xs:inline">Sign out</span>
+                    <span>⎋</span>
+                    {!compact && <span>Sign out Admin</span>}
                   </button>
                 </div>
               </div>
+            );
+
+            return (
+            <div className="w-full flex flex-col md:flex-row gap-4 lg:gap-6 items-start">
+              {/* Mobile Slide-Over Left Sections Drawer */}
+              {mobileAdminDrawerOpen && (
+                <div className="fixed inset-0 z-50 md:hidden flex">
+                  <div
+                    className="fixed inset-0 bg-ink/60 backdrop-blur-xs"
+                    onClick={() => setMobileAdminDrawerOpen(false)}
+                  />
+                  <div className="relative z-10 w-[84vw] max-w-[300px] h-full bg-bone p-2.5 overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-200">
+                    {renderSidebarMenu(false, true)}
+                  </div>
+                </div>
+              )}
+
+              {/* Desktop / Tablet Persistent Left-Hand Navigation Tree */}
+              <aside className={`hidden md:block shrink-0 md:sticky md:top-16 transition-all duration-200 ${desktopSidebarCollapsed ? 'w-16' : 'w-64 lg:w-72'}`}>
+                {renderSidebarMenu(desktopSidebarCollapsed, false)}
+              </aside>
+
+              {/* Right-Hand Full-Space Active Workspace */}
+              <div className="flex-1 min-w-0 w-full space-y-4">
+                {/* Mobile Section Switcher & Context Bar */}
+                <div className="md:hidden bg-white p-3 rounded-2xl border border-ink/10 shadow-xs space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMobileAdminDrawerOpen(true)}
+                      className="px-3 py-2 rounded-xl bg-ink text-bone border border-gold/40 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer active:scale-95 shrink-0"
+                    >
+                      <span className="text-gold">☰</span>
+                      <span>Sections &amp; Topics</span>
+                    </button>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> DB Live
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          refreshLiveOrders();
+                          refreshLiveProducts();
+                          refreshLiveUsers();
+                          refreshLiveNotifications();
+                          refreshStaffList();
+                          updateSyncTimestamp();
+                          showToast('Database synchronized');
+                        }}
+                        className="w-8 h-8 rounded-xl bg-bone border border-ink/15 flex items-center justify-center text-xs cursor-pointer shrink-0"
+                        title="Sync DB"
+                      >
+                        🔄
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-ink/10 text-xs">
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase tracking-wider font-extrabold text-brass block truncate">
+                        {activeGroupObj.icon} {activeGroupObj.title}
+                      </span>
+                      <b className="serif text-base text-ink flex items-center gap-1.5 truncate">
+                        <span>{activeTopicObj.icon}</span>
+                        <span className="truncate">{activeTopicObj.label}</span>
+                      </b>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
+                      adminRole === 'SUPER_ADMIN' ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
+                    }`}>
+                      {adminRole === 'SUPER_ADMIN' ? '👑 Super' : '👁️ Staff'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Desktop / Tablet Clean Right Workspace Breadcrumb Header */}
+                <div className="hidden md:flex items-center justify-between gap-4 bg-white px-5 py-3.5 rounded-2xl border border-ink/10 shadow-xs">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-[11px] font-bold text-ink/50 uppercase tracking-wider">
+                      <span>{activeGroupObj.icon} {activeGroupObj.title}</span>
+                      <span>›</span>
+                      <span className="text-brass font-extrabold">{activeTopicObj.label}</span>
+                    </div>
+                    <h1 className="serif text-2xl font-bold text-ink flex items-center gap-2.5 mt-0.5">
+                      <span>{activeTopicObj.icon}</span>
+                      <span>{activeTopicObj.label}</span>
+                    </h1>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Neon DB Live
+                    </span>
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                      adminRole === 'SUPER_ADMIN' ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
+                    }`}>
+                      <span>{adminRole === 'SUPER_ADMIN' ? '👑' : '👁️'}</span>
+                      <span>{adminRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Staff Viewer'}</span>
+                    </span>
+                  </div>
+                </div>
 
               {/* Tab 1: Analytics */}
               {adminTab === 'analytics' && (() => {
@@ -8075,6 +8733,39 @@ export default function App() {
 
                 return (
                   <div className="space-y-4 sm:space-y-6">
+                    {adminSubTopic === 'stock-alerts' && (
+                      <div className="bg-white p-4 sm:p-5 rounded-2xl border-2 border-amber-400/70 shadow-md">
+                        <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                          <div>
+                            <h3 className="serif text-lg font-bold text-ink flex items-center gap-2">
+                              <span>⚠️</span> Real-time Low Stock &amp; Inventory Alerts
+                            </h3>
+                            <p className="text-xs text-ink/60">Variants with 10 or fewer units remaining in stock</p>
+                          </div>
+                          <span className="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-full font-bold">
+                            {lowStockList.length} SKUs Alert · {outOfStockList.length} Out of Stock
+                          </span>
+                        </div>
+                        {lowStockList.length > 0 ? (
+                          <div className="divide-y divide-ink/5 max-h-96 overflow-y-auto pr-1">
+                            {lowStockList.map(({ p, v }) => (
+                              <div key={'top-' + (v.sku || (p.id + v.color))} className="py-2.5 flex justify-between items-center gap-3 text-xs">
+                                <div className="min-w-0">
+                                  <span className="font-semibold block truncate">{p.title}</span>
+                                  <span className="text-ink/60 text-[11px]">{p.cat} · {v.color} · SKU: {v.sku}</span>
+                                </div>
+                                <span className={`px-2.5 py-1 rounded-lg font-bold text-[11px] shrink-0 ${v.stock === 0 ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
+                                  {v.stock === 0 ? 'OUT OF STOCK' : `${v.stock} left`}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-ink/60 py-6 text-center">All product variants healthy (stock &gt; 10).</p>
+                        )}
+                      </div>
+                    )}
+
                     {/* KPI Cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                       {[
@@ -8164,7 +8855,11 @@ export default function App() {
               {/* Tab 2: Orders */}
               {adminTab === 'orders' && (() => {
                 const filteredOrders = orders.filter(o => {
-                  if (adminOrderFilter !== 'ALL' && o.status !== parseInt(adminOrderFilter)) return false;
+                  if (adminOrderFilter === 'ISSUES') {
+                    if (![4, 5, 6, 7, 8, 9, 10, 11].includes(o.status)) return false;
+                  } else if (adminOrderFilter !== 'ALL' && o.status !== parseInt(adminOrderFilter)) {
+                    return false;
+                  }
                   if (!adminOrderSearch) return true;
                   const s = adminOrderSearch.toLowerCase();
                   const idMatch = (o.id || '').toLowerCase().includes(s);
@@ -8191,6 +8886,7 @@ export default function App() {
                           className="text-xs font-semibold cursor-pointer w-full sm:w-auto py-2 px-3 rounded-lg border border-ink/15"
                         >
                           <option value="ALL">All Statuses ({orders.length})</option>
+                          <option value="ISSUES">Returns &amp; Cancellations ({orders.filter(o => [4,5,6,7,8,9,10,11].includes(o.status)).length})</option>
                           {STAT.map((s, idx) => (
                             <option key={s} value={idx}>{s} ({orders.filter(o => o.status === idx).length})</option>
                           ))}
@@ -9300,6 +9996,18 @@ export default function App() {
                                 </span>
                               </td>
                               <td className="p-3 text-right space-x-2.5 whitespace-nowrap">
+                                <button
+                                  onClick={() => {
+                                    setAdminTab('orders');
+                                    setAdminSubTopic('ALL');
+                                    setAdminOrderFilter('ALL');
+                                    setAdminOrderSearch(u.mobile.replace(/[^0-9]/g, '').slice(-10));
+                                  }}
+                                  className="font-bold text-ink hover:text-brass hover:underline cursor-pointer"
+                                  title="View customer's orders"
+                                >
+                                  📦 Orders
+                                </button>
                                 <button
                                   onClick={() => {
                                     setAdminTab('wallets');
@@ -10638,8 +11346,10 @@ export default function App() {
                   })()}
                 </div>
               )}
+              </div>
             </div>
-          )}
+            );
+          })()}
         </main>
       )}
 
