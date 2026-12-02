@@ -1,4 +1,94 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  LuxIcon,
+  AuraMark,
+  VaultCrest,
+  Sparkles,
+  Crown,
+  Share2,
+  Heart,
+  ShoppingBag,
+  User,
+  MoreVertical,
+  Search,
+  X,
+  Check,
+  Package,
+  Tag,
+  Layers,
+  Users,
+  Wallet,
+  Ticket,
+  Bell,
+  MessageSquare,
+  ShieldCheck,
+  Globe,
+  AlertTriangle,
+  TrendingUp,
+  RefreshCw,
+  LogOut,
+  Store,
+  Lock,
+  KeyRound,
+  Landmark,
+  FileText,
+  Truck,
+  Radar,
+  FastForward,
+  Trash2,
+  Camera,
+  Video,
+  MapPin,
+  Phone,
+  Mail,
+  Smartphone,
+  Monitor,
+  Printer,
+  Download,
+  Plus,
+  HelpCircle,
+  Gem,
+  Star,
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  ChevronLeft,
+  Eye,
+  EyeOff,
+  Menu,
+  Inbox,
+  BookOpen,
+  Award,
+  Clock,
+  Flame,
+  Gift,
+  Sun,
+  Briefcase,
+  Watch,
+  SlidersHorizontal,
+  ArrowUpDown,
+  Zap,
+  BarChart3,
+  Building2,
+  Home,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Paperclip,
+  Pause,
+  Play,
+  ThumbsUp,
+  PenLine,
+  Coins,
+  Compass,
+  Repeat,
+  CreditCard,
+  Upload,
+  Volume2,
+  FileCheck2,
+  Moon,
+  MousePointerClick
+} from './components/LuxuryIcons';
 
 // ============================================================================
 // 1. STATIC CATALOG CONSTANTS & REAL PHOTOGRAPHY (13 Categories x 20 = 260 Items)
@@ -256,19 +346,19 @@ const DEFAULT_COUPONS = [
 ];
 
 const OFFERS = {
-  'Wallets': ['Buy 2, Get 10% Extra', '🔥 Bestseller'],
-  "Men's Belts": ['Combo: Belt + Wallet −15%', '🎁 Gift Combo'],
-  'Bags & Backpacks': ['Free Shipping + Extra ₹200', '🚚 Free Delivery'],
-  'Handbags': ['Festive Edit · Limited Stock', '✨ Festive'],
-  'Rings': ['Buy 1 Get 1 at 50%', '💍 BOGO'],
-  'Chains & Necklaces': ['Layer Up · Extra 10% Off', '✨ Trending'],
-  'Shoes': ['Footwear Fest · Flat ₹300 Off', '👟 Mega Deal'],
-  'Sandals': ['Summer Steals · From ₹1,499', '☀️ Hot Pick'],
-  'Ladies Belts': ['Style Under ₹999', '💛 Value'],
-  'Ties': ['3 Ties for ₹1,999', '🎯 Bundle'],
-  'Socks': ['Pack of 3 · Save 25%', '🧦 Pack Deal'],
-  'Ladies Wrist Watches': ['Gifting Special · Free Gift Box', '🎁 Gift Ready'],
-  'Gents Wrist Watches': ['Chronograph Sale · Top Rated', '⌚ Top Rated']
+  'Wallets': ['Buy 2, Get 10% Extra', 'Bestseller', 'flame'],
+  "Men's Belts": ['Combo: Belt + Wallet −15%', 'Gift Combo', 'gift'],
+  'Bags & Backpacks': ['Free Shipping + Extra ₹200', 'Free Delivery', 'truck'],
+  'Handbags': ['Festive Edit · Limited Stock', 'Festive', 'sparkles'],
+  'Rings': ['Buy 1 Get 1 at 50%', 'BOGO', 'gem'],
+  'Chains & Necklaces': ['Layer Up · Extra 10% Off', 'Trending', 'sparkles'],
+  'Shoes': ['Footwear Fest · Flat ₹300 Off', 'Mega Deal', 'award'],
+  'Sandals': ['Summer Steals · From ₹1,499', 'Hot Pick', 'sun'],
+  'Ladies Belts': ['Style Under ₹999', 'Value Edit', 'tag'],
+  'Ties': ['3 Ties for ₹1,999', 'Bundle', 'layers'],
+  'Socks': ['Pack of 3 · Save 25%', 'Pack Deal', 'package'],
+  'Ladies Wrist Watches': ['Gifting Special · Free Gift Box', 'Gift Ready', 'gift'],
+  'Gents Wrist Watches': ['Chronograph Sale · Top Rated', 'Top Rated', 'watch']
 };
 
 const STAT = [
@@ -518,14 +608,14 @@ function checkPincodeRule(pin) {
     return { ok: false, msg: 'Please enter a valid 6-digit pincode.' };
   }
   if (/^(19|744|9)/.test(pin)) {
-    return { ok: false, msg: `❌ Sorry, we can't deliver to ${pin} right now.` };
+    return { ok: false, msg: `Sorry, we cannot deliver to ${pin} right now.` };
   }
   const days = /^(11|40|41|56|60|50|70|38)/.test(pin) ? 3 : /^[1-6]/.test(pin) ? 5 : 7;
   return {
     ok: true,
     days,
     eta: calcEta(days),
-    msg: `✅ Delivery to ${pin} by ${calcEta(days)} (Free delivery · ${days} business days)`
+    msg: `Delivery to ${pin} by ${calcEta(days)} (Free delivery · ${days} business days)`
   };
 }
 
@@ -1164,7 +1254,7 @@ export default function App() {
       return newCart;
     });
     setShowAiStylist(false);
-    showToast('✨ Curated 3-Piece Look added to your bag with 15% Atelier Bundle Discount!');
+    showToast('Curated 3-Piece Look added to your bag with 15% Atelier Bundle Discount.');
   };
 
   const openCertificateModal = async (order) => {
@@ -1294,14 +1384,14 @@ export default function App() {
       const data = await res.json();
       if (data.success) {
         setOrders(prev => prev.map(o => o.id === doorstepSwapOrder.id ? { ...o, status: 9, swapType: 'INSTANT_DOORSTEP', returnInfo: data.data.returnInfo } : o));
-        showToast('⚡ 1-Minute Doorstep Pick & Swap scheduled! Rider will bring replacement tomorrow.');
+        showToast('1-Minute Doorstep Pick & Swap scheduled. Rider will bring replacement tomorrow.');
         setDoorstepSwapOrder(null);
         setReturnModalOrder(null);
       } else {
         showToast(data.message || 'Swap request failed', true);
       }
     } catch {
-      showToast('⚡ 1-Minute Doorstep Pick & Swap scheduled with Blue Dart Luxury!');
+      showToast('1-Minute Doorstep Pick & Swap scheduled with Blue Dart Luxury.');
       setDoorstepSwapOrder(null);
       setReturnModalOrder(null);
     } finally {
@@ -4231,10 +4321,11 @@ export default function App() {
                 <span className="hidden xs:inline">ADMIN CONSOLE</span>
               </span>
               {adminLoggedIn && (
-                <span className={`hidden md:inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
+                <span className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
                   adminRole === 'SUPER_ADMIN' ? 'bg-amber-500/25 text-amber-300 border border-gold/50' : 'bg-blue-500/25 text-blue-200 border border-blue-400/50'
                 }`}>
-                  {adminRole === 'SUPER_ADMIN' ? '👑 Super Admin' : '👁️ Staff Viewer'}
+                  {adminRole === 'SUPER_ADMIN' ? <Crown className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
+                  <span>{adminRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Staff Viewer'}</span>
                 </span>
               )}
             </div>
@@ -4256,9 +4347,9 @@ export default function App() {
                     type="button"
                     onClick={() => setMobileAdminDrawerOpen(true)}
                     aria-label="Open admin sections menu"
-                    className="md:hidden flex items-center gap-1 px-2 py-1 rounded-full bg-brass text-ink font-extrabold text-[10px] shadow-sm cursor-pointer shrink-0 active:scale-95"
+                    className="md:hidden flex items-center gap-1 px-2.5 py-1 rounded-full bg-brass text-ink font-extrabold text-[10px] shadow-sm cursor-pointer shrink-0 active:scale-95"
                   >
-                    <span>☰</span>
+                    <Menu className="w-3 h-3" strokeWidth={2.2} />
                     <span>Menu</span>
                   </button>
 
@@ -4279,7 +4370,7 @@ export default function App() {
                     <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                     <span className="hidden md:inline text-bone/60">Updated:</span>
                     <span className="font-bold text-bone hidden xs:inline">{lastUpdatedTime}</span>
-                    <span className="text-bone/80 hover:text-bone text-xs shrink-0">🔄</span>
+                    <RefreshCw className="w-3 h-3 text-gold/80 hover:text-gold shrink-0" />
                   </button>
 
                   {/* View Storefront Toggle */}
@@ -4291,7 +4382,8 @@ export default function App() {
                     className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-[10px] sm:text-xs font-bold cursor-pointer shrink-0"
                     title="Switch to customer storefront"
                   >
-                    <span>🏪</span><span className="hidden xs:inline"> Store</span>
+                    <Store className="w-3.5 h-3.5 text-gold" />
+                    <span className="hidden xs:inline">Store</span>
                   </button>
 
                   {/* Admin 3-Dot Overflow Menu - Always Visible & Fully Clickable */}
@@ -4299,9 +4391,9 @@ export default function App() {
                     <button
                       onClick={() => setMenuOpen(!menuOpen)}
                       aria-label="Admin options menu"
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/50 bg-white/10 hover:bg-white/20 text-base sm:text-lg leading-none flex items-center justify-center transition text-bone font-bold shadow-xs shrink-0 cursor-pointer active:scale-95"
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/50 bg-white/10 hover:bg-white/20 flex items-center justify-center transition text-bone shadow-xs shrink-0 cursor-pointer active:scale-95"
                     >
-                      ⋮
+                      <MoreVertical className="w-4 h-4" />
                     </button>
 
                     {menuOpen && (
@@ -4324,8 +4416,8 @@ export default function App() {
                             }}
                             className="md:hidden w-full text-left px-4 py-2.5 text-xs font-extrabold text-ink bg-amber-50/70 hover:bg-amber-100 flex items-center justify-between border-b border-ink/10"
                           >
-                            <span>☰ Open Sections &amp; Topics Tree</span>
-                            <span className="text-brass">→</span>
+                            <span className="flex items-center gap-2"><Menu className="w-3.5 h-3.5 text-brass" /> Open Sections &amp; Topics</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-brass" />
                           </button>
 
                           <button
@@ -4335,9 +4427,10 @@ export default function App() {
                               setAdminTab('analytics');
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'analytics' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-2 transition ${adminTab === 'analytics' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>📊 Analytics Dashboard</span>
+                            <BarChart3 className="w-3.5 h-3.5 text-brass" />
+                            <span>Analytics Dashboard</span>
                           </button>
 
                           <button
@@ -4349,7 +4442,7 @@ export default function App() {
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'orders' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>📦 Live Orders</span>
+                            <span className="flex items-center gap-2"><Package className="w-3.5 h-3.5 text-brass" /> Live Orders</span>
                             <span className="bg-brass text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{orders.length}</span>
                           </button>
 
@@ -4362,7 +4455,7 @@ export default function App() {
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'products' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>🏷️ Product &amp; Stock Manager</span>
+                            <span className="flex items-center gap-2"><Tag className="w-3.5 h-3.5 text-brass" /> Product &amp; Stock Manager</span>
                             <span className="bg-ink/10 text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{products.length}</span>
                           </button>
 
@@ -4375,7 +4468,7 @@ export default function App() {
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'categories' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>🗂️ Categories</span>
+                            <span className="flex items-center gap-2"><Layers className="w-3.5 h-3.5 text-brass" /> Categories</span>
                             <span className="bg-ink/10 text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{categories.length}</span>
                           </button>
 
@@ -4388,7 +4481,7 @@ export default function App() {
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'users' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>👥 Customer Directory</span>
+                            <span className="flex items-center gap-2"><Users className="w-3.5 h-3.5 text-brass" /> Customer Directory</span>
                             <span className="bg-ink/10 text-ink px-1.5 py-0.5 rounded-full font-bold text-[10px]">{users.length}</span>
                           </button>
 
@@ -4399,9 +4492,10 @@ export default function App() {
                               setAdminTab('wallets');
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'wallets' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-2 transition ${adminTab === 'wallets' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>💳 Aura Wallets &amp; Points</span>
+                            <Wallet className="w-3.5 h-3.5 text-brass" />
+                            <span>Aura Wallets &amp; Points</span>
                           </button>
 
                           <button
@@ -4411,9 +4505,10 @@ export default function App() {
                               setAdminTab('coupons');
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'coupons' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-2 transition ${adminTab === 'coupons' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>🎟️ Discount Coupons</span>
+                            <Ticket className="w-3.5 h-3.5 text-brass" />
+                            <span>Discount Coupons</span>
                           </button>
 
                           {adminRole === 'SUPER_ADMIN' && (
@@ -4426,7 +4521,7 @@ export default function App() {
                               }}
                               className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'feedbacks' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                             >
-                              <span>📢 Guestbook Feedbacks</span>
+                              <span className="flex items-center gap-2"><MessageSquare className="w-3.5 h-3.5 text-brass" /> Guestbook Feedbacks</span>
                               {adminFeedbacks.length > 0 && (
                                 <span className="px-1.5 py-0.5 rounded-full bg-brass text-ink text-[10px] font-bold">
                                   {adminFeedbacks.length}
@@ -4444,7 +4539,7 @@ export default function App() {
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'notifications' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span>🔔 Audit &amp; Settlement Logs</span>
+                            <span className="flex items-center gap-2"><Bell className="w-3.5 h-3.5 text-brass" /> Audit &amp; Settlement Logs</span>
                             {adminNotifications.length > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-brass text-ink text-[10px] font-bold">
                                 {adminNotifications.length}
@@ -4460,9 +4555,10 @@ export default function App() {
                                 setAdminTab('staff');
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
-                              className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'staff' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
+                              className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-2 transition ${adminTab === 'staff' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                             >
-                              <span>🛡️ Admins &amp; Staff Roles</span>
+                              <ShieldCheck className="w-3.5 h-3.5 text-brass" />
+                              <span>Admins &amp; Staff Roles</span>
                             </button>
                           )}
 
@@ -4475,9 +4571,9 @@ export default function App() {
                               updateSyncTimestamp();
                               showToast('Database synchronized');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold border-t border-ink/5 flex items-center gap-1.5"
+                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold border-t border-ink/5 flex items-center gap-2"
                           >
-                            <span>🔄</span>
+                            <RefreshCw className="w-3.5 h-3.5 text-ink/70" />
                             <span>Sync Database Now</span>
                           </button>
 
@@ -4487,9 +4583,10 @@ export default function App() {
                               setView(view === 'admin' ? 'store' : 'admin');
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold flex items-center gap-1.5"
+                            className="w-full text-left px-4 py-2.5 hover:bg-bone text-xs font-semibold flex items-center gap-2"
                           >
-                            <span>{view === 'admin' ? '🏪 Switch to Storefront' : '🛡️ Open Admin Console'}</span>
+                            {view === 'admin' ? <Store className="w-3.5 h-3.5 text-brass" /> : <ShieldCheck className="w-3.5 h-3.5 text-brass" />}
+                            <span>{view === 'admin' ? 'Switch to Storefront' : 'Open Admin Console'}</span>
                           </button>
 
                           <div className="border-t border-ink/10">
@@ -4498,9 +4595,9 @@ export default function App() {
                                 setMenuOpen(false);
                                 handleAdminLogout();
                               }}
-                              className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-bold text-rose-700 flex items-center gap-1.5"
+                              className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-bold text-rose-700 flex items-center gap-2"
                             >
-                              <span>⎋</span>
+                              <LogOut className="w-3.5 h-3.5" />
                               <span>Sign out Admin</span>
                             </button>
                           </div>
@@ -4519,7 +4616,8 @@ export default function App() {
                   }}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-xs font-semibold"
                 >
-                  <span>🏪 Return to Storefront</span>
+                  <Store className="w-3.5 h-3.5 text-gold" />
+                  <span>Return to Storefront</span>
                 </button>
               </div>
             )}
@@ -4577,10 +4675,10 @@ export default function App() {
                   setShowAiStylist(true);
                   if (!stylistBundle) fetchStylistRecommendation('black-tie');
                 }}
-                className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="AI Luxury Stylist"
               >
-                <span>✨</span>
+                <Sparkles className="w-2.5 h-2.5 text-gold" />
                 <span>Stylist</span>
               </button>
 
@@ -4591,10 +4689,10 @@ export default function App() {
                   setShowVipModal(true);
                   if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
                 }}
-                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-amber-950/30 text-amber-300 text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-amber-950/30 text-amber-300 text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="Aura Prestige VIP Club"
               >
-                <span>{vipData?.tier === 'OBSIDIAN' ? '👑' : '✦'}</span>
+                {vipData?.tier === 'OBSIDIAN' ? <Crown className="w-2.5 h-2.5 text-gold" /> : <AuraMark className="w-2.5 h-2.5 text-gold" />}
                 <span>VIP</span>
               </button>
 
@@ -4603,10 +4701,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleShare()}
-                  className="px-1.5 py-0.5 rounded-full border border-brass/40 text-gold bg-white/5 text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  className="px-1.5 py-0.5 rounded-full border border-brass/40 text-gold bg-white/5 text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                   title="Share Orayve"
                 >
-                  <span className="text-amber-300">🔗</span>
+                  <Share2 className="w-2.5 h-2.5 text-gold" />
                   <span>Share</span>
                 </button>
               )}
@@ -4619,12 +4717,12 @@ export default function App() {
                   setView('store');
                   setCurrentPage(1);
                 }}
-                className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition ${
+                className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition ${
                   onlyWishlist ? 'bg-gold text-ink border-gold' : 'border-brass/40 text-bone bg-white/5'
                 }`}
                 title="Wishlist"
               >
-                <span className="text-rose-400">♥</span>
+                <Heart className={`w-2.5 h-2.5 ${onlyWishlist ? 'fill-ink text-ink' : 'fill-rose-400 text-rose-400'}`} />
                 <span>{wishlist.length}</span>
               </button>
 
@@ -4635,10 +4733,10 @@ export default function App() {
                   if (currentUser) setShowWalletPassbook(true);
                   else setAuthModal('login');
                 }}
-                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                 title="Aura Wallet Passbook"
               >
-                <span className="text-amber-300">✦</span>
+                <AuraMark className="w-2.5 h-2.5 text-gold" />
                 <span>{currentUser ? (walletPoints > 999 ? '1k+' : walletPoints) : 0}</span>
               </button>
 
@@ -4649,10 +4747,10 @@ export default function App() {
                   setView('cart');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition relative"
+                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition relative"
                 title="Shopping Bag"
               >
-                <span>🛍️</span>
+                <ShoppingBag className="w-2.5 h-2.5 text-gold" />
                 <span>Bag ({cartSummary.count})</span>
               </button>
 
@@ -4663,10 +4761,10 @@ export default function App() {
                   if (currentUser) setView('orders');
                   else setAuthModal('login');
                 }}
-                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition max-w-[65px] truncate"
+                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition max-w-[65px] truncate"
                 title={currentUser ? 'My Account' : 'Sign In'}
               >
-                <span>👤</span>
+                <User className="w-2.5 h-2.5 text-gold shrink-0" />
                 <span className="truncate">{currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}</span>
               </button>
 
@@ -4675,11 +4773,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMenuOpen(!menuOpen)}
-                  className="w-5 h-5 rounded-full border border-brass/40 text-bone hover:bg-white/10 text-[10px] flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  className="w-5 h-5 rounded-full border border-brass/40 text-bone hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                   title="More Options"
                   aria-label="More options"
                 >
-                  ⋮
+                  <MoreVertical className="w-3 h-3" />
                 </button>
 
                 {menuOpen && (
@@ -4698,9 +4796,9 @@ export default function App() {
                           if (currentUser) setView('orders');
                           else setAuthModal('login');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span>👤</span>
+                        <User className="w-3.5 h-3.5 text-gold" />
                         <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
                       </button>
                       <button
@@ -4708,9 +4806,9 @@ export default function App() {
                           setMenuOpen(false);
                           setView('orders');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span>📦</span>
+                        <Package className="w-3.5 h-3.5 text-gold" />
                         <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
                       </button>
                       <button
@@ -4720,8 +4818,8 @@ export default function App() {
                         }}
                         className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-gold flex items-center justify-between cursor-pointer"
                       >
-                        <span className="flex items-center gap-2">
-                          <span>🛡️</span>
+                        <span className="flex items-center gap-2.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-gold" />
                           <span>Admin Console</span>
                         </span>
                         <span className="text-[10px] bg-gold/15 text-gold px-1.5 py-0.5 rounded font-bold border border-gold/30">Portal</span>
@@ -4734,8 +4832,8 @@ export default function App() {
                           }}
                           className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-between cursor-pointer"
                         >
-                          <span className="flex items-center gap-2">
-                            <span>✦</span>
+                          <span className="flex items-center gap-2.5">
+                            <AuraMark className="w-3.5 h-3.5 text-gold" />
                             <span>Aura Wallet &amp; Passbook</span>
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
@@ -4749,9 +4847,9 @@ export default function App() {
                           setOnlyWishlist(true);
                           setView('store');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span className="text-rose-400">♥</span>
+                        <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
                         <span>Wishlist ({wishlist.length})</span>
                       </button>
                       <button
@@ -4759,9 +4857,9 @@ export default function App() {
                           setMenuOpen(false);
                           handleShare();
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span className="text-amber-300">🔗</span>
+                        <Share2 className="w-3.5 h-3.5 text-gold" />
                         <span>Share Orayve</span>
                       </button>
                       <button
@@ -4769,9 +4867,9 @@ export default function App() {
                           setMenuOpen(false);
                           setInfoTopic('help');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span>❓</span>
+                        <HelpCircle className="w-3.5 h-3.5 text-gold" />
                         <span>Help & Policies</span>
                       </button>
                       {currentUser && (
@@ -4782,9 +4880,9 @@ export default function App() {
                               setCurrentUser(null);
                               showToast('Logged out');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2.5 cursor-pointer"
                           >
-                            <span>⎋</span>
+                            <LogOut className="w-3.5 h-3.5" />
                             <span>Log out</span>
                           </button>
                         </div>
@@ -4871,9 +4969,9 @@ export default function App() {
                       }}
                       aria-label="Clear search"
                       title="Clear search"
-                      className="w-6 h-6 rounded-full text-bone/70 hover:text-bone hover:bg-white/15 flex items-center justify-center text-xs transition cursor-pointer"
+                      className="w-6 h-6 rounded-full text-bone/70 hover:text-bone hover:bg-white/15 flex items-center justify-center transition cursor-pointer"
                     >
-                      ✕
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                   <button
@@ -4882,7 +4980,7 @@ export default function App() {
                     title="Search products"
                     className="px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-r from-brass to-gold text-ink hover:brightness-110 active:scale-95 transition flex items-center gap-1 text-[11px] font-bold shadow-sm cursor-pointer shrink-0"
                   >
-                    <span>🔍</span>
+                    <Search className="w-3 h-3" strokeWidth={2.2} />
                     <span className="hidden xs:inline">Search</span>
                   </button>
                 </div>
@@ -4922,9 +5020,9 @@ export default function App() {
                                 if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
                               }, 60);
                             }}
-                            className="px-2.5 py-1 rounded-full bg-white border border-brass/40 hover:bg-brass hover:text-ink text-[11px] font-bold text-ink flex items-center gap-1 shadow-2xs transition cursor-pointer"
+                            className="px-2.5 py-1 rounded-full bg-white border border-brass/40 hover:bg-brass hover:text-ink text-[11px] font-bold text-ink flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
                           >
-                            <span>🏷️</span>
+                            <Tag className="w-3 h-3 text-brass" />
                             <span>{cat.name}</span>
                             <span className="text-[10px] text-ink/50">({cat.count})</span>
                           </button>
@@ -4971,8 +5069,10 @@ export default function App() {
                               <p className="text-xs font-semibold text-ink truncate">
                                 {renderHighlightedTitle(prod.title, searchQuery)}
                               </p>
-                              <p className="text-[10px] text-ink/60 truncate">
-                                {prod.cat} · {prod.design} · ★ {prod.rate}
+                              <p className="text-[10px] text-ink/60 truncate flex items-center gap-1">
+                                <span>{prod.cat} · {prod.design} ·</span>
+                                <Star className="w-2.5 h-2.5 fill-brass text-brass inline" />
+                                <span>{prod.rate}</span>
                               </p>
                             </div>
                             <div className="text-right shrink-0">
@@ -4996,7 +5096,10 @@ export default function App() {
                       onClick={() => executeSearch(searchQuery)}
                       className="w-full px-3.5 py-2.5 bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold flex items-center justify-between transition cursor-pointer border-t border-ink/10 shrink-0"
                     >
-                      <span>🔍 View all {searchSuggestions.totalMatches} results for "{searchQuery.trim()}"</span>
+                      <span className="flex items-center gap-1.5">
+                        <Search className="w-3.5 h-3.5" />
+                        <span>View all {searchSuggestions.totalMatches} results for "{searchQuery.trim()}"</span>
+                      </span>
                       <span>↓</span>
                     </button>
                   )}
@@ -5021,10 +5124,10 @@ export default function App() {
                   setShowAiStylist(true);
                   if (!stylistBundle) fetchStylistRecommendation('black-tie');
                 }}
-                className="px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold hover:bg-gold hover:text-ink transition flex items-center gap-1 sm:gap-1.5 shadow-sm text-xs font-bold cursor-pointer shrink-0"
+                className="px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold hover:bg-gold hover:text-ink transition flex items-center gap-1 sm:gap-1.5 shadow-sm text-xs font-bold cursor-pointer shrink-0 group"
                 title="AI Luxury Stylist & Curated Look Bundles"
               >
-                <span className="text-amber-300 animate-pulse text-[11px]">✨</span>
+                <Sparkles className="w-3.5 h-3.5 text-gold group-hover:text-ink" />
                 <span className="hidden sm:inline">AI Stylist</span>
                 <span className="sm:hidden">Stylist</span>
                 <span className="bg-gold text-ink text-[9px] px-1 py-0.2 rounded font-black tracking-wide hidden xs:inline sm:inline">15% OFF</span>
@@ -5045,7 +5148,13 @@ export default function App() {
                 }`}
                 title="Aura Prestige VIP Club"
               >
-                <span>{vipData?.tier === 'OBSIDIAN' ? '👑' : vipData?.tier === 'GOLD' ? '★' : '✦'}</span>
+                {vipData?.tier === 'OBSIDIAN' ? (
+                  <Crown className="w-3.5 h-3.5 text-purple-200" />
+                ) : vipData?.tier === 'GOLD' ? (
+                  <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                ) : (
+                  <AuraMark className="w-3.5 h-3.5 text-gold" />
+                )}
                 <span className="hidden sm:inline">{vipData?.tier ? `${vipData.tier} VIP` : 'VIP Club'}</span>
                 <span className="sm:hidden">VIP</span>
               </button>
@@ -5054,10 +5163,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleShare()}
-                className="hidden sm:inline-flex px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/40 text-gold hover:bg-white/10 transition items-center gap-1 text-xs shrink-0 cursor-pointer shadow-2xs"
+                className="hidden sm:inline-flex px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/40 text-gold hover:bg-white/10 transition items-center gap-1.5 text-xs shrink-0 cursor-pointer shadow-2xs"
                 title="Share Orayve"
               >
-                <span className="text-amber-300">🔗</span>
+                <Share2 className="w-3.5 h-3.5 text-gold" />
                 <span className="hidden sm:inline text-[11px] font-bold">Share</span>
               </button>
 
@@ -5071,7 +5180,7 @@ export default function App() {
                 className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 transition items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
                 title="Wishlist"
               >
-                <span>♥</span>
+                <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-ink text-ink' : 'text-gold'}`} />
                 <span>{wishlist.length}</span>
               </button>
 
@@ -5082,7 +5191,7 @@ export default function App() {
                   title="Orayve Aura Wallet · 1 Pt = ₹1"
                   className="hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold hover:bg-gold/25 transition items-center gap-1 sm:gap-1.5 shadow-xs text-xs shrink-0 cursor-pointer"
                 >
-                  <span className="text-amber-300 font-bold">✦</span>
+                  <AuraMark className="w-3.5 h-3.5 text-gold" />
                   <span className="font-bold">{walletPoints.toLocaleString('en-IN')}</span>
                   <span className="text-[10px] text-bone/80 hidden sm:inline">Aura Pts</span>
                 </button>
@@ -5097,6 +5206,7 @@ export default function App() {
                 className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 hover:bg-white/10 transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer"
                 title="Shopping Bag"
               >
+                <ShoppingBag className="w-3.5 h-3.5 text-gold" />
                 <span>Bag</span>
                 <span className="bg-brass text-ink px-1.5 py-0.2 rounded-full font-bold">{cartSummary.count}</span>
               </button>
@@ -5110,10 +5220,10 @@ export default function App() {
                     setAuthModal('login');
                   }
                 }}
-                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/50 bg-white/5 hover:bg-white/15 transition text-xs flex items-center gap-1 font-bold shrink-0 text-bone hover:border-gold shadow-2xs cursor-pointer"
+                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/50 bg-white/5 hover:bg-white/15 transition text-xs flex items-center gap-1.5 font-bold shrink-0 text-bone hover:border-gold shadow-2xs cursor-pointer"
                 title={currentUser ? 'My Account & Orders' : 'Sign in to Orayve'}
               >
-                <span>👤</span>
+                <User className="w-3.5 h-3.5 text-gold shrink-0" />
                 <span className="whitespace-nowrap max-w-[65px] sm:max-w-none truncate">
                   {currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}
                 </span>
@@ -5125,9 +5235,10 @@ export default function App() {
                   setView('admin');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="hidden md:inline-flex px-3 py-1.5 rounded-full bg-brass/20 text-gold border border-brass/50 hover:bg-brass hover:text-ink transition text-xs"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brass/20 text-gold border border-brass/50 hover:bg-brass hover:text-ink transition text-xs font-semibold cursor-pointer"
               >
-                Admin
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin</span>
               </button>
 
               {/* Overflow Menu (Desktop) */}
@@ -5135,9 +5246,9 @@ export default function App() {
                 <button
                   onClick={() => setMenuOpen(!menuOpen)}
                   aria-label="More options"
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/40 text-lg leading-none flex items-center justify-center hover:bg-white/10 transition text-bone cursor-pointer"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/40 flex items-center justify-center hover:bg-white/10 transition text-bone cursor-pointer"
                 >
-                  ⋮
+                  <MoreVertical className="w-4 h-4" />
                 </button>
 
                 {menuOpen && (
@@ -5156,9 +5267,9 @@ export default function App() {
                           if (currentUser) setView('orders');
                           else setAuthModal('login');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span>👤</span>
+                        <User className="w-3.5 h-3.5 text-gold" />
                         <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
                       </button>
                       <button
@@ -5166,9 +5277,9 @@ export default function App() {
                           setMenuOpen(false);
                           setView('orders');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span>📦</span>
+                        <Package className="w-3.5 h-3.5 text-gold" />
                         <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
                       </button>
                       <button
@@ -5178,8 +5289,8 @@ export default function App() {
                         }}
                         className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-gold flex items-center justify-between cursor-pointer"
                       >
-                        <span className="flex items-center gap-2">
-                          <span>🛡️</span>
+                        <span className="flex items-center gap-2.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-gold" />
                           <span>Admin Console</span>
                         </span>
                         <span className="text-[10px] bg-gold/15 text-gold px-1.5 py-0.5 rounded font-bold border border-gold/30">Portal</span>
@@ -5192,8 +5303,8 @@ export default function App() {
                           }}
                           className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-between cursor-pointer"
                         >
-                          <span className="flex items-center gap-2">
-                            <span>✦</span>
+                          <span className="flex items-center gap-2.5">
+                            <AuraMark className="w-3.5 h-3.5 text-gold" />
                             <span>Aura Wallet &amp; Passbook</span>
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
@@ -5207,9 +5318,9 @@ export default function App() {
                           setOnlyWishlist(true);
                           setView('store');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span className="text-rose-400">♥</span>
+                        <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
                         <span>Wishlist ({wishlist.length})</span>
                       </button>
                       <button
@@ -5217,9 +5328,9 @@ export default function App() {
                           setMenuOpen(false);
                           handleShare();
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span className="text-amber-300">🔗</span>
+                        <Share2 className="w-3.5 h-3.5 text-gold" />
                         <span>Share Orayve</span>
                       </button>
                       <button
@@ -5227,9 +5338,9 @@ export default function App() {
                           setMenuOpen(false);
                           setInfoTopic('help');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
                       >
-                        <span>❓</span>
+                        <HelpCircle className="w-3.5 h-3.5 text-gold" />
                         <span>Help & Policies</span>
                       </button>
                       {currentUser && (
@@ -5240,9 +5351,9 @@ export default function App() {
                               setCurrentUser(null);
                               showToast('Logged out');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2.5 cursor-pointer"
                           >
-                            <span>⎋</span>
+                            <LogOut className="w-3.5 h-3.5" />
                             <span>Log out</span>
                           </button>
                         </div>
@@ -5308,13 +5419,21 @@ export default function App() {
                           </React.Fragment>
                         );
                       })}
-                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🚚 7-Day Return &amp; Replacement</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5 text-gold" /> 7-Day Return &amp; Replacement
+                      </span>
                       <span className="text-gold">◆</span>
-                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🔥 Up to 40% OFF across 13 collections</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
+                        <Flame className="w-3.5 h-3.5 text-gold" /> Up to 40% OFF across 13 collections
+                      </span>
                       <span className="text-gold">◆</span>
-                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">🎁 Free gift packaging on watches &amp; rings</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-gold" /> Free gift packaging on watches &amp; rings
+                      </span>
                       <span className="text-gold">◆</span>
-                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap">✨ New offers added every week</span>
+                      <span className="mx-6 text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-gold" /> New offers added every week
+                      </span>
                       <span className="text-gold">◆</span>
                     </div>
                   ))}
@@ -5338,7 +5457,7 @@ export default function App() {
                 {/* Manual Carousel Controls Toolbar */}
                 <div className="flex items-center gap-2 self-start md:self-end mt-2 md:mt-0 flex-wrap">
                   <span className="text-[11px] text-bone/70 hidden lg:inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1 rounded-full">
-                    <span>🖱</span> Drag or mouse-wheel to scroll
+                    <MousePointerClick className="w-3.5 h-3.5 text-gold" /> Drag or mouse-wheel to scroll
                   </span>
                   <button
                     type="button"
@@ -5350,7 +5469,11 @@ export default function App() {
                     }`}
                     title={isCarouselUserPaused ? 'Resume auto-movement' : 'Pause moving carousel'}
                   >
-                    <span>{isCarouselUserPaused ? '▶ Resume' : '⏸ Pause'}</span>
+                    {isCarouselUserPaused ? (
+                      <><Play className="w-3 h-3 fill-current" /> <span>Resume</span></>
+                    ) : (
+                      <><Pause className="w-3 h-3" /> <span>Pause</span></>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -5410,7 +5533,7 @@ export default function App() {
                       if (!ps.length) return null;
                       const mx = Math.max(...ps.map(p => Math.max(...p.v.map(v => v.d))));
                       const mn = Math.min(...ps.map(p => Math.min(...p.v.map(v => v.price))));
-                      const o = OFFERS[c.name] || ['Special Offer Inside', '🔥 Deal'];
+                      const o = OFFERS[c.name] || ['Special Offer Inside', 'Curated Edit', 'sparkles'];
                       const v = ps[0].v[0];
 
                       return (
@@ -5438,8 +5561,9 @@ export default function App() {
                           <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-brass text-ink text-[10px] font-extrabold">
                             UP TO {mx}% OFF
                           </span>
-                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-ink/80 text-gold text-[9px] font-bold">
-                            {o[1]}
+                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-ink/85 text-gold text-[9px] font-bold inline-flex items-center gap-1 border border-gold/25">
+                            <LuxIcon name={o[2] || 'sparkles'} className="w-2.5 h-2.5 text-gold" />
+                            <span>{o[1]}</span>
                           </span>
                           <span
                             className="absolute left-2 right-2 block text-center"
@@ -5504,7 +5628,8 @@ export default function App() {
                 <div className="relative z-10 flex flex-col justify-between h-full">
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-purple-900/60 text-purple-200 text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-purple-400/50 shadow-xs truncate">
-                      <span>🏛️</span> Vault Drops
+                      <VaultCrest className="w-3 h-3 text-purple-200" />
+                      <span>Vault Drops</span>
                     </span>
                     <span className="text-[8px] sm:text-[10px] font-mono text-amber-300 font-bold tracking-tight">
                       No. 01/12
@@ -5527,9 +5652,10 @@ export default function App() {
                         setShowVaultCollection(true);
                         fetchVaultCollection();
                       }}
-                      className="w-full sm:flex-1 py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-purple-700 via-amber-600 to-amber-500 text-bone text-[10px] sm:text-xs font-bold hover:brightness-110 transition shadow-md flex items-center justify-center gap-1 cursor-pointer border border-gold/40 active:scale-95"
+                      className="w-full sm:flex-1 py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-purple-700 via-amber-600 to-amber-500 text-bone text-[10px] sm:text-xs font-bold hover:brightness-110 transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer border border-gold/40 active:scale-95"
                     >
-                      <span>🗝️</span> Explore
+                      <KeyRound className="w-3 h-3" />
+                      <span>Explore</span>
                     </button>
                     <button
                       type="button"
@@ -5539,7 +5665,8 @@ export default function App() {
                       }}
                       className="w-full sm:w-auto py-1 sm:py-1.5 px-2 rounded-lg border border-gold/60 bg-white/10 backdrop-blur-xs text-gold text-[10px] sm:text-xs font-bold hover:bg-gold hover:text-ink transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 shadow-xs"
                     >
-                      <span>✨</span> Stylist
+                      <Sparkles className="w-3 h-3" />
+                      <span>Stylist</span>
                     </button>
                   </div>
                 </div>
@@ -5562,7 +5689,8 @@ export default function App() {
                   <div className="relative z-10 flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-200 text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-amber-400/50 shadow-xs truncate">
-                        <span>✦</span> Aura Club
+                        <AuraMark className="w-2.5 h-2.5 text-amber-300" />
+                        <span>Aura Club</span>
                       </span>
                       <span className="text-[8px] sm:text-[10px] font-mono text-amber-300 font-bold tracking-tight">
                         1 PT = ₹1
@@ -5585,9 +5713,10 @@ export default function App() {
                           if (currentUser) setShowWalletPassbook(true);
                           else setAuthModal('login');
                         }}
-                        className="w-full py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-brass via-amber-500 to-gold text-ink text-[10px] sm:text-xs font-bold hover:brightness-110 transition shadow-md flex items-center justify-center gap-1 cursor-pointer text-center border border-gold/50 active:scale-95"
+                        className="w-full py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-brass via-amber-500 to-gold text-ink text-[10px] sm:text-xs font-bold hover:brightness-110 transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer text-center border border-gold/50 active:scale-95"
                       >
-                        <span>✦</span> {currentUser ? 'Aura Passbook' : 'Sign in to Access'}
+                        <AuraMark className="w-3 h-3 text-ink" />
+                        <span>{currentUser ? 'Aura Passbook' : 'Sign in to Access'}</span>
                       </button>
                     </div>
                   </div>
@@ -5625,9 +5754,10 @@ export default function App() {
                         setShowSearchDropdown(false);
                         setCurrentPage(1);
                       }}
-                      className="px-2.5 py-0.5 rounded-full bg-ink/10 hover:bg-ink hover:text-bone text-[11px] font-bold transition cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-full bg-ink/10 hover:bg-ink hover:text-bone text-[11px] font-bold transition cursor-pointer inline-flex items-center gap-1"
                     >
-                      ✕ Clear
+                      <X className="w-3 h-3" />
+                      <span>Clear</span>
                     </button>
                   )}
                 </div>
@@ -5718,7 +5848,7 @@ export default function App() {
                                   )}
                                   <span className="truncate">{c === 'All' ? 'All Colours' : c}</span>
                                 </div>
-                                {isSelected && <span className="text-brass font-bold text-xs">✓</span>}
+                                {isSelected && <Check className="w-3.5 h-3.5 text-brass shrink-0" />}
                               </button>
                             );
                           })}
@@ -5739,7 +5869,10 @@ export default function App() {
                         : 'bg-white text-ink border-ink/20 hover:border-brass/70'
                     }`}
                   >
-                    <span>{sortBy === 'rating' ? '⭐' : sortBy === 'asc' ? '🏷️' : sortBy === 'desc' ? '💎' : '✨'}</span>
+                    <LuxIcon
+                      name={sortBy === 'rating' ? 'star' : sortBy === 'asc' ? 'tag' : sortBy === 'desc' ? 'gem' : 'sparkles'}
+                      className={`w-3.5 h-3.5 ${sortBy !== 'featured' ? 'text-gold' : 'text-brass'}`}
+                    />
                     <span>{sortBy === 'rating' ? 'Top Rated' : sortBy === 'asc' ? 'Price: Low–High' : sortBy === 'desc' ? 'Price: High–Low' : 'Featured'}</span>
                     <span className={`text-[10px] ${sortBy !== 'featured' ? 'text-gold font-bold' : 'text-ink/50'}`}>
                       {showSortDropdown ? '▲' : '▼'}
@@ -5757,10 +5890,10 @@ export default function App() {
                         </div>
                         <div className="py-1">
                           {[
-                            { id: 'featured', label: 'Featured', icon: '✨' },
-                            { id: 'rating', label: 'Top Rated', icon: '⭐' },
-                            { id: 'asc', label: 'Price: Low–High', icon: '🏷️' },
-                            { id: 'desc', label: 'Price: High–Low', icon: '💎' }
+                            { id: 'featured', label: 'Featured', icon: 'sparkles' },
+                            { id: 'rating', label: 'Top Rated', icon: 'star' },
+                            { id: 'asc', label: 'Price: Low–High', icon: 'tag' },
+                            { id: 'desc', label: 'Price: High–Low', icon: 'gem' }
                           ].map(opt => {
                             const isSelected = sortBy === opt.id;
                             return (
@@ -5777,10 +5910,10 @@ export default function App() {
                                 }`}
                               >
                                 <div className="flex items-center gap-2">
-                                  <span>{opt.icon}</span>
+                                  <LuxIcon name={opt.icon} className="w-3.5 h-3.5 text-brass" />
                                   <span>{opt.label}</span>
                                 </div>
-                                {isSelected && <span className="text-brass font-bold text-xs">✓</span>}
+                                {isSelected && <Check className="w-3.5 h-3.5 text-brass shrink-0" />}
                               </button>
                             );
                           })}
@@ -5847,19 +5980,19 @@ export default function App() {
                         <div className="absolute top-3 right-3 flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
                           <button
                             onClick={() => toggleWishlist(p.id)}
-                            className={`w-7 h-7 rounded-full bg-ink/75 text-bone flex items-center justify-center transition hover:scale-110 ${isWish ? '!text-gold' : ''}`}
+                            className={`w-7 h-7 rounded-full bg-ink/80 backdrop-blur-xs text-bone flex items-center justify-center transition hover:scale-110 cursor-pointer ${isWish ? '!text-gold' : ''}`}
                             aria-label="Wishlist"
                           >
-                            {isWish ? '♥' : '♡'}
+                            <Heart className={`w-3.5 h-3.5 ${isWish ? 'fill-gold text-gold' : ''}`} />
                           </button>
                           <button
                             type="button"
                             onClick={() => copyShareLink(p.id)}
-                            className="w-7 h-7 rounded-full bg-ink/75 text-bone text-xs flex items-center justify-center transition hover:scale-110 hover:text-gold cursor-pointer"
+                            className="w-7 h-7 rounded-full bg-ink/80 backdrop-blur-xs text-bone flex items-center justify-center transition hover:scale-110 hover:text-gold cursor-pointer"
                             title="Share luxury piece"
                             aria-label="Share piece"
                           >
-                            🔗
+                            <Share2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -6030,22 +6163,22 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => toggleWishlist(p.id)}
-                      className={`w-8 h-8 rounded-full bg-white/90 hover:bg-white text-ink flex items-center justify-center shadow-md transition hover:scale-110 cursor-pointer ${
+                      className={`w-8 h-8 rounded-full bg-white/95 hover:bg-white text-ink flex items-center justify-center shadow-md transition hover:scale-110 cursor-pointer ${
                         wishlist.includes(p.id) ? '!text-rose-600 bg-rose-50 border border-rose-300' : 'border border-ink/10'
                       }`}
                       title={wishlist.includes(p.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
                       aria-label="Wishlist"
                     >
-                      <span className="text-sm font-bold">{wishlist.includes(p.id) ? '♥' : '♡'}</span>
+                      <Heart className={`w-4 h-4 ${wishlist.includes(p.id) ? 'fill-rose-600 text-rose-600' : ''}`} />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleShare(p)}
-                      className="w-8 h-8 rounded-full bg-white/90 hover:bg-gold text-ink flex items-center justify-center shadow-md transition hover:scale-110 cursor-pointer border border-ink/10"
+                      className="w-8 h-8 rounded-full bg-white/95 hover:bg-gold text-ink flex items-center justify-center shadow-md transition hover:scale-110 cursor-pointer border border-ink/10"
                       title="Share this luxury piece"
                       aria-label="Share"
                     >
-                      <span className="text-xs">🔗</span>
+                      <Share2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
@@ -6159,8 +6292,10 @@ export default function App() {
                     </span>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="text-[10px] text-emerald-700 font-bold block">✓ Free Delivery</span>
-                    <span className="text-[9px] text-ink/50">Incl. all taxes</span>
+                    <span className="text-[10px] text-emerald-700 font-bold inline-flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Free Delivery
+                    </span>
+                    <span className="text-[9px] text-ink/50 block">Incl. all taxes</span>
                   </div>
                 </div>
 
@@ -6199,7 +6334,7 @@ export default function App() {
                     className="px-3 py-2.5 rounded-xl border border-ink/20 hover:border-brass/70 bg-white text-ink text-xs font-bold hover:bg-bone transition shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                     title="Share this luxury piece"
                   >
-                    <span className="text-sm">🔗</span>
+                    <Share2 className="w-3.5 h-3.5 text-brass" />
                     <span className="hidden sm:inline">Share</span>
                   </button>
                   {v.stock < 1 ? (
@@ -6250,7 +6385,7 @@ export default function App() {
                 <div className="p-3 rounded-xl bg-white border border-ink/10 shadow-2xs space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-ink flex items-center gap-1.5">
-                      <span>🚚</span> Doorstep Express Delivery
+                      <Truck className="w-4 h-4 text-brass" /> Doorstep Express Delivery
                     </span>
                     {primaryAddr && (
                       <span className="text-[10px] text-emerald-700 font-semibold">
@@ -6287,7 +6422,7 @@ export default function App() {
                     <div className={`p-2 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 ${
                       pincodeResult.ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
                     }`}>
-                      <span>{pincodeResult.ok ? '✓' : '✕'}</span>
+                      {pincodeResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
                       <span>{pincodeResult.msg}</span>
                     </div>
                   ) : primaryAddr ? (
@@ -6300,19 +6435,19 @@ export default function App() {
                 {/* Luxury Trust Pillars */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[10px] text-ink/70 font-medium">
                   <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
-                    <span>🛡️</span>
+                    <ShieldCheck className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>100% Authentic</span>
                   </div>
                   <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
-                    <span>🎁</span>
+                    <Gift className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>Luxury Box</span>
                   </div>
                   <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
-                    <span>🚚</span>
+                    <Truck className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>Free Shipping</span>
                   </div>
                   <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
-                    <span>🔄</span>
+                    <RefreshCw className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>7-Day Return</span>
                   </div>
                 </div>
@@ -6403,7 +6538,7 @@ export default function App() {
                       <div className="flex items-center gap-2">
                         <h2 className="serif text-xl sm:text-2xl font-bold text-ink">Customer Ratings &amp; Reviews</h2>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
-                          <span>✓</span> Verified Buyers Only
+                          <Check className="w-3 h-3" /> Verified Buyers Only
                         </span>
                       </div>
                       <p className="text-xs text-ink/60 mt-0.5">
@@ -6416,13 +6551,13 @@ export default function App() {
                       {isEligibleBuyer ? (
                         <button
                           onClick={() => openReviewModal(p)}
-                          className="px-4 py-2 rounded-xl bg-brass text-ink font-bold hover:opacity-90 transition shadow-sm text-xs flex items-center gap-1.5"
+                          className="px-4 py-2 rounded-xl bg-brass text-ink font-bold hover:opacity-90 transition shadow-sm text-xs flex items-center gap-1.5 cursor-pointer"
                         >
-                          <span>✍️</span> Write a Verified Review
+                          <PenLine className="w-3.5 h-3.5" /> Write a Verified Review
                         </button>
                       ) : (
                         <div className="flex items-center gap-2 text-xs text-ink/70 bg-bone px-3.5 py-2 rounded-xl border border-ink/15">
-                          <span className="text-base">🔒</span>
+                          <Lock className="w-4 h-4 text-brass shrink-0" />
                           <div className="text-left">
                             <span className="font-bold text-ink block text-[11px]">Verified Buyers Only</span>
                             <span className="text-[10px] text-ink/60">
@@ -6487,7 +6622,7 @@ export default function App() {
                     <div className="space-y-2 pt-1">
                       <div className="flex items-center justify-between">
                         <h3 className="font-bold text-xs text-ink uppercase tracking-wider text-brass flex items-center gap-1.5">
-                          <span>📷</span> Customer Live Photos ({customerPhotos.length})
+                          <Camera className="w-3.5 h-3.5" /> Customer Live Photos ({customerPhotos.length})
                         </h3>
                         <span className="text-[10px] text-ink/50">Click any photo to enlarge and read feedback</span>
                       </div>
@@ -6504,8 +6639,8 @@ export default function App() {
                               className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
                               onError={e => { e.currentTarget.src = FB; }}
                             />
-                            <div className="absolute inset-0 bg-ink/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                              <span className="text-bone text-xs font-bold">🔍 View</span>
+                            <div className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                              <span className="text-bone text-xs font-bold flex items-center gap-1"><Search className="w-3.5 h-3.5" /> View</span>
                             </div>
                           </div>
                         ))}
@@ -6518,7 +6653,7 @@ export default function App() {
                     <span className="text-[11px] font-semibold text-ink/60 mr-1">Filter Reviews:</span>
                     {[
                       { key: 'ALL', label: `All (${totalRevs})` },
-                      { key: 'PHOTOS', label: `📷 With Photos (${reviewsWithPhotosCount})` },
+                      { key: 'PHOTOS', label: `With Photos (${reviewsWithPhotosCount})`, icon: 'camera' },
                       { key: '5', label: `5 ★ (${starCounts[5]})` },
                       { key: '4', label: `4 ★ (${starCounts[4]})` },
                       { key: '3', label: `3 ★ (${starCounts[3]})` },
@@ -6528,13 +6663,14 @@ export default function App() {
                       <button
                         key={flt.key}
                         onClick={() => setReviewFilterStars(flt.key)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                        className={`px-3 py-1 rounded-full text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer ${
                           reviewFilterStars === flt.key
                             ? 'bg-ink text-bone font-bold shadow-xs'
                             : 'bg-bone text-ink/70 hover:bg-ink/10'
                         }`}
                       >
-                        {flt.label}
+                        {flt.icon && <Camera className="w-3 h-3" />}
+                        <span>{flt.label}</span>
                       </button>
                     ))}
                   </div>
@@ -6565,7 +6701,7 @@ export default function App() {
                                   <span className="font-bold text-ink">{r.name}</span>
                                   {r.verified && (
                                     <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
-                                      <span>✓</span> Verified Buyer
+                                      <Check className="w-2.5 h-2.5" /> Verified Buyer
                                     </span>
                                   )}
                                 </div>
@@ -6603,9 +6739,10 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleHelpfulVote(r.id)}
-                              className="hover:text-ink transition flex items-center gap-1 font-semibold"
+                              className="hover:text-ink transition flex items-center gap-1 font-semibold cursor-pointer"
                             >
-                              <span>👍 Helpful</span>
+                              <ThumbsUp className="w-3.5 h-3.5 text-brass" />
+                              <span>Helpful</span>
                               <span>({r.helpful || 0})</span>
                             </button>
                           </div>
@@ -6690,7 +6827,7 @@ export default function App() {
           {cart.length >= 3 && (
             <div className="w-full min-w-0 max-w-full rounded-xl bg-gradient-to-r from-purple-950/20 via-amber-950/15 to-purple-950/20 border border-gold/40 p-2.5 sm:p-3 text-ink flex items-center justify-between gap-2 shadow-2xs mb-3.5">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-base sm:text-lg shrink-0">✨</span>
+                <Sparkles className="w-4 h-4 text-brass shrink-0" />
                 <div className="min-w-0">
                   <p className="font-bold text-xs text-ink truncate">Atelier Curated Look Active</p>
                   <p className="text-[10px] sm:text-[11px] text-ink/70 truncate">Multi-piece ensemble matching privilege applied to your bag</p>
@@ -6763,7 +6900,7 @@ export default function App() {
                 <div className="w-full min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 w-full min-w-0">
                     <p className="font-bold text-xs text-ink flex items-center gap-1.5 shrink-0">
-                      <span>🎟️</span> Promotional Voucher
+                      <Ticket className="w-3.5 h-3.5 text-brass" /> Promotional Voucher
                     </p>
                     <span className="text-[10px] text-brass font-bold tracking-tight break-all">
                       WELCOME15 · ORAYVE200
@@ -6827,11 +6964,13 @@ export default function App() {
             </div>
           ) : (
             <div className="py-16 text-center">
-              <p className="text-4xl">🛍</p>
-              <p className="mt-2 text-sm text-ink/70">Your bag is empty.</p>
+              <div className="w-14 h-14 mx-auto rounded-full bg-ink/5 border border-ink/10 flex items-center justify-center text-brass">
+                <ShoppingBag className="w-6 h-6" />
+              </div>
+              <p className="mt-3 text-sm text-ink/70">Your bag is empty.</p>
               <button
                 onClick={() => setView('store')}
-                className="mt-4 px-5 py-2.5 rounded-xl bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink transition"
+                className="mt-4 px-5 py-2.5 rounded-xl bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink transition cursor-pointer"
               >
                 Continue shopping
               </button>
@@ -6937,7 +7076,7 @@ export default function App() {
                                   {a.city}, {a.state || 'India'} — <span className="font-bold text-ink">{a.pin}</span>
                                 </p>
                                 <p className="text-xs text-ink/70 mt-1 flex items-center gap-1.5 font-semibold">
-                                  <span>📞</span> +91 {a.phone}
+                                  <Phone className="w-3 h-3 text-brass" /> +91 {a.phone}
                                 </p>
                               </div>
                             </div>
@@ -6952,10 +7091,10 @@ export default function App() {
                                 }
                                 showToast('Address removed');
                               }}
-                              className="text-ink/40 hover:text-rose-600 p-1 transition"
+                              className="text-ink/40 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer"
                               title="Delete address"
                             >
-                              🗑️
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </div>
@@ -7024,7 +7163,7 @@ export default function App() {
                       <div className="flex items-center justify-between border-b border-ink/10 pb-3">
                         <div>
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                            <span>📍</span> Dispatch Destination
+                            <MapPin className="w-3 h-3" /> Dispatch Destination
                           </div>
                           <h3 className="font-bold text-base text-ink">
                             Add New Delivery Address
@@ -7035,9 +7174,9 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowNewAddrForm(false)}
-                            className="text-xs font-bold text-ink/60 hover:text-ink transition px-3 py-1.5 rounded-lg border border-ink/15 hover:bg-bone"
+                            className="text-xs font-bold text-ink/60 hover:text-ink transition px-3 py-1.5 rounded-lg border border-ink/15 hover:bg-bone inline-flex items-center gap-1 cursor-pointer"
                           >
-                            ✕ Cancel
+                            <X className="w-3.5 h-3.5" /> Cancel
                           </button>
                         )}
                       </div>
@@ -7156,21 +7295,21 @@ export default function App() {
                         </label>
                         <div className="flex items-center gap-2.5 flex-wrap">
                           {[
-                            { id: 'Home', icon: '🏠', label: 'Home (All Day Delivery)' },
-                            { id: 'Work', icon: '🏢', label: 'Work (10 AM - 6 PM)' },
-                            { id: 'Other', icon: '📍', label: 'Other' }
+                            { id: 'Home', icon: 'home', label: 'Home (All Day Delivery)' },
+                            { id: 'Work', icon: 'building', label: 'Work (10 AM - 6 PM)' },
+                            { id: 'Other', icon: 'pin', label: 'Other' }
                           ].map(t => (
                             <button
                               key={t.id}
                               type="button"
                               onClick={() => setAddrType(t.id)}
-                              className={`px-4 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+                              className={`px-4 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
                                 addrType === t.id
                                   ? 'border-brass bg-ink text-gold shadow-sm'
                                   : 'border-ink/20 bg-bone/50 hover:bg-bone text-ink'
                               }`}
                             >
-                              <span>{t.icon}</span>
+                              <LuxIcon name={t.icon} className="w-3.5 h-3.5" />
                               <span>{t.label}</span>
                             </button>
                           ))}
@@ -7181,9 +7320,9 @@ export default function App() {
                       <div className="pt-2">
                         <button
                           type="submit"
-                          className="w-full py-3.5 rounded-xl bg-ink hover:bg-brass text-bone hover:text-ink text-xs font-bold transition duration-200 shadow-lg flex items-center justify-center gap-2 uppercase tracking-wider"
+                          className="w-full py-3.5 rounded-xl bg-ink hover:bg-brass text-bone hover:text-ink text-xs font-bold transition duration-200 shadow-lg flex items-center justify-center gap-2 uppercase tracking-wider cursor-pointer"
                         >
-                          <span>✓</span> Save Address &amp; Deliver Here
+                          <Check className="w-4 h-4" /> Save Address &amp; Deliver Here
                         </button>
                       </div>
                     </form>
@@ -7435,13 +7574,13 @@ export default function App() {
                 </div>
 
                 {/* Sparkling celebratory star icons */}
-                <span className="absolute -top-1 -right-1 text-xl animate-bounce">✨</span>
-                <span className="absolute -bottom-1 -left-1 text-base text-gold animate-pulse">✦</span>
+                <Sparkles className="absolute -top-1 -right-1 w-5 h-5 text-brass animate-bounce" />
+                <AuraMark className="absolute -bottom-1 -left-1 w-4 h-4 text-gold animate-pulse" />
               </div>
 
               {/* Animated Status Pill */}
               <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 text-[11px] font-extrabold tracking-widest uppercase mt-3 shadow-xs">
-                <span>✓</span> Tick! It&apos;s Done · Order Confirmed
+                <Check className="w-3.5 h-3.5" /> Order Confirmed
               </div>
 
               <h2 className="serif text-2xl sm:text-3xl mt-2 font-bold text-ink">
@@ -7457,8 +7596,8 @@ export default function App() {
               {/* Aura Wallet Perk Badge */}
               <div className="my-5 p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-stone-50 border border-amber-200 text-left flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-gold/20 text-gold flex items-center justify-center font-bold text-base shrink-0">
-                    ✦
+                  <div className="w-8 h-8 rounded-full bg-gold/20 text-brass flex items-center justify-center shrink-0">
+                    <AuraMark className="w-4 h-4" />
                   </div>
                   <div>
                     <b className="text-ink text-[11px]">Orayve Aura Club Member</b>
@@ -7468,7 +7607,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowWalletPassbook(true)}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[10px] font-bold text-amber-900 hover:bg-amber-100 transition whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[10px] font-bold text-amber-900 hover:bg-amber-100 transition whitespace-nowrap cursor-pointer"
                 >
                   View Passbook
                 </button>
@@ -7477,9 +7616,9 @@ export default function App() {
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <button
                   onClick={() => setInvoiceModalOrder(lastPlacedOrder)}
-                  className="px-6 py-2.5 rounded-xl bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink shadow-md transition flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink shadow-md transition flex items-center gap-2 cursor-pointer"
                 >
-                  <span>🧾</span>
+                  <FileText className="w-4 h-4 text-gold" />
                   <span>GST Tax Invoice</span>
                 </button>
                 <button
@@ -7487,9 +7626,9 @@ export default function App() {
                     setView('orders');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="px-6 py-2.5 rounded-xl border border-ink/25 text-xs font-bold hover:bg-bone transition flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl border border-ink/25 text-xs font-bold hover:bg-bone transition flex items-center gap-2 cursor-pointer"
                 >
-                  <span>📦</span>
+                  <Package className="w-4 h-4 text-brass" />
                   <span>Track in My Orders</span>
                 </button>
               </div>
@@ -7598,9 +7737,9 @@ export default function App() {
                                   <b className="text-base text-ink mr-1">{inr(o.total)}</b>
                                   <button
                                     onClick={() => setInvoiceModalOrder(o)}
-                                    className="px-3 py-1.5 rounded-lg bg-bone border border-brass/40 text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg bg-bone border border-brass/40 text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                                   >
-                                    🧾 Tax Invoice
+                                    <FileText className="w-3.5 h-3.5 text-brass" /> Tax Invoice
                                   </button>
 
                                   {/* Phase 2: Digital Certificate & Warranty */}
@@ -7609,7 +7748,7 @@ export default function App() {
                                     className="px-3 py-1.5 rounded-lg border border-gold/60 bg-ink text-gold text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                     title="View Atelier Cryptographic Certificate & 1-Year Warranty"
                                   >
-                                    <span>🛡️</span> Authenticity &amp; Warranty
+                                    <ShieldCheck className="w-3.5 h-3.5" /> Authenticity &amp; Warranty
                                   </button>
                                   <button
                                     type="button"
@@ -7617,16 +7756,16 @@ export default function App() {
                                     className="px-3 py-1.5 rounded-lg border border-blue-400 bg-blue-50 text-blue-900 text-xs font-bold hover:bg-blue-900 hover:text-white transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                     title="Visual Blue Dart Transit Tracking & Milestones"
                                   >
-                                    <span>🛰️</span> Visual Journey Map
+                                    <Radar className="w-3.5 h-3.5" /> Visual Journey Map
                                   </button>
 
                                   {/* Cancel Button (Available until Delivered) */}
                                   {canCancel && (
                                     <button
                                       onClick={() => openCancelModal(o)}
-                                      className="px-3 py-1.5 rounded-lg border border-rose-300 bg-rose-50/60 text-rose-700 text-xs font-bold hover:bg-rose-100 transition shadow-xs flex items-center gap-1.5"
+                                      className="px-3 py-1.5 rounded-lg border border-rose-300 bg-rose-50/60 text-rose-700 text-xs font-bold hover:bg-rose-100 transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                     >
-                                      <span>✕</span> Cancel Order
+                                      <X className="w-3.5 h-3.5" /> Cancel Order
                                     </button>
                                   )}
 
@@ -7634,19 +7773,19 @@ export default function App() {
                                   {canReturnOrReplace && (
                                     <>
                                       <span className="text-[10px] font-bold text-amber-800 bg-amber-100/90 px-2 py-1 rounded-md border border-amber-300 flex items-center gap-1 shadow-2xs">
-                                        <span>⏱️</span> {daysRemaining}d return window
+                                        <Clock className="w-3 h-3" /> {daysRemaining}d return window
                                       </span>
                                       <button
                                         onClick={() => openReturnModal(o, 'RETURN')}
                                         className="px-3 py-1.5 rounded-lg border border-brass/50 bg-brass/10 text-ink text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                       >
-                                        <span>🔄</span> Return
+                                        <RefreshCw className="w-3.5 h-3.5" /> Return
                                       </button>
                                       <button
                                         onClick={() => openReturnModal(o, 'REPLACE')}
                                         className="px-3 py-1.5 rounded-lg border border-ink/20 bg-white text-ink text-xs font-bold hover:bg-bone transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                       >
-                                        <span>🔁</span> Replace
+                                        <Repeat className="w-3.5 h-3.5" /> Replace
                                       </button>
                                       <button
                                         onClick={() => {
@@ -7658,7 +7797,7 @@ export default function App() {
                                         className="px-3 py-1.5 rounded-lg border border-purple-400 bg-purple-50 text-purple-900 text-xs font-bold hover:bg-purple-900 hover:text-white transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                         title="1-Minute Doorstep Pick & Swap: Deliver new, collect old simultaneously"
                                       >
-                                        <span>⚡</span> 1-Min Doorstep Swap
+                                        <Zap className="w-3.5 h-3.5" /> 1-Min Doorstep Swap
                                       </button>
                                     </>
                                   )}
@@ -7666,7 +7805,7 @@ export default function App() {
                                   {/* Completed badge if status === 12 or return window expired */}
                                   {(o.status === 12 || isOrderCompleted) && (
                                     <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-300 flex items-center gap-1 shadow-2xs">
-                                      <span>✓</span> Order Completed · Return Window Closed
+                                      <Check className="w-3.5 h-3.5" /> Order Completed · Return Window Closed
                                     </span>
                                   )}
 
@@ -7677,7 +7816,7 @@ export default function App() {
                                       className="px-3 py-1.5 rounded-lg border border-gold/70 bg-gradient-to-r from-amber-500/15 to-yellow-500/20 text-ink text-xs font-bold hover:bg-gold hover:text-ink transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                       title="Leave rating & review for products in this order"
                                     >
-                                      <span>⭐</span> Review Products
+                                      <Star className="w-3.5 h-3.5 fill-brass text-brass" /> Review Products
                                     </button>
                                   )}
                                 </div>
@@ -7702,229 +7841,229 @@ export default function App() {
                                       </div>
                                     ))}
                                   </div>
-                                  <div className="flex flex-wrap items-center justify-between pt-1.5 border-t border-ink/5 gap-2">
-                                    <p className="text-xs text-ink/70 font-medium">{currentStat.desc}</p>
-                                    <button
-                                      type="button"
-                                      onClick={() => openTransitModal(o)}
-                                      className="text-xs font-bold text-brass hover:text-gold flex items-center gap-1 cursor-pointer transition hover:underline"
-                                    >
-                                      <span>🛰️</span> Live Transit Journey Map →
-                                    </button>
+                                    <div className="flex flex-wrap items-center justify-between pt-1.5 border-t border-ink/5 gap-2">
+                                      <p className="text-xs text-ink/70 font-medium">{currentStat.desc}</p>
+                                      <button
+                                        type="button"
+                                        onClick={() => openTransitModal(o)}
+                                        className="text-xs font-bold text-brass hover:text-gold flex items-center gap-1.5 cursor-pointer transition hover:underline"
+                                      >
+                                        <Radar className="w-3.5 h-3.5" /> Live Transit Journey Map →
+                                      </button>
+                                    </div>
                                   </div>
-                                </div>
-                              )}
+                                )}
 
-                              {/* Cancellation Flow Progression & Banner */}
-                              {isCancelledFlow && (
-                                <div className="space-y-3 p-4 rounded-xl border border-amber-200 bg-amber-50/60">
-                                  <div className="grid grid-cols-3 gap-2">
-                                    {[
-                                      { label: 'ORDER PLACED', active: true },
-                                      { label: 'CANCELLATION IN PROCESS', active: true },
-                                      { label: 'REFUND INITIATED', active: o.status === 5 }
-                                    ].map((step, idx) => (
-                                      <div key={idx} className="text-center">
-                                        <div className={`h-2 rounded-full mb-1.5 ${step.active ? (o.status === 5 && idx === 2 ? 'bg-purple-600' : 'bg-amber-600') : 'bg-ink/15'}`} />
-                                        <p className={`text-[10px] font-bold ${step.active ? 'text-ink' : 'opacity-40'}`}>
-                                          {step.label}
-                                        </p>
-                                      </div>
-                                    ))}
+                                {/* Cancellation Flow Progression & Banner */}
+                                {isCancelledFlow && (
+                                  <div className="space-y-3 p-4 rounded-xl border border-amber-200 bg-amber-50/60">
+                                    <div className="grid grid-cols-3 gap-2">
+                                      {[
+                                        { label: 'ORDER PLACED', active: true },
+                                        { label: 'CANCELLATION IN PROCESS', active: true },
+                                        { label: 'REFUND INITIATED', active: o.status === 5 }
+                                      ].map((step, idx) => (
+                                        <div key={idx} className="text-center">
+                                          <div className={`h-2 rounded-full mb-1.5 ${step.active ? (o.status === 5 && idx === 2 ? 'bg-purple-600' : 'bg-amber-600') : 'bg-ink/15'}`} />
+                                          <p className={`text-[10px] font-bold ${step.active ? 'text-ink' : 'opacity-40'}`}>
+                                            {step.label}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+
+                                    <div className="pt-1 text-xs space-y-1">
+                                      {o.status === 4 ? (
+                                        <div className="bg-white p-3.5 rounded-lg border border-amber-300/80 shadow-xs space-y-1.5">
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
+                                              <Clock className="w-3.5 h-3.5" /> Status: Cancellation in process for checking
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                              Verification in Progress
+                                            </span>
+                                          </div>
+                                          <p className="text-ink/80 text-[11px] leading-relaxed">
+                                            Your cancellation request has been received. Our fulfillment team is checking logistics status. Once verification is complete (approx. 1 hour), refund will be initiated directly back to your payment source.
+                                          </p>
+                                          {o.cancelInfo?.reason && (
+                                            <p className="text-[10px] text-ink/60"><b>Reason:</b> {o.cancelInfo.reason}</p>
+                                          )}
+                                          <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-[10px] text-ink/50">Refund Target: Original payment source (3 to 5 business days)</span>
+                                            <button
+                                              onClick={() => handleSimulateTime(o.id, 1)}
+                                              className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs inline-flex items-center gap-1 cursor-pointer"
+                                              title="Simulate 1 hour passing to view auto-refund"
+                                            >
+                                              <Zap className="w-3 h-3" /> Fast-Forward 1 hr (Demo Auto-Refund)
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <div className="bg-white p-3.5 rounded-lg border border-purple-300/80 shadow-xs space-y-1">
+                                          <span className="font-bold text-purple-900 flex items-center gap-1.5 text-xs">
+                                            <Check className="w-3.5 h-3.5" /> Status: Refund Initiated
+                                          </span>
+                                          <p className="text-ink/80 text-[11px]">
+                                            <b>Refund initiated.</b> Amount of <b>{inr(o.total)}</b> will be credited back to your original payment source within <b>3 to 5 business days</b>.
+                                          </p>
+                                          <p className="text-[10px] text-purple-700">Bank ARN / Reversal generated successfully.</p>
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
+                                )}
 
-                                  <div className="pt-1 text-xs space-y-1">
-                                    {o.status === 4 ? (
-                                      <div className="bg-white p-3.5 rounded-lg border border-amber-300/80 shadow-xs space-y-1.5">
-                                        <div className="flex items-center justify-between">
+                                {/* Return Flow Progression & Banner */}
+                                {isReturnFlow && (
+                                  <div className="space-y-3 p-4 rounded-xl border border-cyan-200 bg-cyan-50/60">
+                                    <div className="grid grid-cols-3 gap-2">
+                                      {[
+                                        { label: 'RETURN IN PROCESS', active: true },
+                                        { label: 'PICKUP SCHEDULED', active: o.status >= 7 },
+                                        { label: 'REFUND INITIATED', active: o.status === 8 }
+                                      ].map((step, idx) => (
+                                        <div key={idx} className="text-center">
+                                          <div className={`h-2 rounded-full mb-1.5 ${step.active ? (o.status === 8 && idx === 2 ? 'bg-purple-600' : 'bg-cyan-600') : 'bg-ink/15'}`} />
+                                          <p className={`text-[10px] font-bold ${step.active ? 'text-ink' : 'opacity-40'}`}>
+                                            {step.label}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+
+                                    <div className="pt-1 text-xs space-y-1">
+                                      {o.status === 6 && (
+                                        <div className="bg-white p-3.5 rounded-lg border border-amber-300 shadow-xs space-y-1.5">
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
+                                              <Clock className="w-3.5 h-3.5" /> Status: Return in process
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                              Quality Verification
+                                            </span>
+                                          </div>
+                                          <p className="text-ink/80 text-[11px] leading-relaxed">
+                                            Your return request has been submitted. Our logistics partner will be assigned for doorstep pickup within 2 hours.
+                                          </p>
+                                          {o.returnInfo?.reason && (
+                                            <p className="text-[10px] text-ink/60"><b>Reason:</b> {o.returnInfo.reason}</p>
+                                          )}
+                                          <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-[10px] text-ink/50">Keep the item in its original luxury box with tags intact.</span>
+                                            <button
+                                              onClick={() => handleSimulateTime(o.id, 2)}
+                                              className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs inline-flex items-center gap-1 cursor-pointer"
+                                            >
+                                              <Zap className="w-3 h-3" /> Fast-Forward 2 hrs (Demo Pickup)
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {o.status === 7 && (
+                                        <div className="bg-white p-3.5 rounded-lg border border-cyan-300 shadow-xs space-y-1.5">
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-bold text-cyan-900 flex items-center gap-1.5 text-xs">
+                                              <Truck className="w-3.5 h-3.5" /> Status: Item will be picked up
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-100 text-cyan-800">
+                                              Courier Assigned
+                                            </span>
+                                          </div>
+                                          <p className="text-ink/80 text-[11px] leading-relaxed">
+                                            Our courier executive has been dispatched and <b>will pick up the item</b> from your registered shipping address today. Please hand over the package safely.
+                                          </p>
+                                          <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-[10px] text-ink/50">Upon doorstep pickup, refund will be triggered immediately.</span>
+                                            <button
+                                              onClick={() => handleSimulateTime(o.id, 1)}
+                                              className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs inline-flex items-center gap-1 cursor-pointer"
+                                            >
+                                              <Zap className="w-3 h-3" /> Fast-Forward to Refund (Demo)
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {o.status === 8 && (
+                                        <div className="bg-white p-3.5 rounded-lg border border-purple-300 shadow-xs space-y-1">
+                                          <span className="font-bold text-purple-900 flex items-center gap-1.5 text-xs">
+                                            <Check className="w-3.5 h-3.5" /> Status: Refund Initiated
+                                          </span>
+                                          <p className="text-ink/80 text-[11px]">
+                                            Returned item has been collected and verified. <b>Refund initiated</b> of <b>{inr(o.total)}</b> will be credited back to your payment source within <b>3 to 5 business days</b>.
+                                          </p>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Replacement Flow Progression & Banner */}
+                                {isReplaceFlow && (
+                                  <div className="space-y-3 p-4 rounded-xl border border-indigo-200 bg-indigo-50/60">
+                                    <div className="grid grid-cols-3 gap-2">
+                                      {[
+                                        { label: 'REPLACEMENT IN PROCESS', active: true },
+                                        { label: 'REPLACEMENT PICKUP', active: o.status >= 10 },
+                                        { label: 'REPLACEMENT DELIVERED', active: o.status === 11 }
+                                      ].map((step, idx) => (
+                                        <div key={idx} className="text-center">
+                                          <div className={`h-2 rounded-full mb-1.5 ${step.active ? (o.status === 11 ? 'bg-emerald-600' : 'bg-indigo-600') : 'bg-ink/15'}`} />
+                                          <p className={`text-[10px] font-bold ${step.active ? 'text-ink' : 'opacity-40'}`}>
+                                            {step.label}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+
+                                    <div className="pt-1 text-xs space-y-1">
+                                      {o.status === 9 && (
+                                        <div className="bg-white p-3.5 rounded-lg border border-amber-300 shadow-xs space-y-1.5">
                                           <span className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
-                                            <span>⏳</span> Status: Cancellation in process for checking
+                                            <Clock className="w-3.5 h-3.5" /> Status: Replacement in process
                                           </span>
-                                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                                            Verification in Progress
+                                          <p className="text-ink/80 text-[11px]">
+                                            Replacement order is being prepared by our warehouse. Doorstep exchange will be assigned within 2 hours.
+                                          </p>
+                                          <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-[10px] text-ink/50">Replacement preference: {o.returnInfo?.replacementVariant || 'Same item'}</span>
+                                            <button
+                                              onClick={() => handleSimulateTime(o.id, 2)}
+                                              className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs inline-flex items-center gap-1 cursor-pointer"
+                                            >
+                                              <Zap className="w-3 h-3" /> Fast-Forward 2 hrs (Demo Pickup)
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {o.status === 10 && (
+                                        <div className="bg-white p-3.5 rounded-lg border border-indigo-300 shadow-xs space-y-1.5">
+                                          <span className="font-bold text-indigo-900 flex items-center gap-1.5 text-xs">
+                                            <Truck className="w-3.5 h-3.5" /> Status: Item will be picked up &amp; exchanged
                                           </span>
+                                          <p className="text-ink/80 text-[11px]">
+                                            Courier partner will pick up the current product and deliver your fresh replacement piece simultaneously at your doorstep.
+                                          </p>
+                                          <div className="pt-1 flex justify-end">
+                                            <button
+                                              onClick={() => handleSimulateTime(o.id, 1)}
+                                              className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs inline-flex items-center gap-1 cursor-pointer"
+                                            >
+                                              <Zap className="w-3 h-3" /> Fast-Forward to Delivered (Demo)
+                                            </button>
+                                          </div>
                                         </div>
-                                        <p className="text-ink/80 text-[11px] leading-relaxed">
-                                          Your cancellation request has been received. Our fulfillment team is checking logistics status. Once verification is complete (approx. 1 hour), refund will be initiated directly back to your payment source.
-                                        </p>
-                                        {o.cancelInfo?.reason && (
-                                          <p className="text-[10px] text-ink/60"><b>Reason:</b> {o.cancelInfo.reason}</p>
-                                        )}
-                                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                                          <span className="text-[10px] text-ink/50">Refund Target: Original payment source (3 to 5 business days)</span>
-                                          <button
-                                            onClick={() => handleSimulateTime(o.id, 1)}
-                                            className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs"
-                                            title="Simulate 1 hour passing to view auto-refund"
-                                          >
-                                            ⚡ Fast-Forward 1 hr (Demo Auto-Refund)
-                                          </button>
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="bg-white p-3.5 rounded-lg border border-purple-300/80 shadow-xs space-y-1">
-                                        <span className="font-bold text-purple-900 flex items-center gap-1.5 text-xs">
-                                          <span>✓</span> Status: Refund Initiated
-                                        </span>
-                                        <p className="text-ink/80 text-[11px]">
-                                          <b>Refund initiated.</b> Amount of <b>{inr(o.total)}</b> will be credited back to your original payment source within <b>3 to 5 business days</b>.
-                                        </p>
-                                        <p className="text-[10px] text-purple-700">Bank ARN / Reversal generated successfully.</p>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
+                                      )}
 
-                              {/* Return Flow Progression & Banner */}
-                              {isReturnFlow && (
-                                <div className="space-y-3 p-4 rounded-xl border border-cyan-200 bg-cyan-50/60">
-                                  <div className="grid grid-cols-3 gap-2">
-                                    {[
-                                      { label: 'RETURN IN PROCESS', active: true },
-                                      { label: 'PICKUP SCHEDULED', active: o.status >= 7 },
-                                      { label: 'REFUND INITIATED', active: o.status === 8 }
-                                    ].map((step, idx) => (
-                                      <div key={idx} className="text-center">
-                                        <div className={`h-2 rounded-full mb-1.5 ${step.active ? (o.status === 8 && idx === 2 ? 'bg-purple-600' : 'bg-cyan-600') : 'bg-ink/15'}`} />
-                                        <p className={`text-[10px] font-bold ${step.active ? 'text-ink' : 'opacity-40'}`}>
-                                          {step.label}
-                                        </p>
-                                      </div>
-                                    ))}
-                                  </div>
-
-                                  <div className="pt-1 text-xs space-y-1">
-                                    {o.status === 6 && (
-                                      <div className="bg-white p-3.5 rounded-lg border border-amber-300 shadow-xs space-y-1.5">
-                                        <div className="flex items-center justify-between">
-                                          <span className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
-                                            <span>⏳</span> Status: Return in process
+                                      {o.status === 11 && (
+                                        <div className="bg-white p-3.5 rounded-lg border border-emerald-300 shadow-xs space-y-1">
+                                          <span className="font-bold text-emerald-900 flex items-center gap-1.5 text-xs">
+                                            <Check className="w-3.5 h-3.5" /> Status: Replacement Delivered
                                           </span>
-                                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                                            Quality Verification
-                                          </span>
-                                        </div>
-                                        <p className="text-ink/80 text-[11px] leading-relaxed">
-                                          Your return request has been submitted. Our logistics partner will be assigned for doorstep pickup within 2 hours.
-                                        </p>
-                                        {o.returnInfo?.reason && (
-                                          <p className="text-[10px] text-ink/60"><b>Reason:</b> {o.returnInfo.reason}</p>
-                                        )}
-                                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                                          <span className="text-[10px] text-ink/50">Keep the item in its original luxury box with tags intact.</span>
-                                          <button
-                                            onClick={() => handleSimulateTime(o.id, 2)}
-                                            className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs"
-                                          >
-                                            ⚡ Fast-Forward 2 hrs (Demo Pickup)
-                                          </button>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {o.status === 7 && (
-                                      <div className="bg-white p-3.5 rounded-lg border border-cyan-300 shadow-xs space-y-1.5">
-                                        <div className="flex items-center justify-between">
-                                          <span className="font-bold text-cyan-900 flex items-center gap-1.5 text-xs">
-                                            <span>🚚</span> Status: Item will be picked up
-                                          </span>
-                                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-100 text-cyan-800">
-                                            Courier Assigned
-                                          </span>
-                                        </div>
-                                        <p className="text-ink/80 text-[11px] leading-relaxed">
-                                          Our courier executive has been dispatched and <b>will pick up the item</b> from your registered shipping address today. Please hand over the package safely.
-                                        </p>
-                                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                                          <span className="text-[10px] text-ink/50">Upon doorstep pickup, refund will be triggered immediately.</span>
-                                          <button
-                                            onClick={() => handleSimulateTime(o.id, 1)}
-                                            className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs"
-                                          >
-                                            ⚡ Fast-Forward to Refund (Demo)
-                                          </button>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {o.status === 8 && (
-                                      <div className="bg-white p-3.5 rounded-lg border border-purple-300 shadow-xs space-y-1">
-                                        <span className="font-bold text-purple-900 flex items-center gap-1.5 text-xs">
-                                          <span>✓</span> Status: Refund Initiated
-                                        </span>
-                                        <p className="text-ink/80 text-[11px]">
-                                          Returned item has been collected and verified. <b>Refund initiated</b> of <b>{inr(o.total)}</b> will be credited back to your payment source within <b>3 to 5 business days</b>.
-                                        </p>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Replacement Flow Progression & Banner */}
-                              {isReplaceFlow && (
-                                <div className="space-y-3 p-4 rounded-xl border border-indigo-200 bg-indigo-50/60">
-                                  <div className="grid grid-cols-3 gap-2">
-                                    {[
-                                      { label: 'REPLACEMENT IN PROCESS', active: true },
-                                      { label: 'REPLACEMENT PICKUP', active: o.status >= 10 },
-                                      { label: 'REPLACEMENT DELIVERED', active: o.status === 11 }
-                                    ].map((step, idx) => (
-                                      <div key={idx} className="text-center">
-                                        <div className={`h-2 rounded-full mb-1.5 ${step.active ? (o.status === 11 ? 'bg-emerald-600' : 'bg-indigo-600') : 'bg-ink/15'}`} />
-                                        <p className={`text-[10px] font-bold ${step.active ? 'text-ink' : 'opacity-40'}`}>
-                                          {step.label}
-                                        </p>
-                                      </div>
-                                    ))}
-                                  </div>
-
-                                  <div className="pt-1 text-xs space-y-1">
-                                    {o.status === 9 && (
-                                      <div className="bg-white p-3.5 rounded-lg border border-amber-300 shadow-xs space-y-1.5">
-                                        <span className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
-                                          <span>⏳</span> Status: Replacement in process
-                                        </span>
-                                        <p className="text-ink/80 text-[11px]">
-                                          Replacement order is being prepared by our warehouse. Doorstep exchange will be assigned within 2 hours.
-                                        </p>
-                                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                                          <span className="text-[10px] text-ink/50">Replacement preference: {o.returnInfo?.replacementVariant || 'Same item'}</span>
-                                          <button
-                                            onClick={() => handleSimulateTime(o.id, 2)}
-                                            className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs"
-                                          >
-                                            ⚡ Fast-Forward 2 hrs (Demo Pickup)
-                                          </button>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {o.status === 10 && (
-                                      <div className="bg-white p-3.5 rounded-lg border border-indigo-300 shadow-xs space-y-1.5">
-                                        <span className="font-bold text-indigo-900 flex items-center gap-1.5 text-xs">
-                                          <span>🚚</span> Status: Item will be picked up &amp; exchanged
-                                        </span>
-                                        <p className="text-ink/80 text-[11px]">
-                                          Courier partner will pick up the current product and deliver your fresh replacement piece simultaneously at your doorstep.
-                                        </p>
-                                        <div className="pt-1 flex justify-end">
-                                          <button
-                                            onClick={() => handleSimulateTime(o.id, 1)}
-                                            className="px-2.5 py-1 rounded-md bg-brass text-ink font-bold text-[10px] hover:opacity-90 shadow-xs"
-                                          >
-                                            ⚡ Fast-Forward to Delivered (Demo)
-                                          </button>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {o.status === 11 && (
-                                      <div className="bg-white p-3.5 rounded-lg border border-emerald-300 shadow-xs space-y-1">
-                                        <span className="font-bold text-emerald-900 flex items-center gap-1.5 text-xs">
-                                          <span>✓</span> Status: Replacement Delivered
-                                        </span>
                                         <p className="text-ink/80 text-[11px]">
                                           Your replacement piece has been successfully delivered and handed over. Enjoy your ORAYVE luxury creation!
                                         </p>
@@ -8024,7 +8163,7 @@ export default function App() {
                                                 title={existingReview.title || 'Verified review'}
                                                 className="w-full flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"
                                               >
-                                                <span>✓</span> Reviewed ★ {existingReview.rate || 5}
+                                                <Check className="w-3 h-3" /> Reviewed · {existingReview.rate || 5}★
                                               </span>
                                             ) : (
                                               <button
@@ -8032,7 +8171,7 @@ export default function App() {
                                                 onClick={() => startReviewForItem(o, item, matchedProd)}
                                                 className="w-full flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[10px] font-bold bg-amber-500/15 border border-gold/60 text-amber-900 hover:bg-gold hover:text-ink transition shadow-2xs cursor-pointer"
                                               >
-                                                <span>⭐</span> Write Review
+                                                <Star className="w-3 h-3 fill-brass text-brass" /> Write Review
                                               </button>
                                             )}
                                           </div>
@@ -8069,8 +8208,8 @@ export default function App() {
               <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl border border-brass/40 text-left relative">
                 {/* Gate Header */}
                 <div className="text-center space-y-1 pb-3 border-b border-ink/10">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-300 mx-auto flex items-center justify-center text-stone-950 font-bold text-2xl shadow-lg border border-amber-200">
-                    🛡️
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-300 mx-auto flex items-center justify-center text-stone-950 shadow-lg border border-amber-200">
+                    <ShieldCheck className="w-7 h-7" strokeWidth={2} />
                   </div>
                   <h2 className="serif text-2xl font-bold text-ink mt-2">Executive Admin Portal</h2>
                   <p className="text-xs text-ink/60">Secure administrative access &amp; staff governance</p>
@@ -8081,20 +8220,22 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAdminGateTab('login')}
-                    className={`py-2 rounded-lg transition cursor-pointer text-center ${
+                    className={`py-2 rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5 ${
                       adminGateTab === 'login' ? 'bg-ink text-bone shadow-xs' : 'text-ink/60 hover:text-ink'
                     }`}
                   >
-                    🔑 Admin Sign In
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Admin Sign In</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setAdminGateTab('register')}
-                    className={`py-2 rounded-lg transition cursor-pointer text-center ${
+                    className={`py-2 rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5 ${
                       adminGateTab === 'register' ? 'bg-ink text-bone shadow-xs' : 'text-ink/60 hover:text-ink'
                     }`}
                   >
-                    🛡️ Register Staff
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Register Staff</span>
                   </button>
                 </div>
 
@@ -8124,7 +8265,7 @@ export default function App() {
                             localStorage.setItem('orv_admin_name', data.name || 'Admin');
                             localStorage.setItem('orv_view', 'admin');
                           } catch {}
-                          showToast(data.message || (data.role === 'SUPER_ADMIN' ? '👑 Super Admin Console Unlocked' : '👁️ Staff Viewer Console Unlocked'));
+                          showToast(data.message || (data.role === 'SUPER_ADMIN' ? 'Super Admin Console Unlocked' : 'Staff Viewer Console Unlocked'));
                           refreshStaffList();
                         } else {
                           // Offline / client-side master credential fallback
@@ -8138,7 +8279,7 @@ export default function App() {
                               localStorage.setItem('orv_admin_name', 'Super Admin');
                               localStorage.setItem('orv_view', 'admin');
                             } catch {}
-                            showToast('👑 Super Admin Console Unlocked');
+                            showToast('Super Admin Console Unlocked');
                           } else {
                             showToast(data.message || 'Invalid administrative credentials', true);
                           }
@@ -8154,7 +8295,7 @@ export default function App() {
                             localStorage.setItem('orv_admin_name', 'Super Admin');
                             localStorage.setItem('orv_view', 'admin');
                           } catch {}
-                          showToast('👑 Super Admin Console Unlocked');
+                          showToast('Super Admin Console Unlocked');
                         } else {
                           showToast('Authentication error. Please check credentials.', true);
                         }
@@ -8201,7 +8342,7 @@ export default function App() {
 
                     <div className="pt-2 border-t border-ink/5 text-center">
                       <p className="text-[11px] text-ink/50 flex items-center justify-center gap-1.5 font-medium">
-                        <span>🔒</span> 256-Bit Encrypted Session · Strict Role-Based Governance
+                        <Lock className="w-3 h-3 text-brass" /> 256-Bit Encrypted Session · Strict Role-Based Governance
                       </p>
                     </div>
                   </form>
@@ -8338,7 +8479,7 @@ export default function App() {
 
                     <div className="p-3 rounded-xl bg-amber-500/10 border border-gold/40 text-[11px] text-amber-950 space-y-1">
                       <div className="font-bold flex items-center gap-1.5 text-amber-900">
-                        <span>ℹ️</span> Role: Staff Admin (Read-Only Viewer)
+                        <AlertCircle className="w-3.5 h-3.5" /> Role: Staff Admin (Read-Only Viewer)
                       </div>
                       <p className="leading-relaxed">
                         Staff accounts are created with zero-trust inspection permissions. Staff can review analytics, orders, products, and users, but cannot add, edit, or delete any data.
@@ -8363,46 +8504,46 @@ export default function App() {
               {
                 id: 'analytics',
                 title: 'Analytics & Insights',
-                icon: '📊',
+                icon: 'chart',
                 items: [
-                  { key: 'analytics:overview', tab: 'analytics', sub: 'overview', icon: '📈', label: 'Business Overview', desc: 'Revenue KPIs & categories' },
-                  { key: 'analytics:stock-alerts', tab: 'analytics', sub: 'stock-alerts', icon: '⚠️', label: 'Low Stock Alerts', desc: 'SKUs ≤ 10 units left', badge: lowStockCount, alert: lowStockCount > 0 },
+                  { key: 'analytics:overview', tab: 'analytics', sub: 'overview', icon: 'trending', label: 'Business Overview', desc: 'Revenue KPIs & categories' },
+                  { key: 'analytics:stock-alerts', tab: 'analytics', sub: 'stock-alerts', icon: 'alert', label: 'Low Stock Alerts', desc: 'SKUs ≤ 10 units left', badge: lowStockCount, alert: lowStockCount > 0 },
                   ...(adminRole === 'SUPER_ADMIN' ? [
-                    { key: 'feedbacks:reviews', tab: 'feedbacks', sub: 'reviews', icon: '📢', label: 'Guestbook Feedbacks', desc: 'Ratings & customer voice', badge: adminFeedbacks.length },
-                    { key: 'feedbacks:visitors', tab: 'feedbacks', sub: 'visitors', icon: '🌐', label: 'Live Visitor Traffic', desc: 'Active patron footfall', badge: visitorCount.live || 1 }
+                    { key: 'feedbacks:reviews', tab: 'feedbacks', sub: 'reviews', icon: 'message', label: 'Guestbook Feedbacks', desc: 'Ratings & customer voice', badge: adminFeedbacks.length },
+                    { key: 'feedbacks:visitors', tab: 'feedbacks', sub: 'visitors', icon: 'globe', label: 'Live Visitor Traffic', desc: 'Active patron footfall', badge: visitorCount.live || 1 }
                   ] : [])
                 ]
               },
               {
                 id: 'users_orders',
                 title: 'Users & Orders',
-                icon: '👥',
+                icon: 'users',
                 items: [
-                  { key: 'users:directory', tab: 'users', sub: 'directory', icon: '👤', label: 'User Details', desc: 'Profiles, ban & directory', badge: users.length },
-                  { key: 'orders:ALL', tab: 'orders', sub: 'ALL', icon: '📦', label: 'Orders', desc: 'All live orders & invoices', badge: orders.length },
-                  { key: 'orders:ISSUES', tab: 'orders', sub: 'ISSUES', icon: '🔄', label: 'Returns & Cancels', desc: 'Swaps, returns & refunds', badge: issueOrdersCount, alert: issueOrdersCount > 0 },
-                  { key: 'wallets:balances', tab: 'wallets', sub: 'balances', icon: '💳', label: 'Aura Wallets', desc: 'User points & VIP tiers' }
+                  { key: 'users:directory', tab: 'users', sub: 'directory', icon: 'user', label: 'User Details', desc: 'Profiles, ban & directory', badge: users.length },
+                  { key: 'orders:ALL', tab: 'orders', sub: 'ALL', icon: 'orders', label: 'Orders', desc: 'All live orders & invoices', badge: orders.length },
+                  { key: 'orders:ISSUES', tab: 'orders', sub: 'ISSUES', icon: 'sync', label: 'Returns & Cancels', desc: 'Swaps, returns & refunds', badge: issueOrdersCount, alert: issueOrdersCount > 0 },
+                  { key: 'wallets:balances', tab: 'wallets', sub: 'balances', icon: 'wallet', label: 'Aura Wallets', desc: 'User points & VIP tiers' }
                 ]
               },
               {
                 id: 'catalog',
                 title: 'Catalog & Offers',
-                icon: '🏷️',
+                icon: 'tag',
                 items: [
-                  { key: 'products:list', tab: 'products', sub: 'list', icon: '🛍️', label: 'All Products', desc: 'Inventory, pricing & SKUs', badge: products.length },
-                  { key: 'products:new', tab: 'products', sub: 'new', icon: '➕', label: 'Add New Product', desc: 'Create luxury product' },
-                  { key: 'categories:list', tab: 'categories', sub: 'list', icon: '🗂️', label: 'Categories & HSN', desc: 'Collections & GST codes', badge: categories.length },
-                  { key: 'coupons:list', tab: 'coupons', sub: 'list', icon: '🎟️', label: 'Discount Coupons', desc: 'Promo vouchers & rules', badge: coupons.filter(c => c.on).length }
+                  { key: 'products:list', tab: 'products', sub: 'list', icon: 'bag', label: 'All Products', desc: 'Inventory, pricing & SKUs', badge: products.length },
+                  { key: 'products:new', tab: 'products', sub: 'new', icon: 'plus', label: 'Add New Product', desc: 'Create luxury product' },
+                  { key: 'categories:list', tab: 'categories', sub: 'list', icon: 'layers', label: 'Categories & HSN', desc: 'Collections & GST codes', badge: categories.length },
+                  { key: 'coupons:list', tab: 'coupons', sub: 'list', icon: 'ticket', label: 'Discount Coupons', desc: 'Promo vouchers & rules', badge: coupons.filter(c => c.on).length }
                 ]
               },
               {
                 id: 'governance',
                 title: 'Audit & Governance',
-                icon: '🛡️',
+                icon: 'shield',
                 items: [
-                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: '🔔', label: 'Notifications & Logs', desc: 'Settlements & purge feed', badge: adminNotifications.length },
+                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: 'bell', label: 'Notifications & Logs', desc: 'Settlements & purge feed', badge: adminNotifications.length },
                   ...(adminRole === 'SUPER_ADMIN' ? [
-                    { key: 'staff:roles', tab: 'staff', sub: 'roles', icon: '👑', label: 'Admins & Staff Roles', desc: 'Access control & passwords', badge: staffList.length }
+                    { key: 'staff:roles', tab: 'staff', sub: 'roles', icon: 'crown', label: 'Admins & Staff Roles', desc: 'Access control & passwords', badge: staffList.length }
                   ] : [])
                 ]
               }
@@ -8472,10 +8613,10 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setMobileAdminDrawerOpen(false)}
-                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-bone flex items-center justify-center text-sm font-bold cursor-pointer shrink-0"
+                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-bone flex items-center justify-center cursor-pointer shrink-0"
                       aria-label="Close sections drawer"
                     >
-                      ✕
+                      <X className="w-4 h-4" />
                     </button>
                   ) : (
                     <button
@@ -8502,14 +8643,14 @@ export default function App() {
                             className="w-full px-2 py-1 flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-brass hover:text-ink transition cursor-pointer rounded-lg hover:bg-bone/60"
                           >
                             <span className="flex items-center gap-1.5 truncate">
-                              <span>{group.icon}</span>
+                              <LuxIcon name={group.icon} className="w-3.5 h-3.5 text-brass" />
                               <span>{group.title}</span>
                             </span>
                             <span className="text-[9px] text-ink/40">{isOpen ? '▾' : '▸'}</span>
                           </button>
                         ) : (
-                          <div className="text-center text-[10px] text-ink/40 py-0.5 border-t border-ink/5 first:border-t-0" title={group.title}>
-                            {group.icon}
+                          <div className="flex justify-center py-1 text-ink/45 border-t border-ink/5 first:border-t-0" title={group.title}>
+                            <LuxIcon name={group.icon} className="w-3.5 h-3.5" />
                           </div>
                         )}
 
@@ -8532,7 +8673,7 @@ export default function App() {
                                   }`}
                                 >
                                   <div className={`flex items-center ${compact ? '' : 'gap-2.5 min-w-0'}`}>
-                                    <span className={`text-sm shrink-0 ${active ? 'scale-110' : ''}`}>{item.icon}</span>
+                                    <LuxIcon name={item.icon} className={`w-4 h-4 shrink-0 ${active ? 'text-gold' : 'text-brass'}`} />
                                     {!compact && (
                                       <div className="min-w-0">
                                         <span className={`text-xs block truncate ${active ? 'font-bold text-bone' : 'font-semibold text-ink'}`}>
@@ -8581,7 +8722,7 @@ export default function App() {
                     className={`w-full py-2 rounded-xl bg-white border border-ink/15 hover:border-brass text-xs font-bold text-ink flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs ${compact ? 'px-1' : 'px-3'}`}
                     title="Sync latest Neon DB data"
                   >
-                    <span>🔄</span>
+                    <RefreshCw className="w-3.5 h-3.5 text-brass" />
                     {!compact && <span>Sync Live DB</span>}
                   </button>
                   <button
@@ -8590,7 +8731,7 @@ export default function App() {
                     className={`w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 flex items-center justify-center gap-1.5 transition cursor-pointer ${compact ? 'px-1' : 'px-3'}`}
                     title="Sign out Admin"
                   >
-                    <span>⎋</span>
+                    <LogOut className="w-3.5 h-3.5" />
                     {!compact && <span>Sign out Admin</span>}
                   </button>
                 </div>
@@ -8627,7 +8768,7 @@ export default function App() {
                       onClick={() => setMobileAdminDrawerOpen(true)}
                       className="px-3 py-2 rounded-xl bg-ink text-bone border border-gold/40 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer active:scale-95 shrink-0"
                     >
-                      <span className="text-gold">☰</span>
+                      <Menu className="w-3.5 h-3.5 text-gold" />
                       <span>Sections &amp; Topics</span>
                     </button>
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -8645,27 +8786,29 @@ export default function App() {
                           updateSyncTimestamp();
                           showToast('Database synchronized');
                         }}
-                        className="w-8 h-8 rounded-xl bg-bone border border-ink/15 flex items-center justify-center text-xs cursor-pointer shrink-0"
+                        className="w-8 h-8 rounded-xl bg-bone border border-ink/15 flex items-center justify-center cursor-pointer shrink-0"
                         title="Sync DB"
                       >
-                        🔄
+                        <RefreshCw className="w-3.5 h-3.5 text-ink" />
                       </button>
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-ink/10 text-xs">
                     <div className="min-w-0">
-                      <span className="text-[10px] uppercase tracking-wider font-extrabold text-brass block truncate">
-                        {activeGroupObj.icon} {activeGroupObj.title}
+                      <span className="text-[10px] uppercase tracking-wider font-extrabold text-brass flex items-center gap-1 truncate">
+                        <LuxIcon name={activeGroupObj.icon} className="w-3 h-3" />
+                        <span>{activeGroupObj.title}</span>
                       </span>
-                      <b className="serif text-base text-ink flex items-center gap-1.5 truncate">
-                        <span>{activeTopicObj.icon}</span>
+                      <b className="serif text-base text-ink flex items-center gap-1.5 truncate mt-0.5">
+                        <LuxIcon name={activeTopicObj.icon} className="w-4 h-4 text-brass" />
                         <span className="truncate">{activeTopicObj.label}</span>
                       </b>
                     </div>
-                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 inline-flex items-center gap-1 ${
                       adminRole === 'SUPER_ADMIN' ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
                     }`}>
-                      {adminRole === 'SUPER_ADMIN' ? '👑 Super' : '👁️ Staff'}
+                      {adminRole === 'SUPER_ADMIN' ? <Crown className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
+                      <span>{adminRole === 'SUPER_ADMIN' ? 'Super' : 'Staff'}</span>
                     </span>
                   </div>
                 </div>
@@ -8674,12 +8817,15 @@ export default function App() {
                 <div className="hidden md:flex items-center justify-between gap-4 bg-white px-5 py-3.5 rounded-2xl border border-ink/10 shadow-xs">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-[11px] font-bold text-ink/50 uppercase tracking-wider">
-                      <span>{activeGroupObj.icon} {activeGroupObj.title}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <LuxIcon name={activeGroupObj.icon} className="w-3.5 h-3.5 text-brass" />
+                        <span>{activeGroupObj.title}</span>
+                      </span>
                       <span>›</span>
                       <span className="text-brass font-extrabold">{activeTopicObj.label}</span>
                     </div>
                     <h1 className="serif text-2xl font-bold text-ink flex items-center gap-2.5 mt-0.5">
-                      <span>{activeTopicObj.icon}</span>
+                      <LuxIcon name={activeTopicObj.icon} className="w-6 h-6 text-brass" />
                       <span>{activeTopicObj.label}</span>
                     </h1>
                   </div>
@@ -8690,7 +8836,7 @@ export default function App() {
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                       adminRole === 'SUPER_ADMIN' ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
                     }`}>
-                      <span>{adminRole === 'SUPER_ADMIN' ? '👑' : '👁️'}</span>
+                      {adminRole === 'SUPER_ADMIN' ? <Crown className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       <span>{adminRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Staff Viewer'}</span>
                     </span>
                   </div>
@@ -8730,7 +8876,7 @@ export default function App() {
                         <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
                           <div>
                             <h3 className="serif text-lg font-bold text-ink flex items-center gap-2">
-                              <span>⚠️</span> Real-time Low Stock &amp; Inventory Alerts
+                              <AlertTriangle className="w-5 h-5 text-amber-600" /> Real-time Low Stock &amp; Inventory Alerts
                             </h3>
                             <p className="text-xs text-ink/60">Variants with 10 or fewer units remaining in stock</p>
                           </div>
@@ -8761,12 +8907,12 @@ export default function App() {
                     {/* KPI Cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                       {[
-                        { icon: '💰', lbl: 'Total Revenue', val: inr(totalRev), sub: 'Gross revenue from live orders' },
-                        { icon: '📦', lbl: 'Total Orders', val: totalOrders, sub: 'Stored in Neon PostgreSQL' },
-                        { icon: '🏷️', lbl: 'Units Sold', val: totalUnitsSold, sub: 'Real-time inventory deduction' },
-                        { icon: '💳', lbl: 'Avg Order Value', val: inr(avgOrderValue), sub: 'Per customer transaction' },
-                        { icon: '🛍️', lbl: 'Live Products', val: products.length, sub: `${products.reduce((s, p) => s + (p.v?.length || 0), 0)} SKU variants active` },
-                        { icon: '⚠️', lbl: 'Low Stock SKUs', val: lowStockList.length, sub: `${outOfStockList.length} out of stock`, alert: lowStockList.length > 0 },
+                        { icon: 'coins', lbl: 'Total Revenue', val: inr(totalRev), sub: 'Gross revenue from live orders' },
+                        { icon: 'orders', lbl: 'Total Orders', val: totalOrders, sub: 'Stored in Neon PostgreSQL' },
+                        { icon: 'tag', lbl: 'Units Sold', val: totalUnitsSold, sub: 'Real-time inventory deduction' },
+                        { icon: 'card', lbl: 'Avg Order Value', val: inr(avgOrderValue), sub: 'Per customer transaction' },
+                        { icon: 'bag', lbl: 'Live Products', val: products.length, sub: `${products.reduce((s, p) => s + (p.v?.length || 0), 0)} SKU variants active` },
+                        { icon: 'alert', lbl: 'Low Stock SKUs', val: lowStockList.length, sub: `${outOfStockList.length} out of stock`, alert: lowStockList.length > 0 },
                       ].map(kpi => (
                         <div
                           key={kpi.lbl}
@@ -8775,8 +8921,10 @@ export default function App() {
                           }`}
                         >
                           <div>
-                            <div className="flex items-center justify-between gap-1 mb-1">
-                              <span className="text-sm sm:text-base">{kpi.icon}</span>
+                            <div className="flex items-center justify-between gap-1 mb-1.5">
+                              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center ${kpi.alert ? 'bg-amber-100 text-amber-800' : 'bg-bone text-brass'}`}>
+                                <LuxIcon name={kpi.icon} className="w-4 h-4" />
+                              </div>
                               {kpi.alert && (
                                 <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-200/80 text-amber-900 uppercase">Alert</span>
                               )}
@@ -8923,9 +9071,9 @@ export default function App() {
                                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
                                   <button
                                     onClick={() => setInvoiceModalOrder(o)}
-                                    className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-bone border border-brass/40 text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs cursor-pointer"
+                                    className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-bone border border-brass/40 text-xs font-bold hover:bg-brass hover:text-ink transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                                   >
-                                    🧾 Tax Invoice
+                                    <FileText className="w-3.5 h-3.5 text-brass" /> Tax Invoice
                                   </button>
 
                                   {(o.status === 3 || o.status === 11) && (
@@ -8936,22 +9084,22 @@ export default function App() {
                                         className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800 text-xs shadow-xs flex items-center gap-1 cursor-pointer"
                                         title="Mark order as completed (closes 7-day return/replacement window)"
                                       >
-                                        <span>✓</span> Mark Completed
+                                        <Check className="w-3.5 h-3.5" /> Mark Completed
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleSimulateTime(o.id, 168)}
-                                        className="px-2.5 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs cursor-pointer"
+                                        className="px-2.5 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs cursor-pointer inline-flex items-center gap-1"
                                         title="Simulate 7 days passing to auto-complete"
                                       >
-                                        ⏩ +7 Days (Auto-Complete)
+                                        <FastForward className="w-3.5 h-3.5" /> +7 Days (Auto-Complete)
                                       </button>
                                     </>
                                   )}
 
                                   {o.status === 12 && (
                                     <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-1 rounded-md border border-emerald-300 flex items-center gap-1">
-                                      <span>✓</span> Completed (Return Closed)
+                                      <Check className="w-3.5 h-3.5" /> Completed (Return Closed)
                                     </span>
                                   )}
 
@@ -8975,13 +9123,13 @@ export default function App() {
                                 <div>
                                   <p className="text-[10px] uppercase font-bold text-ink/50 tracking-wider">Customer Details</p>
                                   <p className="font-bold text-ink mt-0.5">{customerName}</p>
-                                  <p className="text-ink/70">📞 +91 {customerPhone.replace(/[^0-9]/g, '').slice(-10)}</p>
+                                  <p className="text-ink/70 flex items-center gap-1 mt-0.5"><Phone className="w-3 h-3 text-brass" /> +91 {customerPhone.replace(/[^0-9]/g, '').slice(-10)}</p>
                                   {o.coupon && (
-                                    <p className="text-[11px] text-brass font-bold mt-1">🎟️ Coupon Applied: {o.coupon}</p>
+                                    <p className="text-[11px] text-brass font-bold mt-1 flex items-center gap-1"><Ticket className="w-3 h-3" /> Coupon Applied: {o.coupon}</p>
                                   )}
                                   {Number(o.auraPoints || 0) > 0 && (
                                     <p className="text-[11px] text-brass font-bold mt-0.5 flex items-center gap-1">
-                                      <span>✦</span> Aura Points Redeemed: -{o.auraPoints} Pts (-{inr(o.auraPoints)})
+                                      <AuraMark className="w-3 h-3" /> Aura Points Redeemed: -{o.auraPoints} Pts (-{inr(o.auraPoints)})
                                     </p>
                                   )}
                                 </div>
@@ -8999,7 +9147,7 @@ export default function App() {
                                 <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 space-y-2 text-xs">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-bold text-amber-900 flex items-center gap-1.5">
-                                      <span>⚠️</span> Customer Cancellation Request
+                                      <AlertTriangle className="w-3.5 h-3.5" /> Customer Cancellation Request
                                     </span>
                                     <span className="text-[10px] text-amber-800 font-mono">
                                       Requested: {new Date(o.cancelInfo.requestedAt).toLocaleString('en-IN')}
@@ -9015,22 +9163,22 @@ export default function App() {
                                       <button
                                         type="button"
                                         onClick={() => handleAdminOrderStatus(o.id, 5, { ...o.cancelInfo, status: 'REFUND_INITIATED', refundInitiatedAt: new Date().toISOString() })}
-                                        className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800 text-xs shadow-xs"
+                                        className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800 text-xs shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                       >
-                                        ⚡ Approve &amp; Initiate Refund (3-5 Days)
+                                        <Zap className="w-3.5 h-3.5" /> Approve &amp; Initiate Refund (3-5 Days)
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleSimulateTime(o.id, 1)}
-                                        className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs"
+                                        className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                       >
-                                        ⏩ Fast-Forward 1 hr (Demo Auto-Refund)
+                                        <FastForward className="w-3.5 h-3.5" /> Fast-Forward 1 hr (Demo Auto-Refund)
                                       </button>
                                     </div>
                                   )}
                                   {o.status === 5 && (
                                     <div className="text-purple-800 font-bold text-xs flex items-center gap-1.5 pt-1 border-t border-amber-200">
-                                      <span>✓</span> Refund initiated to customer payment source (3 to 5 business days).
+                                      <Check className="w-3.5 h-3.5" /> Refund initiated to customer payment source (3 to 5 business days).
                                     </div>
                                   )}
                                 </div>
@@ -9041,8 +9189,8 @@ export default function App() {
                                 <div className="p-3.5 rounded-xl border border-cyan-300 bg-cyan-50/70 space-y-2 text-xs">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-bold text-cyan-900 flex items-center gap-1.5">
-                                      <span>{o.returnInfo.type === 'REPLACE' ? '🔁' : '🔄'}</span>
-                                      Customer {o.returnInfo.type === 'REPLACE' ? 'Replacement' : 'Return'} Request
+                                      {o.returnInfo.type === 'REPLACE' ? <Repeat className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                                      <span>Customer {o.returnInfo.type === 'REPLACE' ? 'Replacement' : 'Return'} Request</span>
                                     </span>
                                     <span className="text-[10px] text-cyan-800 font-mono">
                                       Requested: {new Date(o.returnInfo.requestedAt).toLocaleString('en-IN')}
@@ -9066,16 +9214,16 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => handleAdminOrderStatus(o.id, 7, undefined, { ...o.returnInfo, status: 'PICKUP_SCHEDULED', pickupScheduledAt: new Date().toISOString() })}
-                                          className="px-3 py-1.5 rounded-lg bg-cyan-700 text-white font-bold hover:bg-cyan-800 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-cyan-700 text-white font-bold hover:bg-cyan-800 text-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
                                         >
-                                          🚚 Schedule Courier Pickup
+                                          <Truck className="w-3.5 h-3.5" /> Schedule Courier Pickup
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSimulateTime(o.id, 2)}
-                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                         >
-                                          ⏩ Fast-Forward 2 hrs (Demo Auto-Pickup)
+                                          <FastForward className="w-3.5 h-3.5" /> Fast-Forward 2 hrs (Demo Auto-Pickup)
                                         </button>
                                       </>
                                     )}
@@ -9084,22 +9232,22 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => handleAdminOrderStatus(o.id, 8, undefined, { ...o.returnInfo, status: 'REFUND_INITIATED', refundInitiatedAt: new Date().toISOString() })}
-                                          className="px-3 py-1.5 rounded-lg bg-purple-700 text-white font-bold hover:bg-purple-800 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-purple-700 text-white font-bold hover:bg-purple-800 text-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
                                         >
-                                          💰 Confirm Pickup &amp; Initiate Refund (3-5 Days)
+                                          <Coins className="w-3.5 h-3.5" /> Confirm Pickup &amp; Initiate Refund (3-5 Days)
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSimulateTime(o.id, 1)}
-                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                         >
-                                          ⏩ Fast-Forward to Refund (Demo)
+                                          <FastForward className="w-3.5 h-3.5" /> Fast-Forward to Refund (Demo)
                                         </button>
                                       </>
                                     )}
                                     {o.status === 8 && (
                                       <div className="text-purple-800 font-bold text-xs flex items-center gap-1.5">
-                                        <span>✓</span> Return inspected &amp; refund initiated to customer payment source.
+                                        <Check className="w-3.5 h-3.5" /> Return inspected &amp; refund initiated to customer payment source.
                                       </div>
                                     )}
 
@@ -9108,16 +9256,16 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => handleAdminOrderStatus(o.id, 10, undefined, { ...o.returnInfo, status: 'PICKUP_SCHEDULED', pickupScheduledAt: new Date().toISOString() })}
-                                          className="px-3 py-1.5 rounded-lg bg-cyan-700 text-white font-bold hover:bg-cyan-800 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-cyan-700 text-white font-bold hover:bg-cyan-800 text-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
                                         >
-                                          🚚 Schedule Replacement Pickup
+                                          <Truck className="w-3.5 h-3.5" /> Schedule Replacement Pickup
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSimulateTime(o.id, 2)}
-                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                         >
-                                          ⏩ Fast-Forward 2 hrs (Demo Auto-Pickup)
+                                          <FastForward className="w-3.5 h-3.5" /> Fast-Forward 2 hrs (Demo Auto-Pickup)
                                         </button>
                                       </>
                                     )}
@@ -9126,22 +9274,22 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => handleAdminOrderStatus(o.id, 11, undefined, { ...o.returnInfo, status: 'COMPLETED', deliveredAt: new Date().toISOString() })}
-                                          className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800 text-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
                                         >
-                                          📦 Dispatch &amp; Mark Replacement Delivered
+                                          <Package className="w-3.5 h-3.5" /> Dispatch &amp; Mark Replacement Delivered
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSimulateTime(o.id, 1)}
-                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs"
+                                          className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold hover:opacity-90 text-xs shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                         >
-                                          ⏩ Fast-Forward to Delivered (Demo)
+                                          <FastForward className="w-3.5 h-3.5" /> Fast-Forward to Delivered (Demo)
                                         </button>
                                       </>
                                     )}
                                     {o.status === 11 && (
                                       <div className="text-emerald-800 font-bold text-xs flex items-center gap-1.5">
-                                        <span>✓</span> Replacement delivered successfully to customer.
+                                        <Check className="w-3.5 h-3.5" /> Replacement delivered successfully to customer.
                                       </div>
                                     )}
                                   </div>
@@ -9221,7 +9369,7 @@ export default function App() {
                                   {o.disc > 0 && <span className="text-emerald-700 font-medium">· Discount: -{inr(o.disc)}</span>}
                                   {Number(o.auraPoints || 0) > 0 && (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brass/15 text-brass font-bold text-[11px] border border-brass/30">
-                                      <span>✦</span> Aura Points: -{o.auraPoints} Pts (-{inr(o.auraPoints)})
+                                      <AuraMark className="w-3 h-3" /> Aura Points: -{o.auraPoints} Pts (-{inr(o.auraPoints)})
                                     </span>
                                   )}
                                 </div>
@@ -9286,10 +9434,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setEditingProduct(null)}
-                          className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone transition font-bold"
+                          className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone transition cursor-pointer"
                           title="Close"
                         >
-                          ✕
+                          <X className="w-4 h-4" />
                         </button>
                       </div>
 
@@ -9373,7 +9521,8 @@ export default function App() {
                             </p>
                           </div>
                           <label className="px-3 py-1.5 rounded-lg bg-ink text-bone font-bold text-xs hover:bg-ink/80 transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-                            <span>📁 Upload Local Photos</span>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Upload Local Photos</span>
                             <input
                               type="file"
                               multiple
@@ -9424,8 +9573,8 @@ export default function App() {
                                   onError={e => { e.currentTarget.src = FB; }}
                                 />
                                 {idx === 0 && (
-                                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-brass text-ink shadow">
-                                    ★ Cover
+                                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-brass text-ink shadow inline-flex items-center gap-1">
+                                    <Star className="w-2.5 h-2.5 fill-ink" /> Cover
                                   </span>
                                 )}
                                 <div className="absolute inset-0 bg-ink/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1 p-1">
@@ -9560,7 +9709,7 @@ export default function App() {
                                       }`}
                                       title={formVariants.length <= 1 ? 'Minimum 1 variant required' : 'Delete variant'}
                                     >
-                                      🗑️
+                                      <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   </div>
                                 </div>
@@ -9730,7 +9879,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                        <span>🏷️</span> Catalog Taxonomy
+                        <Tag className="w-3 h-3" /> Catalog Taxonomy
                       </div>
                       <h3 className="serif text-xl font-bold text-ink">Product Categories</h3>
                       <p className="text-xs text-ink/60 mt-0.5">
@@ -9787,7 +9936,7 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between pb-3 border-b border-ink/10">
                         <b className="text-sm text-ink flex items-center gap-2">
-                          <span>🏷️</span> {editingCategory.old ? `Edit Category: ${editingCategory.old}` : 'Create New Collection Category'}
+                          <Tag className="w-4 h-4 text-brass" /> {editingCategory.old ? `Edit Category: ${editingCategory.old}` : 'Create New Collection Category'}
                         </b>
                         <span className="text-[10px] text-ink/50 uppercase tracking-wider">HSN &amp; Taxonomy</span>
                       </div>
@@ -9945,9 +10094,9 @@ export default function App() {
                             refreshLiveUsers();
                             showToast('Users directory refreshed');
                           }}
-                          className="px-3 py-1.5 rounded-lg border border-ink/20 text-xs font-bold hover:bg-bone transition"
+                          className="px-3 py-1.5 rounded-lg border border-ink/20 text-xs font-bold hover:bg-bone transition inline-flex items-center gap-1.5"
                         >
-                          🔄 Refresh
+                          <RefreshCw className="w-3.5 h-3.5" /> Refresh
                         </button>
                       </div>
                     </div>
@@ -9975,7 +10124,7 @@ export default function App() {
                               <td className="p-3 text-ink/70 break-all">{u.email || '—'}</td>
                               <td className="p-3 whitespace-nowrap">
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-950 border border-amber-300">
-                                  <span className="text-amber-500">✦</span>
+                                  <AuraMark className="w-3 h-3 text-amber-600" />
                                   <span>{(u.points !== undefined ? u.points : 500).toLocaleString('en-IN')} Pts</span>
                                 </span>
                               </td>
@@ -9998,7 +10147,7 @@ export default function App() {
                                   className="font-bold text-ink hover:text-brass hover:underline cursor-pointer"
                                   title="View customer's orders"
                                 >
-                                  📦 Orders
+                                  <span className="inline-flex items-center gap-1"><Package className="w-3 h-3" /> Orders</span>
                                 </button>
                                 <button
                                   onClick={() => {
@@ -10008,7 +10157,7 @@ export default function App() {
                                   className="font-bold text-amber-800 hover:text-amber-950 hover:underline cursor-pointer"
                                   title="Open customer's wallet passbook"
                                 >
-                                  💳 Wallet
+                                  <span className="inline-flex items-center gap-1"><Wallet className="w-3 h-3" /> Wallet</span>
                                 </button>
                                 <button
                                   onClick={async () => {
@@ -10089,7 +10238,7 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="p-2 rounded-xl bg-amber-500/15 text-amber-900 text-base font-bold">💳</span>
+                          <span className="p-2 rounded-xl bg-amber-500/15 text-amber-900 inline-flex items-center justify-center"><Wallet className="w-5 h-5" /></span>
                           <h2 className="serif text-xl font-bold text-ink">Aura Wallets &amp; Customer Loyalty Registry</h2>
                         </div>
                         <p className="text-xs text-ink/60 mt-1">
@@ -10105,7 +10254,7 @@ export default function App() {
                           }}
                           className="px-3.5 py-2 rounded-xl bg-white border border-ink/20 text-xs font-bold hover:bg-bone hover:border-brass/40 transition flex items-center gap-1.5 shadow-2xs cursor-pointer hover:scale-[1.02]"
                         >
-                          <span>🔄</span> Sync Wallets
+                          <RefreshCw className="w-3.5 h-3.5" /> Sync Wallets
                         </button>
                       </div>
                     </div>
@@ -10114,12 +10263,12 @@ export default function App() {
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs hover:border-brass/50 hover:bg-amber-50/20 hover:scale-[1.02] transition-all duration-200">
                         <span className="text-[10px] uppercase font-bold text-ink/50 tracking-wider block">Total Points Issued</span>
-                        <div className="text-2xl font-black text-amber-900 mt-1 flex items-baseline gap-1">
-                          <span>✦</span>
+                        <div className="text-2xl font-black text-amber-900 mt-1 flex items-center gap-1.5">
+                          <AuraMark className="w-4 h-4 text-amber-600" />
                           <span>{totalPoints.toLocaleString('en-IN')}</span>
                           <span className="text-xs font-normal text-ink/50">Pts</span>
                         </div>
-                        <span className="text-[10px] text-emerald-700 font-semibold mt-1 block">✓ 100% Guaranteed Reserve</span>
+                        <span className="text-[10px] text-emerald-700 font-semibold mt-1 inline-flex items-center gap-1"><Check className="w-3 h-3" /> 100% Guaranteed Reserve</span>
                       </div>
 
                       <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs hover:border-brass/50 hover:bg-amber-50/20 hover:scale-[1.02] transition-all duration-200">
@@ -10135,13 +10284,13 @@ export default function App() {
                         <div className="text-2xl font-black text-ink mt-1">
                           {activeHolders} <span className="text-xs font-normal text-ink/50">/ {users.length} Users</span>
                         </div>
-                        <span className="text-[10px] text-brass font-semibold mt-1 block">★ {platinumCount} VIP Tier Accounts</span>
+                        <span className="text-[10px] text-brass font-semibold mt-1 inline-flex items-center gap-1"><Star className="w-3 h-3 fill-brass" /> {platinumCount} VIP Tier Accounts</span>
                       </div>
 
                       <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-2xs hover:border-brass/50 hover:bg-amber-50/20 hover:scale-[1.02] transition-all duration-200">
                         <span className="text-[10px] uppercase font-bold text-ink/50 tracking-wider block">Avg Customer Balance</span>
-                        <div className="text-2xl font-black text-amber-800 mt-1">
-                          ✦ {avgPoints.toLocaleString('en-IN')} <span className="text-xs font-normal text-ink/50">Pts</span>
+                        <div className="text-2xl font-black text-amber-800 mt-1 flex items-center gap-1.5">
+                          <AuraMark className="w-4 h-4 text-amber-600" /> {avgPoints.toLocaleString('en-IN')} <span className="text-xs font-normal text-ink/50">Pts</span>
                         </div>
                         <span className="text-[10px] text-ink/50 mt-1 block">Automatic 500 Pts on Signup</span>
                       </div>
@@ -10152,21 +10301,22 @@ export default function App() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[11px] font-bold text-ink/50 mr-1">Filter Tier:</span>
                         {[
-                          { key: 'ALL', label: `All (${users.length})` },
-                          { key: 'PLATINUM', label: '✦ Platinum (2,000+)' },
-                          { key: 'GOLD', label: '✦ Gold (1,000–1,999)' },
-                          { key: 'SILVER', label: '✦ Silver (<1,000)' }
+                          { key: 'ALL', label: `All (${users.length})`, hasMark: false },
+                          { key: 'PLATINUM', label: 'Platinum (2,000+)', hasMark: true },
+                          { key: 'GOLD', label: 'Gold (1,000–1,999)', hasMark: true },
+                          { key: 'SILVER', label: 'Silver (<1,000)', hasMark: true }
                         ].map(flt => (
                           <button
                             key={flt.key}
                             onClick={() => setAdminWalletTierFilter(flt.key)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer hover:scale-[1.02] ${
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer hover:scale-[1.02] inline-flex items-center gap-1.5 ${
                               adminWalletTierFilter === flt.key
                                 ? 'bg-ink text-bone font-bold shadow-xs'
                                 : 'bg-bone text-ink/70 hover:bg-ink/10'
                             }`}
                           >
-                            {flt.label}
+                            {flt.hasMark && <AuraMark className="w-3 h-3 text-brass" />}
+                            <span>{flt.label}</span>
                           </button>
                         ))}
                       </div>
@@ -10181,9 +10331,9 @@ export default function App() {
                         {adminWalletSearch && (
                           <button
                             onClick={() => setAdminWalletSearch('')}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold text-ink/50 hover:text-ink hover:bg-bone transition cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg text-xs font-bold text-ink/50 hover:text-ink hover:bg-bone transition cursor-pointer inline-flex items-center justify-center"
                           >
-                            ✕
+                            <X className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
@@ -10209,10 +10359,10 @@ export default function App() {
                             const isPlatinum = pts >= 2000;
                             const isGold = pts >= 1000 && pts < 2000;
                             const tierBadge = isPlatinum
-                              ? { label: '✦ Platinum VIP', cls: 'bg-purple-100 text-purple-900 border-purple-300' }
+                              ? { label: 'Platinum VIP', cls: 'bg-purple-100 text-purple-900 border-purple-300' }
                               : isGold
-                              ? { label: '✦ Gold Member', cls: 'bg-amber-100 text-amber-900 border-amber-300' }
-                              : { label: '✦ Silver Member', cls: 'bg-bone text-ink/80 border-ink/20' };
+                              ? { label: 'Gold Member', cls: 'bg-amber-100 text-amber-900 border-amber-300' }
+                              : { label: 'Silver Member', cls: 'bg-bone text-ink/80 border-ink/20' };
 
                             return (
                               <tr
@@ -10236,14 +10386,15 @@ export default function App() {
                                 </td>
 
                                 <td className="p-3.5 whitespace-nowrap">
-                                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${tierBadge.cls}`}>
-                                    {tierBadge.label}
+                                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${tierBadge.cls}`}>
+                                    <AuraMark className="w-2.5 h-2.5" />
+                                    <span>{tierBadge.label}</span>
                                   </span>
                                 </td>
 
                                 <td className="p-3.5 whitespace-nowrap">
                                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500/20 to-yellow-500/10 text-amber-950 border border-amber-300 shadow-2xs">
-                                    <span className="text-amber-500">✦</span>
+                                    <AuraMark className="w-3 h-3 text-amber-600" />
                                     <span>{pts.toLocaleString('en-IN')} Pts</span>
                                   </span>
                                 </td>
@@ -10314,7 +10465,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                        <span>🎟️</span> Promotional Campaigns
+                        <Ticket className="w-3 h-3" /> Promotional Campaigns
                       </div>
                       <h3 className="serif text-xl font-bold text-ink">Discount Coupons &amp; Vouchers</h3>
                       <p className="text-xs text-ink/60 mt-0.5">
@@ -10378,7 +10529,7 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between pb-3 border-b border-ink/10">
                         <b className="text-sm text-ink flex items-center gap-2">
-                          <span>🎟️</span> {editingCoupon.old ? `Edit Voucher: ${editingCoupon.old}` : 'Configure New Promotional Voucher'}
+                          <Ticket className="w-4 h-4 text-brass" /> {editingCoupon.old ? `Edit Voucher: ${editingCoupon.old}` : 'Configure New Promotional Voucher'}
                         </b>
                         <span className="text-[10px] text-ink/50 uppercase tracking-wider">Promotions Engine</span>
                       </div>
@@ -10507,10 +10658,10 @@ export default function App() {
                                   navigator.clipboard.writeText(c.code);
                                   showToast(`Copied voucher code ${c.code}`);
                                 }}
-                                className="text-ink/50 hover:text-ink text-xs"
+                                className="text-ink/50 hover:text-ink text-xs inline-flex items-center"
                                 title="Copy code"
                               >
-                                📋
+                                <FileText className="w-3.5 h-3.5" />
                               </button>
                             </div>
                             <p className="font-bold text-sm text-ink mt-2">
@@ -10597,7 +10748,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                        <span>🔔</span> Audit &amp; Settlement System
+                        <Bell className="w-3 h-3" /> Audit &amp; Settlement System
                       </div>
                       <h3 className="serif text-xl font-bold text-ink">System Audit &amp; Settlement Notifications</h3>
                       <p className="text-xs text-ink/60 mt-0.5">
@@ -10612,7 +10763,7 @@ export default function App() {
                         }}
                         className="px-3.5 py-2 rounded-xl border border-ink/20 text-xs font-bold hover:bg-bone transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                       >
-                        <span>🔄</span> Refresh
+                        <RefreshCw className="w-3.5 h-3.5" /> Refresh
                       </button>
                       {adminNotifications.length > 0 && (
                         <button
@@ -10631,9 +10782,9 @@ export default function App() {
                               showToast('All notifications cleared');
                             }
                           }}
-                          className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition cursor-pointer shadow-2xs"
+                          className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
                         >
-                          🗑️ Clear All
+                          <Trash2 className="w-3.5 h-3.5" /> Clear All
                         </button>
                       )}
                     </div>
@@ -10642,8 +10793,8 @@ export default function App() {
                   {/* Summary Metric Ribbon */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="bg-white p-4 rounded-xl border border-ink/10 shadow-2xs flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-center text-lg font-bold">
-                        🔔
+                      <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-center">
+                        <Bell className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="text-[11px] font-bold text-ink/60 uppercase tracking-wider">Total Audit Logs</div>
@@ -10651,8 +10802,8 @@ export default function App() {
                       </div>
                     </div>
                     <div className="bg-white p-4 rounded-xl border border-ink/10 shadow-2xs flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center text-lg font-bold">
-                        💳
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center">
+                        <Wallet className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="text-[11px] font-bold text-ink/60 uppercase tracking-wider">Aura Points Refunded</div>
@@ -10662,8 +10813,8 @@ export default function App() {
                       </div>
                     </div>
                     <div className="bg-white p-4 rounded-xl border border-ink/10 shadow-2xs flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 flex items-center justify-center text-lg font-bold">
-                        🏦
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 flex items-center justify-center">
+                        <Landmark className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="text-[11px] font-bold text-ink/60 uppercase tracking-wider">Bank Credit Routing</div>
@@ -10675,8 +10826,8 @@ export default function App() {
                   {/* Notification Feed */}
                   {adminNotifications.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-ink/10 p-12 text-center shadow-sm">
-                      <div className="w-14 h-14 mx-auto rounded-full bg-bone flex items-center justify-center text-2xl mb-3">
-                        📭
+                      <div className="w-14 h-14 mx-auto rounded-full bg-bone flex items-center justify-center text-ink/50 mb-3">
+                        <Inbox className="w-7 h-7" />
                       </div>
                       <h4 className="serif text-base font-bold text-ink">No System Notifications Yet</h4>
                       <p className="text-xs text-ink/60 max-w-md mx-auto mt-1">
@@ -10711,15 +10862,15 @@ export default function App() {
                                 className="text-ink/40 hover:text-rose-600 transition text-xs font-bold p-1 cursor-pointer"
                                 title="Dismiss notification"
                               >
-                                ✕
+                                <X className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           </div>
 
                           {/* Primary Required Settlement Announcement Banner */}
                           <div className="bg-gradient-to-r from-amber-50 to-amber-100/60 border border-amber-300/80 rounded-xl p-4 flex items-start gap-3">
-                            <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-900 flex items-center justify-center text-sm font-bold shrink-0 mt-0.5">
-                              💳
+                            <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-900 flex items-center justify-center shrink-0 mt-0.5">
+                              <Wallet className="w-4 h-4" />
                             </div>
                             <div>
                               <div className="text-xs font-bold text-amber-950 leading-relaxed">
@@ -10741,7 +10892,7 @@ export default function App() {
                             <div>
                               <span className="text-[10px] uppercase tracking-wider text-ink/50 font-bold block">Aura Balance Refund</span>
                               <span className="font-extrabold text-amber-900 flex items-center gap-1">
-                                <span>✦</span> {Number(notif.auraPoints || notif.refundAmount || 0).toLocaleString('en-IN')} Pts (₹{Number(notif.refundAmount || notif.auraPoints || 0).toLocaleString('en-IN')})
+                                <AuraMark className="w-3.5 h-3.5 text-amber-600" /> {Number(notif.auraPoints || notif.refundAmount || 0).toLocaleString('en-IN')} Pts (₹{Number(notif.refundAmount || notif.auraPoints || 0).toLocaleString('en-IN')})
                               </span>
                             </div>
                             <div>
@@ -10769,7 +10920,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                        <span>🛡️</span> Security &amp; Access Control
+                        <ShieldCheck className="w-3 h-3" /> Security &amp; Access Control
                       </div>
                       <h3 className="serif text-xl font-bold text-ink">Administrative Accounts &amp; Staff Hierarchy</h3>
                       <p className="text-xs text-ink/60 mt-0.5">
@@ -10783,20 +10934,20 @@ export default function App() {
                       }}
                       className="px-3.5 py-2 rounded-xl border border-ink/20 text-xs font-bold hover:bg-bone transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                      <span>🔄</span> Refresh Directory
+                      <RefreshCw className="w-3.5 h-3.5" /> Refresh Directory
                     </button>
                   </div>
 
                   {/* Architecture & Password Management Guide */}
                   <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-gold/40 rounded-2xl p-5 space-y-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-lg">📖</span>
+                      <BookOpen className="w-5 h-5 text-brass" />
                       <h4 className="serif text-base font-bold text-ink">How Admin Passwords &amp; Roles are Managed</h4>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                       <div className="bg-white/80 p-3.5 rounded-xl border border-ink/10 space-y-1">
                         <b className="text-ink font-bold flex items-center gap-1.5">
-                          <span>👑</span> Super Admin (Master)
+                          <Crown className="w-4 h-4 text-brass" /> Super Admin (Master)
                         </b>
                         <p className="text-ink/70 leading-relaxed text-[11px]">
                           Super Admin holds unrestricted CRUD permissions (create/update/delete products, categories, coupons, purge users, adjust wallets, and manage staff). Master credential is set securely in the environment.
@@ -10804,7 +10955,7 @@ export default function App() {
                       </div>
                       <div className="bg-white/80 p-3.5 rounded-xl border border-ink/10 space-y-1">
                         <b className="text-ink font-bold flex items-center gap-1.5">
-                          <span>👁️</span> Staff Admin (Viewer)
+                          <Eye className="w-4 h-4 text-ink/70" /> Staff Admin (Viewer)
                         </b>
                         <p className="text-ink/70 leading-relaxed text-[11px]">
                           Staff accounts can register via the Admin Portal. They have zero-trust Read-Only access across all 8 modules (Analytics, Orders, Catalog, Users, Wallets, Coupons, Notifications). All write/delete mutations are locked.
@@ -10812,7 +10963,7 @@ export default function App() {
                       </div>
                       <div className="bg-white/80 p-3.5 rounded-xl border border-ink/10 space-y-1">
                         <b className="text-ink font-bold flex items-center gap-1.5">
-                          <span>🔑</span> Password Management
+                          <KeyRound className="w-4 h-4 text-brass" /> Password Management
                         </b>
                         <p className="text-ink/70 leading-relaxed text-[11px]">
                           Super Admin can reset any staff member's password using the "Reset Password" button below. Staff access can also be immediately revoked at any time.
@@ -10847,7 +10998,7 @@ export default function App() {
                             <tr key={st.id} className="hover:bg-bone/40 transition">
                               <td className="p-3 font-semibold text-ink">
                                 <div className="flex items-center gap-2">
-                                  <span>{st.role === 'SUPER_ADMIN' ? '👑' : '👤'}</span>
+                                  {st.role === 'SUPER_ADMIN' ? <Crown className="w-4 h-4 text-brass shrink-0" /> : <User className="w-4 h-4 text-ink/60 shrink-0" />}
                                   <span>{st.full_name || st.name || st.username}</span>
                                 </div>
                               </td>
@@ -10886,9 +11037,9 @@ export default function App() {
                                         setStaffPasswordModalAdmin(st);
                                         setStaffNewPassInput('');
                                       }}
-                                      className="px-2.5 py-1 rounded-lg border border-brass/50 text-brass hover:bg-brass hover:text-ink font-bold text-[11px] transition cursor-pointer"
+                                      className="px-2.5 py-1 rounded-lg border border-brass/50 text-brass hover:bg-brass hover:text-ink font-bold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
                                     >
-                                      🔑 Reset Password
+                                      <KeyRound className="w-3 h-3" /> Reset Password
                                     </button>
                                     <button
                                       onClick={async () => {
@@ -10928,7 +11079,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-ink/10 shadow-sm">
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/20 text-brass text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                        <span>📢</span> Atelier Intelligence &amp; Customer Voice
+                        <MessageSquare className="w-3 h-3" /> Atelier Intelligence &amp; Customer Voice
                       </div>
                       <h3 className="serif text-xl font-bold text-ink">Guestbook Feedbacks &amp; Real-Time Visitor Analytics</h3>
                       <p className="text-xs text-ink/60 mt-0.5">
@@ -10944,7 +11095,7 @@ export default function App() {
                         }}
                         className="px-3.5 py-2 rounded-xl border border-ink/20 text-xs font-bold hover:bg-bone transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                       >
-                        <span>🔄</span> Refresh Feedbacks
+                        <RefreshCw className="w-3.5 h-3.5" /> Refresh Feedbacks
                       </button>
                     </div>
                   </div>
@@ -10993,8 +11144,8 @@ export default function App() {
                         <div className="p-4 rounded-2xl bg-white border border-ink/10 shadow-xs flex flex-col justify-between">
                           <span className="text-[10px] uppercase tracking-wider font-extrabold text-ink/50 block">Platform Rating</span>
                           <div className="my-1">
-                            <span className="text-xl sm:text-2xl font-black text-amber-500 font-mono flex items-center gap-1">
-                              <span>★</span> {avg}
+                            <span className="text-xl sm:text-2xl font-black text-amber-500 font-mono flex items-center gap-1.5">
+                              <Star className="w-5 h-5 fill-amber-500 text-amber-500" /> {avg}
                             </span>
                             <span className="text-[10px] text-ink/60 font-medium block">
                               From {total} customer review{total !== 1 ? 's' : ''}
@@ -11177,7 +11328,9 @@ export default function App() {
                     if (filtered.length === 0) {
                       return (
                         <div className="p-12 text-center bg-white rounded-2xl border border-ink/10 shadow-xs space-y-2">
-                          <span className="text-3xl block">📭</span>
+                          <div className="w-12 h-12 mx-auto rounded-full bg-bone flex items-center justify-center text-ink/50">
+                            <Inbox className="w-6 h-6" />
+                          </div>
                           <h4 className="serif text-base font-bold text-ink">No feedbacks match your filters</h4>
                           <p className="text-xs text-ink/50 max-w-sm mx-auto">
                             Try resetting rating or status filters, or submit a new test feedback from the footer.
@@ -11212,8 +11365,11 @@ export default function App() {
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-2 mt-0.5 text-xs">
-                                      <span className="text-amber-500 font-bold font-mono">
-                                        {'★'.repeat(fb.rating)}{'☆'.repeat(5 - fb.rating)} ({fb.rating}.0)
+                                      <span className="text-amber-500 font-bold font-mono inline-flex items-center gap-1">
+                                        {Array.from({ length: 5 }).map((_, sIdx) => (
+                                          <Star key={sIdx} className={`w-3.5 h-3.5 ${sIdx < fb.rating ? 'fill-amber-500 text-amber-500' : 'text-ink/20'}`} />
+                                        ))}
+                                        <span className="ml-1">({fb.rating}.0)</span>
                                       </span>
                                       <span className="text-ink/30">·</span>
                                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-bone text-ink/70 font-semibold border border-ink/10">
@@ -11276,7 +11432,7 @@ export default function App() {
                               {media.length > 0 && (
                                 <div className="space-y-1.5 pt-1">
                                   <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-extrabold text-ink/50">
-                                    <span>📎</span>
+                                    <Paperclip className="w-3 h-3" />
                                     <span>Customer Media Attachments ({media.length}):</span>
                                   </div>
                                   <div className="flex flex-wrap items-center gap-3">
@@ -11290,7 +11446,7 @@ export default function App() {
                                               className="w-full h-full object-cover rounded-lg"
                                             />
                                             <span className="absolute top-1 left-1 bg-black/80 text-amber-300 text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 pointer-events-none">
-                                              <span>🎥</span> Video clip
+                                              <Video className="w-3 h-3" /> Video clip
                                             </span>
                                           </div>
                                         ) : (
@@ -11304,8 +11460,8 @@ export default function App() {
                                               alt={med.name || 'Attachment'}
                                               className="w-full h-full object-cover group-hover:scale-105 transition"
                                             />
-                                            <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold">
-                                              🔍 View
+                                            <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-bold">
+                                              <Search className="w-3.5 h-3.5" /> View
                                             </div>
                                           </div>
                                         )}
@@ -11322,7 +11478,10 @@ export default function App() {
                                 </div>
                                 {fb.device_info && (
                                   <div className="flex items-center gap-2">
-                                    <span>{fb.device_info.isMobile ? '📱 Mobile' : '💻 Desktop'}</span>
+                                    <span className="inline-flex items-center gap-1">
+                                      {fb.device_info.isMobile ? <Smartphone className="w-3 h-3" /> : <Monitor className="w-3 h-3" />}
+                                      {fb.device_info.isMobile ? 'Mobile' : 'Desktop'}
+                                    </span>
                                     <span>·</span>
                                     <span>{fb.device_info.platform || 'Web'}</span>
                                     <span>·</span>
@@ -11356,7 +11515,7 @@ export default function App() {
           }}
           className="fixed bottom-4 right-4 z-30 max-w-[calc(100vw-2rem)] flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full bg-ink text-bone shadow-2xl border border-brass/50 text-xs font-bold hover:bg-brass hover:text-ink whitespace-nowrap transition transform hover:scale-105 cursor-pointer truncate"
         >
-          <span>🛍 Go to Cart · {cartSummary.count} {cartSummary.count > 1 ? 'items' : 'item'} · {inr(cartSummary.total)} →</span>
+          <span className="inline-flex items-center gap-1.5"><ShoppingBag className="w-3.5 h-3.5 text-gold" /> Go to Cart · {cartSummary.count} {cartSummary.count > 1 ? 'items' : 'item'} · {inr(cartSummary.total)} →</span>
         </button>
       )}
 
@@ -11417,9 +11576,9 @@ export default function App() {
                 </button>
                 <button
                   onClick={() => setShowFeedbackModal(true)}
-                  className="block text-left text-gold font-semibold hover:underline cursor-pointer"
+                  className="flex items-center gap-1.5 text-left text-gold font-semibold hover:underline cursor-pointer"
                 >
-                  ✦ Rate Website &amp; Feedback
+                  <AuraMark className="w-3 h-3 text-gold" /> <span>Rate Website &amp; Feedback</span>
                 </button>
                 {['shipping', 'returns', 'payments', 'faq', 'contact'].map(k => (
                   <button
@@ -11447,9 +11606,9 @@ export default function App() {
                 ))}
                 <button
                   onClick={() => setShowFeedbackModal(true)}
-                  className="block text-left text-gold font-semibold hover:underline cursor-pointer"
+                  className="flex items-center gap-1.5 text-left text-gold font-semibold hover:underline cursor-pointer"
                 >
-                  ✦ Atelier Guestbook
+                  <AuraMark className="w-3 h-3 text-gold" /> <span>Atelier Guestbook</span>
                 </button>
                 <button
                   onClick={() => {
@@ -11478,7 +11637,7 @@ export default function App() {
                 <span className="text-bone/85 text-xs sm:text-sm font-medium">
                   <strong className="text-gold font-bold font-mono text-sm sm:text-base">{(visitorCount.total || 1).toLocaleString('en-IN')}</strong> Patrons &amp; Global Visitors
                 </span>
-                <span className="hidden sm:inline text-bone/30">✦</span>
+                <AuraMark className="hidden sm:inline-block w-3 h-3 text-bone/30" />
                 <span className="text-emerald-300/90 text-xs sm:text-sm font-medium flex items-center gap-1.5 font-mono">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                   <strong className="font-bold text-emerald-300">{visitorCount.live || 1}</strong> Currently Browsing Live
@@ -11494,7 +11653,7 @@ export default function App() {
                 }}
                 className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-brass via-amber-500 to-gold text-ink text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <span>✍️</span>
+                <PenLine className="w-3.5 h-3.5" />
                 <span>Rate Website &amp; Share Feedback</span>
               </button>
             </div>
@@ -11552,7 +11711,7 @@ export default function App() {
                 className="w-7 h-7 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-xs transition"
                 title="Close"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -11562,16 +11721,16 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAuthModal('login')}
-                  className={`py-2 rounded-lg transition ${authModal === 'login' ? 'bg-ink text-bone shadow-xs' : 'text-ink/70 hover:text-ink'}`}
+                  className={`py-2 rounded-lg transition inline-flex items-center justify-center gap-1.5 ${authModal === 'login' ? 'bg-ink text-bone shadow-xs' : 'text-ink/70 hover:text-ink'}`}
                 >
-                  🔒 Sign In (Password)
+                  <Lock className="w-3.5 h-3.5" /> Sign In (Password)
                 </button>
                 <button
                   type="button"
                   onClick={() => setAuthModal('reg')}
-                  className={`py-2 rounded-lg transition ${authModal === 'reg' ? 'bg-ink text-bone shadow-xs' : 'text-ink/70 hover:text-ink'}`}
+                  className={`py-2 rounded-lg transition inline-flex items-center justify-center gap-1.5 ${authModal === 'reg' ? 'bg-ink text-bone shadow-xs' : 'text-ink/70 hover:text-ink'}`}
                 >
-                  ✨ Register (One-time OTP)
+                  <Sparkles className="w-3.5 h-3.5 text-brass" /> Register (One-time OTP)
                 </button>
               </div>
             )}
@@ -11579,14 +11738,14 @@ export default function App() {
             {/* Notice Badges */}
             {authModal === 'login' && (
               <div className="flex items-center gap-2 p-2.5 bg-emerald-50/80 rounded-xl border border-emerald-200 text-[11px] text-emerald-900 font-medium">
-                <span className="text-emerald-700 font-bold text-xs">⚡ Instant Sign In:</span>
+                <span className="text-emerald-700 font-bold text-xs inline-flex items-center gap-1 shrink-0"><Zap className="w-3.5 h-3.5" /> Instant Sign In:</span>
                 <span>Enter your password for zero-wait sign in. No SMS waiting time!</span>
               </div>
             )}
 
             {authModal === 'reg' && (
               <div className="flex items-center gap-2 p-2.5 bg-amber-50/80 rounded-xl border border-amber-200 text-[11px] text-amber-900 font-medium">
-                <span className="font-bold text-xs">🛡️ One-Time OTP:</span>
+                <span className="font-bold text-xs inline-flex items-center gap-1 shrink-0"><ShieldCheck className="w-3.5 h-3.5 text-amber-800" /> One-Time OTP:</span>
                 <span>OTP is only required once during registration. Future logins only need your password!</span>
               </div>
             )}
@@ -11596,8 +11755,8 @@ export default function App() {
               <div className="space-y-4">
                 {/* Step indicator bar */}
                 <div className="flex items-center gap-2 p-1.5 bg-bone rounded-xl border border-ink/10 text-xs font-bold">
-                  <div className={`flex-1 py-1.5 px-2 rounded-lg text-center transition ${forgotStep === 1 ? 'bg-ink text-bone shadow-xs' : 'bg-emerald-100 text-emerald-800'}`}>
-                    {forgotStep === 2 ? '✓ 1. Mobile Verified' : '1. Verify Mobile OTP'}
+                  <div className={`flex-1 py-1.5 px-2 rounded-lg text-center transition inline-flex items-center justify-center gap-1 ${forgotStep === 1 ? 'bg-ink text-bone shadow-xs' : 'bg-emerald-100 text-emerald-800'}`}>
+                    {forgotStep === 2 ? <><Check className="w-3.5 h-3.5" /> 1. Mobile Verified</> : '1. Verify Mobile OTP'}
                   </div>
                   <div className={`flex-1 py-1.5 px-2 rounded-lg text-center transition ${forgotStep === 2 ? 'bg-ink text-bone shadow-xs' : 'text-ink/40'}`}>
                     2. Set New Password
@@ -11729,7 +11888,7 @@ export default function App() {
                           }).then(r => r.json());
 
                           if (res.success) {
-                            showToast('✓ OTP verified! Please set your new password.');
+                            showToast('OTP verified! Please set your new password.');
                             setForgotStep(2);
                           } else {
                             showToast(res.message || 'Invalid or expired OTP', true);
@@ -11756,8 +11915,8 @@ export default function App() {
                 {forgotStep === 2 && (
                   <div className="space-y-3.5">
                     <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
-                      <span className="font-bold text-emerald-800">
-                        ✅ Mobile Verified: {selectedCountry.code} {authMobileInput}
+                      <span className="font-bold text-emerald-800 inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700" /> Mobile Verified: {selectedCountry.code} {authMobileInput}
                       </span>
                       <button 
                         type="button" 
@@ -11785,9 +11944,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowForgotNewPass(!showForgotNewPass)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink text-sm transition"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink transition flex items-center"
                         >
-                          {showForgotNewPass ? "🙈" : "👁️"}
+                          {showForgotNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
@@ -11798,8 +11957,8 @@ export default function App() {
                           Confirm New Password <span className="text-rose-600">*</span>
                         </label>
                         {forgotNewPassInput && forgotConfirmPassInput && (
-                          <span className={`text-[10px] font-bold ${forgotNewPassInput === forgotConfirmPassInput ? 'text-emerald-700' : 'text-rose-600'}`}>
-                            {forgotNewPassInput === forgotConfirmPassInput ? '✓ Passwords match' : '✗ Passwords do not match'}
+                          <span className={`text-[10px] font-bold inline-flex items-center gap-1 ${forgotNewPassInput === forgotConfirmPassInput ? 'text-emerald-700' : 'text-rose-600'}`}>
+                            {forgotNewPassInput === forgotConfirmPassInput ? <><Check className="w-3 h-3" /> Passwords match</> : <><X className="w-3 h-3" /> Passwords do not match</>}
                           </span>
                         )}
                       </div>
@@ -11815,9 +11974,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowForgotConfirmPass(!showForgotConfirmPass)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink text-sm transition"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink transition flex items-center"
                         >
-                          {showForgotConfirmPass ? "🙈" : "👁️"}
+                          {showForgotConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
@@ -11850,7 +12009,7 @@ export default function App() {
                           }).then(r => r.json());
 
                           if (res.success) {
-                            showToast('🎉 Password reset successfully! Please sign in with your new password.');
+                            showToast('Password reset successfully! Please sign in with your new password.');
                             setAuthPasswordInput(forgotNewPassInput);
                             setAuthModal('login');
                             setForgotStep(1);
@@ -11996,7 +12155,7 @@ export default function App() {
                         // Trigger luxury audio chime and first-time sky-to-screen celebration
                         playLuxuryWelcomeChime();
                         setWelcomeCelebrationUser(registeredUser);
-                        showToast(`Welcome to ORAYVE, ${registeredUser.name.split(' ')[0]}! ✦`);
+                        showToast(`Welcome to ORAYVE, ${registeredUser.name.split(' ')[0]}!`);
                         setAuthPasswordInput('');
                         setAuthConfirmPassInput('');
                         setAuthModal(null);
@@ -12019,7 +12178,7 @@ export default function App() {
                         // Trigger luxury audio chime and first-time sky-to-screen celebration
                         playLuxuryWelcomeChime();
                         setWelcomeCelebrationUser(nu);
-                        showToast(`Welcome to ORAYVE, ${nu.name.split(' ')[0]}! ✦`);
+                        showToast(`Welcome to ORAYVE, ${nu.name.split(' ')[0]}!`);
                         setAuthPasswordInput('');
                         setAuthConfirmPassInput('');
                         setAuthModal(null);
@@ -12194,10 +12353,10 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowAuthPassword(!showAuthPassword)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink text-sm transition"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink transition flex items-center"
                         title={showAuthPassword ? "Hide password" : "Show password"}
                       >
-                        {showAuthPassword ? "🙈" : "👁️"}
+                        {showAuthPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
@@ -12224,10 +12383,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowAuthPassword(!showAuthPassword)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink text-sm transition"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink transition flex items-center"
                           title={showAuthPassword ? "Hide password" : "Show password"}
                         >
-                          {showAuthPassword ? "🙈" : "👁️"}
+                          {showAuthPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
@@ -12238,8 +12397,8 @@ export default function App() {
                           Confirm Password <span className="text-rose-600">*</span>
                         </label>
                         {authPasswordInput && authConfirmPassInput && (
-                          <span className={`text-[10px] font-bold ${authPasswordInput === authConfirmPassInput ? 'text-emerald-700' : 'text-rose-600'}`}>
-                            {authPasswordInput === authConfirmPassInput ? '✓ Passwords match' : '✗ Passwords do not match'}
+                          <span className={`text-[10px] font-bold inline-flex items-center gap-1 ${authPasswordInput === authConfirmPassInput ? 'text-emerald-700' : 'text-rose-600'}`}>
+                            {authPasswordInput === authConfirmPassInput ? <><Check className="w-3 h-3" /> Passwords match</> : <><X className="w-3 h-3" /> Passwords do not match</>}
                           </span>
                         )}
                       </div>
@@ -12256,10 +12415,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowAuthConfirmPass(!showAuthConfirmPass)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink text-sm transition"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink transition flex items-center"
                           title={showAuthConfirmPass ? "Hide password" : "Show password"}
                         >
-                          {showAuthConfirmPass ? "🙈" : "👁️"}
+                          {showAuthConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
@@ -12301,7 +12460,7 @@ export default function App() {
                 {isAuthSubmitting && (
                   <div className="p-3 bg-bone rounded-xl border border-brass/50 flex items-center gap-3 shadow-inner animate-pulse">
                     <div className="w-8 h-8 rounded-full bg-ink flex items-center justify-center shrink-0 border border-brass/50 shadow-xs">
-                      <span className="animate-spin text-brass text-sm">✦</span>
+                      <AuraMark className="w-4 h-4 text-brass animate-spin" />
                     </div>
                     <div className="flex-1 min-w-0 text-left">
                       <p className="text-xs font-bold text-ink">
@@ -12339,7 +12498,11 @@ export default function App() {
                     </div>
                   ) : (
                     <div className="flex items-center justify-center gap-2">
-                      <span>{authModal === 'login' ? '🔒 Sign In to Account' : '✨ Verify Mobile & Complete Registration'}</span>
+                      {authModal === 'login' ? (
+                        <span className="inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" /> Sign In to Account</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Verify Mobile &amp; Complete Registration</span>
+                      )}
                       <span className="text-gold">→</span>
                     </div>
                   )}
@@ -12428,7 +12591,7 @@ export default function App() {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-brass/20 border border-brass/30 text-gold text-[11px] font-bold transition cursor-pointer shadow-xs"
                   title="Replay luxury audio chime"
                 >
-                  <span>🔊</span>
+                  <Volume2 className="w-3.5 h-3.5" />
                   <span>Replay Chime</span>
                 </button>
                 <button
@@ -12440,18 +12603,18 @@ export default function App() {
                   className="w-8 h-8 rounded-full border border-bone/20 flex items-center justify-center text-bone/70 hover:text-bone hover:bg-white/10 text-xs font-bold transition cursor-pointer"
                   title="Close"
                 >
-                  ✕
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Royal Crown Monogram & Initiation Badge */}
               <div className="flex flex-col items-center justify-center">
                 <div className="relative w-14 h-14 rounded-full bg-brass/20 border border-brass/60 flex items-center justify-center shadow-lg mb-2">
-                  <span className="text-2xl animate-bounce">👑</span>
+                  <Crown className="w-7 h-7 text-gold animate-bounce" />
                   <div className="absolute inset-0 rounded-full border border-gold/40 animate-ping opacity-30" />
                 </div>
-                <span className="text-[10px] sm:text-xs uppercase tracking-[0.3em] font-extrabold text-gold">
-                  ✦ Exclusive Member Initiation ✦
+                <span className="text-[10px] sm:text-xs uppercase tracking-[0.3em] font-extrabold text-gold inline-flex items-center gap-2">
+                  <AuraMark className="w-3 h-3 text-gold" /> Exclusive Member Initiation <AuraMark className="w-3 h-3 text-gold" />
                 </span>
               </div>
 
@@ -12470,17 +12633,17 @@ export default function App() {
 
               {/* Welcome Bonus Perk Pill */}
               <div className="inline-flex items-center gap-2 px-4 py-2 mt-3 rounded-full bg-brass/15 border border-brass/40 text-amber-200 text-xs font-bold shadow-md">
-                <span>✨</span>
+                <Sparkles className="w-3.5 h-3.5 text-gold" />
                 <span>500 Aura Welcome Points Credited to Your Passbook</span>
-                <span>✨</span>
+                <Sparkles className="w-3.5 h-3.5 text-gold" />
               </div>
 
               {/* SKY-TO-SCREEN PRODUCT CASCADE */}
               <div className="mt-6 mb-4">
                 <div className="flex items-center justify-center gap-2 mb-3">
                   <span className="h-px w-8 bg-brass/40" />
-                  <span className="text-[10px] sm:text-xs uppercase tracking-widest font-extrabold text-gold">
-                    ✦ Signature Pieces Arrived from the Vault ✦
+                  <span className="text-[10px] sm:text-xs uppercase tracking-widest font-extrabold text-gold inline-flex items-center gap-2">
+                    <AuraMark className="w-3 h-3 text-gold" /> Signature Pieces Arrived from the Vault <AuraMark className="w-3 h-3 text-gold" />
                   </span>
                   <span className="h-px w-8 bg-brass/40" />
                 </div>
@@ -12552,9 +12715,9 @@ export default function App() {
                     setWelcomeCelebrationUser(null);
                     showToast(`Welcome to ORAYVE! Your private vault is ready.`);
                   }}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-brass via-gold to-brass text-ink font-extrabold text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition shadow-lg shadow-brass/25 cursor-pointer"
+                  className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-brass via-gold to-brass text-ink font-extrabold text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition shadow-lg shadow-brass/25 cursor-pointer inline-flex items-center justify-center gap-2"
                 >
-                  ✦ Enter Orayve & Begin Shopping ✦
+                  <AuraMark className="w-3.5 h-3.5 text-ink" /> Enter Orayve &amp; Begin Shopping <AuraMark className="w-3.5 h-3.5 text-ink" />
                 </button>
               </div>
             </div>
@@ -12576,7 +12739,7 @@ export default function App() {
                 <h2 className="serif text-2xl font-bold">
                   {isHelpMenu ? 'Help &amp; Policies' : topicData[0]}
                 </h2>
-                <button onClick={() => setInfoTopic(null)} className="text-sm font-bold p-1">✕</button>
+                <button onClick={() => setInfoTopic(null)} className="text-sm font-bold p-1 inline-flex items-center justify-center"><X className="w-4 h-4" /></button>
               </div>
 
               {isHelpMenu ? (
@@ -12629,8 +12792,10 @@ export default function App() {
               
               {/* Modal Top Action Bar */}
               <div className="sticky top-0 z-20 flex flex-wrap justify-between items-center gap-2 p-3 sm:p-4 bg-bone/95 backdrop-blur-sm border-b border-ink/10">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">🧾</span>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-brass/15 border border-brass/30 flex items-center justify-center text-brass shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
                   <div>
                     <b className="text-xs sm:text-sm text-ink block font-bold">Official GST Tax Invoice</b>
                     <span className="text-[10px] text-ink/60 font-mono">{invoiceModalOrder.inv || invoiceModalOrder.id}</span>
@@ -12641,7 +12806,7 @@ export default function App() {
                     onClick={() => window.print()}
                     className="px-3 py-1.5 rounded-lg bg-white border border-ink/20 text-ink text-xs font-bold hover:bg-bone transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>🖨️</span> <span className="hidden sm:inline">Print / Save</span>
+                    <Printer className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Print / Save</span>
                   </button>
                   <a
                     href={`/api/orders/${invoiceModalOrder.id}/invoice`}
@@ -12649,14 +12814,14 @@ export default function App() {
                     rel="noreferrer"
                     className="px-3 py-1.5 rounded-lg bg-brass text-ink text-xs font-bold hover:opacity-90 transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>📥</span> <span>Download PDF</span>
+                    <Download className="w-3.5 h-3.5" /> <span>Download PDF</span>
                   </a>
                   <button
                     onClick={() => setInvoiceModalOrder(null)}
                     className="w-8 h-8 rounded-full border border-ink/15 hover:bg-rose-50 hover:text-rose-700 font-bold text-sm flex items-center justify-center transition cursor-pointer"
                     title="Close"
                   >
-                    ✕
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -12698,12 +12863,12 @@ export default function App() {
                       {addr.flat ? `${addr.flat}, ` : ''}{addr.street || addr.address || ''}<br />
                       {addr.city}, {stateName} — <span className="font-mono font-bold text-ink">{addr.pin || addr.pincode}</span>
                     </p>
-                    <p className="text-ink/60 text-[11px] mt-1 font-semibold">📞 +91 {addr.phone || addr.mobile || invoiceModalOrder.mobile}</p>
+                    <p className="text-ink/60 text-[11px] mt-1 font-semibold inline-flex items-center gap-1"><Phone className="w-3 h-3 text-brass" /> +91 {addr.phone || addr.mobile || invoiceModalOrder.mobile}</p>
                   </div>
                   <div className="sm:text-right space-y-1">
                     <p className="text-[10px] uppercase font-bold text-brass tracking-wider mb-1">Supply Particulars</p>
                     <p className="text-[11px] text-ink/70">Place of Supply: <b className="text-ink">{stateName}</b></p>
-                    <p className="text-[11px] text-ink/70">Country of Origin: <b className="text-ink">India 🇮🇳</b></p>
+                    <p className="text-[11px] text-ink/70">Country of Origin: <b className="text-ink">India</b></p>
                     <p className="text-[11px] text-ink/70">Reverse Charge Applicable: <b className="text-ink">No</b></p>
                     <p className="text-[11px] text-ink/70">Transaction: <b className="text-ink">B2C Retail E-Commerce</b></p>
                   </div>
@@ -12765,8 +12930,8 @@ export default function App() {
                   
                   {/* Left: Category HSN Tax Breakdown Box */}
                   <div className="sm:col-span-7 rounded-xl bg-bone/30 border border-ink/10 p-3 space-y-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-brass flex items-center gap-1">
-                      <span>📊</span> Category HSN Tax Classification Breakdown
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-brass flex items-center gap-1.5">
+                      <BarChart3 className="w-3.5 h-3.5" /> Category HSN Tax Classification Breakdown
                     </p>
                     <table className="w-full text-[11px] text-left">
                       <thead>
@@ -12812,7 +12977,7 @@ export default function App() {
                     {invoiceModalOrder.auraPoints > 0 && (
                       <div className="flex justify-between text-xs text-amber-800 font-extrabold bg-amber-50 p-1 rounded-md border border-amber-200">
                         <span className="flex items-center gap-1">
-                          <span>✦</span>
+                          <AuraMark className="w-3 h-3 text-amber-600" />
                           <span>Aura Points Redeemed ({invoiceModalOrder.auraPoints} Pts):</span>
                         </span>
                         <span className="font-mono font-black">−{inr(invoiceModalOrder.auraPoints)}</span>
@@ -12886,8 +13051,8 @@ export default function App() {
                   onError={e => { e.currentTarget.src = FB; }}
                 />
                 <div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase">
-                    ✓ Verified Purchase Review
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase inline-flex items-center gap-1">
+                    <Check className="w-3 h-3" /> Verified Purchase Review
                   </span>
                   <h3 className="font-bold text-sm text-ink line-clamp-1 mt-0.5">
                     {reviewModalProduct.title}
@@ -12900,7 +13065,7 @@ export default function App() {
                 className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-sm transition shrink-0 cursor-pointer"
                 title="Close"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -12917,18 +13082,21 @@ export default function App() {
                         type="button"
                         key={star}
                         onClick={() => setReviewRating(star)}
-                        className="text-3xl transition hover:scale-110 focus:outline-hidden cursor-pointer"
+                        className="p-1 transition hover:scale-110 focus:outline-hidden cursor-pointer"
                       >
-                        <span className={star <= reviewRating ? 'text-brass' : 'text-ink/20'}>★</span>
+                        <Star className={`w-7 h-7 ${star <= reviewRating ? 'text-brass fill-brass' : 'text-ink/20'}`} />
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] font-bold text-ink/70">
-                    {reviewRating === 5 && '⭐ 5/5 - Loved it! Exceptional Luxury Quality'}
-                    {reviewRating === 4 && '⭐ 4/5 - Very Good, Met Expectations'}
-                    {reviewRating === 3 && '⭐ 3/5 - Average / Fair Quality'}
-                    {reviewRating === 2 && '⭐ 2/5 - Below Expectations'}
-                    {reviewRating === 1 && '⭐ 1/5 - Unsatisfied'}
+                  <p className="text-[11px] font-bold text-ink/70 inline-flex items-center justify-center gap-1">
+                    <Star className="w-3.5 h-3.5 text-brass fill-brass" />
+                    <span>
+                      {reviewRating === 5 && '5/5 - Loved it! Exceptional Luxury Quality'}
+                      {reviewRating === 4 && '4/5 - Very Good, Met Expectations'}
+                      {reviewRating === 3 && '3/5 - Average / Fair Quality'}
+                      {reviewRating === 2 && '2/5 - Below Expectations'}
+                      {reviewRating === 1 && '1/5 - Unsatisfied'}
+                    </span>
                   </p>
                 </div>
 
@@ -12961,7 +13129,7 @@ export default function App() {
                 <div className="space-y-2 p-3 rounded-xl bg-bone/30 border border-ink/10">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-ink flex items-center gap-1.5">
-                      <span>📷</span> Attach Live Photos of Product Received ({reviewPhotos.length})
+                      <Camera className="w-3.5 h-3.5 text-brass" /> Attach Live Photos of Product Received ({reviewPhotos.length})
                     </label>
                     <label className="px-2.5 py-1 rounded bg-ink text-bone font-bold text-[10px] hover:bg-ink/80 cursor-pointer shadow-xs">
                       <span>+ Upload Photos</span>
@@ -13004,7 +13172,7 @@ export default function App() {
                             onClick={() => handleRemoveReviewPhoto(idx)}
                             className="absolute inset-0 bg-ink/70 text-white font-bold text-xs opacity-0 group-hover:opacity-100 flex items-center justify-center transition cursor-pointer"
                           >
-                            ✕
+                            <X className="w-4 h-4" />
                           </button>
                         </div>
                       ))}
@@ -13065,7 +13233,7 @@ export default function App() {
                 onClick={() => setOrderSelectReviewModal(null)}
                 className="w-7 h-7 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-xs"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -13110,7 +13278,7 @@ export default function App() {
                     <div className="shrink-0">
                       {existingReview ? (
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                          <span>✓</span> Reviewed ★ {existingReview.rate || 5}
+                          <Check className="w-3.5 h-3.5" /> Reviewed <Star className="w-3 h-3 fill-amber-500 text-amber-500 ml-0.5" /> {existingReview.rate || 5}
                         </span>
                       ) : (
                         <button
@@ -13118,7 +13286,7 @@ export default function App() {
                           onClick={() => startReviewForItem(orderSelectReviewModal, item, matchedProd)}
                           className="px-3 py-1.5 rounded-lg bg-brass text-ink font-bold text-xs hover:opacity-90 transition shadow-xs flex items-center gap-1.5"
                         >
-                          <span>⭐</span> Write Review
+                          <Star className="w-3.5 h-3.5 fill-ink" /> Write Review
                         </button>
                       )}
                     </div>
@@ -13230,7 +13398,7 @@ export default function App() {
               onClick={() => setActivePhotoModalUrl(null)}
               className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center font-bold hover:bg-black transition"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
 
             {/* Photo */}
@@ -13248,7 +13416,11 @@ export default function App() {
               <div className="p-4 bg-ink/95 border-t border-brass/20 space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-gold text-sm">{activePhotoModalUrl.reviewer}</span>
-                  <span className="text-brass">{'★'.repeat(Math.round(activePhotoModalUrl.rate || 5))}</span>
+                  <span className="text-brass inline-flex items-center gap-0.5">
+                    {Array.from({ length: Math.round(activePhotoModalUrl.rate || 5) }).map((_, sIdx) => (
+                      <Star key={sIdx} className="w-3 h-3 fill-brass text-brass" />
+                    ))}
+                  </span>
                 </div>
                 {activePhotoModalUrl.title && (
                   <p className="font-semibold text-white/90">{activePhotoModalUrl.title}</p>
@@ -13290,7 +13462,7 @@ export default function App() {
                 className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-sm transition shrink-0 cursor-pointer"
                 title="Close"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -13350,11 +13522,11 @@ export default function App() {
                         className="text-brass focus:ring-brass mt-0.5"
                       />
                       <div>
-                        <span className="text-xs font-bold text-ink flex items-center gap-1">
-                          <span className="text-amber-500 font-bold">✦</span> Orayve Aura Wallet
+                        <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                          <AuraMark className="w-3.5 h-3.5 text-amber-600" /> Orayve Aura Wallet
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-700 block mt-0.5">
-                          ⚡ Instant Credit ({inr(cancelModalOrder.total)})
+                        <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-1 mt-0.5">
+                          <Zap className="w-3 h-3" /> Instant Credit ({inr(cancelModalOrder.total)})
                         </span>
                         <span className="text-[10px] text-ink/50 block">Reflected immediately in passbook (1 Pt = ₹1)</span>
                       </div>
@@ -13375,8 +13547,8 @@ export default function App() {
                         className="text-brass focus:ring-brass mt-0.5"
                       />
                       <div>
-                        <span className="text-xs font-bold text-ink flex items-center gap-1">
-                          <span>🏦</span> Original Payment Source
+                        <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                          <Landmark className="w-3.5 h-3.5 text-brass" /> Original Payment Source
                         </span>
                         <span className="text-[10px] font-bold text-amber-700 block mt-0.5">
                           3 to 5 business days
@@ -13396,12 +13568,12 @@ export default function App() {
                   <p className="font-bold flex items-center gap-1.5 text-xs">
                     {cancelRefundMethod === 'WALLET' ? (
                       <>
-                        <span className="text-amber-500 font-bold">✦</span>
+                        <AuraMark className="w-3.5 h-3.5 text-amber-600" />
                         <span>Instant Aura Wallet Refund Selected</span>
                       </>
                     ) : (
                       <>
-                        <span>🏦</span>
+                        <Landmark className="w-3.5 h-3.5 text-brass" />
                         <span>Original Payment Source Refund Selected</span>
                       </>
                     )}
@@ -13422,7 +13594,7 @@ export default function App() {
                 {cancelModalOrder.auraPoints > 0 && (
                   <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-300 text-[11px] text-emerald-950 space-y-1">
                     <p className="font-bold flex items-center gap-1.5">
-                      <span>✦</span>
+                      <AuraMark className="w-3.5 h-3.5 text-emerald-700" />
                       <span>Aura Points Restoration:</span>
                     </p>
                     <p>
@@ -13474,8 +13646,8 @@ export default function App() {
             <div className="shrink-0 p-4 sm:p-5 pb-3 border-b border-ink/10 bg-white z-10 flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brass/20 text-brass uppercase">
-                    {returnModalType === 'REPLACE' ? '🔁 Doorstep Replacement' : '🔄 Easy Return & Refund'}
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brass/20 text-brass uppercase inline-flex items-center gap-1">
+                    {returnModalType === 'REPLACE' ? <><Repeat className="w-3 h-3" /> Doorstep Replacement</> : <><RefreshCw className="w-3 h-3" /> Easy Return &amp; Refund</>}
                   </span>
                   <span className="text-[10px] text-ink/60 bg-bone px-2 py-0.5 rounded border border-ink/10 font-mono">
                     #{returnModalOrder.id}
@@ -13494,7 +13666,7 @@ export default function App() {
                 className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-sm transition shrink-0 cursor-pointer"
                 title="Close"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -13514,7 +13686,7 @@ export default function App() {
                         : 'text-ink/60 hover:text-ink hover:bg-bone'
                     }`}
                   >
-                    <span>🔄</span> Return &amp; Refund
+                    <RefreshCw className="w-3.5 h-3.5" /> Return &amp; Refund
                   </button>
                   <button
                     type="button"
@@ -13528,7 +13700,7 @@ export default function App() {
                         : 'text-ink/60 hover:text-ink hover:bg-bone'
                     }`}
                   >
-                    <span>🔁</span> Doorstep Replacement
+                    <Repeat className="w-3.5 h-3.5" /> Doorstep Replacement
                   </button>
                 </div>
               </div>
@@ -13694,11 +13866,11 @@ export default function App() {
                             className="text-brass focus:ring-brass mt-0.5"
                           />
                           <div>
-                            <span className="text-xs font-bold text-ink flex items-center gap-1">
-                              <span className="text-amber-500 font-bold">✦</span> Orayve Aura Wallet
+                            <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                              <AuraMark className="w-3.5 h-3.5 text-amber-600" /> Orayve Aura Wallet
                             </span>
-                            <span className="text-[10px] font-bold text-emerald-700 block mt-0.5">
-                              ⚡ Instant Credit on Pickup ({inr(returnModalOrder.total)})
+                            <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-1 mt-0.5">
+                              <Zap className="w-3 h-3" /> Instant Credit on Pickup ({inr(returnModalOrder.total)})
                             </span>
                             <span className="text-[10px] text-ink/50 block">Reflected immediately as {Math.round(returnModalOrder.total)} Aura Pts</span>
                           </div>
@@ -13719,8 +13891,8 @@ export default function App() {
                             className="text-brass focus:ring-brass mt-0.5"
                           />
                           <div>
-                            <span className="text-xs font-bold text-ink flex items-center gap-1">
-                              <span>🏦</span> Original Payment Source
+                            <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                              <Landmark className="w-3.5 h-3.5 text-brass" /> Original Payment Source
                             </span>
                             <span className="text-[10px] font-bold text-amber-700 block mt-0.5">
                               3 to 5 business days
@@ -13740,12 +13912,12 @@ export default function App() {
                       <p className="font-bold flex items-center gap-1.5 text-xs">
                         {returnRefundPref === 'WALLET' ? (
                           <>
-                            <span className="text-amber-500 font-bold">✦</span>
+                            <AuraMark className="w-3.5 h-3.5 text-amber-600" />
                             <span>Instant Aura Wallet Refund on Pickup</span>
                           </>
                         ) : (
                           <>
-                            <span>🏦</span>
+                            <Landmark className="w-3.5 h-3.5 text-brass" />
                             <span>Original Payment Source Refund</span>
                           </>
                         )}
@@ -13773,7 +13945,7 @@ export default function App() {
                             : 'bg-amber-50 border-amber-300 text-amber-950'
                         }`}>
                           <p className="font-bold flex items-center gap-1.5">
-                            <span>{isAllItemsSelected ? '✦' : '⚠️'}</span>
+                            {isAllItemsSelected ? <AuraMark className="w-3.5 h-3.5 text-emerald-700" /> : <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />}
                             <span>{isAllItemsSelected ? 'Full Order Return: Aura Points Restored' : 'Partial Return Policy: Aura Points Forfeiture'}</span>
                           </p>
                           <p className="mt-0.5">
@@ -13793,7 +13965,7 @@ export default function App() {
                 <div className="space-y-2 p-3 rounded-xl bg-bone/40 border border-ink/10">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-ink flex items-center gap-1.5">
-                      <span>📷</span> Attach Product Photos / Proof ({returnPhotos.length})
+                      <Camera className="w-3.5 h-3.5 text-brass" /> Attach Product Photos / Proof ({returnPhotos.length})
                     </label>
                     <label className="px-2.5 py-1 rounded bg-ink text-bone font-bold text-[10px] hover:bg-ink/80 cursor-pointer shadow-xs">
                       <span>+ Upload Photos</span>
@@ -13834,7 +14006,7 @@ export default function App() {
                             onClick={() => handleRemoveReturnPhoto(idx)}
                             className="absolute inset-0 bg-ink/70 text-white font-bold text-xs opacity-0 group-hover:opacity-100 flex items-center justify-center transition"
                           >
-                            ✕
+                            <X className="w-4 h-4" />
                           </button>
                         </div>
                       ))}
@@ -13844,7 +14016,7 @@ export default function App() {
 
                 {/* Pickup Address Confirmation */}
                 <div className="p-3 rounded-xl bg-bone/70 border border-ink/10 text-[11px] text-ink/70 space-y-0.5">
-                  <p className="font-bold text-ink">📍 Free Doorstep Pickup Address:</p>
+                  <p className="font-bold text-ink inline-flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-brass" /> Free Doorstep Pickup Address:</p>
                   <p>
                     {returnModalOrder.addr?.name || 'Customer'} · +91 {(returnModalOrder.addr?.phone || returnModalOrder.mobile || '').replace(/[^0-9]/g, '').slice(-10)}
                   </p>
@@ -13895,12 +14067,12 @@ export default function App() {
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 flex items-center justify-center text-stone-950 font-extrabold text-lg shadow-md">
-                  ✦
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 flex items-center justify-center text-stone-950 font-extrabold shadow-md">
+                  <AuraMark className="w-5 h-5 text-ink" />
                 </div>
                 <div>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wider uppercase">
-                    <span>✦</span> ORAYVE AURA CLUB
+                    <AuraMark className="w-2.5 h-2.5 text-amber-700" /> ORAYVE AURA CLUB
                   </div>
                   <h3 className="font-bold text-base text-ink mt-0.5">
                     Aura Wallet &amp; Passbook
@@ -13912,7 +14084,7 @@ export default function App() {
                 onClick={() => setShowWalletPassbook(false)}
                 className="w-7 h-7 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-xs transition"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -13938,7 +14110,7 @@ export default function App() {
               </div>
               <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-bone/70">
                 <span>Account: {currentUser?.mobile ? `+91 ${currentUser.mobile}` : 'Verified Member'}</span>
-                <span>✦ Instant 1:1 Credit</span>
+                <span className="inline-flex items-center gap-1"><AuraMark className="w-3 h-3 text-gold" /> Instant 1:1 Credit</span>
               </div>
             </div>
 
@@ -13946,7 +14118,7 @@ export default function App() {
             <div className="space-y-2">
               <div className="flex items-center justify-between pt-1">
                 <h4 className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
-                  <span>📜</span> Transaction Statement ({walletTransactions.length})
+                  <FileText className="w-3.5 h-3.5 text-brass" /> Transaction Statement ({walletTransactions.length})
                 </h4>
                 <span className="text-[10px] text-ink/50">From account start to date</span>
               </div>
@@ -13990,7 +14162,9 @@ export default function App() {
                   })
                 ) : (
                   <div className="py-8 text-center text-xs text-ink/50">
-                    <p className="text-2xl mb-1">🪙</p>
+                    <div className="w-10 h-10 mx-auto rounded-full bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-700 mb-2">
+                      <Coins className="w-5 h-5" />
+                    </div>
                     <p>No transactions yet.</p>
                   </div>
                 )}
@@ -13999,8 +14173,8 @@ export default function App() {
 
             {/* Modal Footer */}
             <div className="pt-3 border-t border-ink/10 flex items-center justify-between gap-2">
-              <p className="text-[10px] text-ink/60">
-                ✦ 1 Aura Point = ₹1. Points never expire and apply to all orders.
+              <p className="text-[10px] text-ink/60 inline-flex items-center gap-1">
+                <AuraMark className="w-3 h-3 text-amber-600 shrink-0" /> 1 Aura Point = ₹1. Points never expire and apply to all orders.
               </p>
               <button
                 type="button"
@@ -14029,14 +14203,14 @@ export default function App() {
                 onClick={() => setAdminWalletAdjustModal(null)}
                 className="w-7 h-7 rounded-full bg-bone hover:bg-ink hover:text-bone text-xs font-bold transition flex items-center justify-center cursor-pointer"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-300/60 flex items-center justify-between text-xs">
               <span className="font-semibold text-amber-950">Current Balance:</span>
-              <b className="text-sm font-black text-amber-900">
-                ✦ {(adminWalletAdjustModal.points !== undefined ? adminWalletAdjustModal.points : 500).toLocaleString('en-IN')} Pts ({inr(adminWalletAdjustModal.points !== undefined ? adminWalletAdjustModal.points : 500)})
+              <b className="text-sm font-black text-amber-900 inline-flex items-center gap-1">
+                <AuraMark className="w-3.5 h-3.5 text-amber-600" /> {(adminWalletAdjustModal.points !== undefined ? adminWalletAdjustModal.points : 500).toLocaleString('en-IN')} Pts ({inr(adminWalletAdjustModal.points !== undefined ? adminWalletAdjustModal.points : 500)})
               </b>
             </div>
 
@@ -14190,7 +14364,7 @@ export default function App() {
                 onClick={() => setUserDeleteModalUser(null)}
                 className="w-8 h-8 rounded-full bg-bone hover:bg-ink hover:text-bone text-xs font-bold transition flex items-center justify-center cursor-pointer shrink-0"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14207,7 +14381,7 @@ export default function App() {
               <div className="text-right">
                 <span className="text-[10px] uppercase font-bold text-ink/50 block tracking-wider">Aura Balance</span>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold shadow-2xs">
-                  <span>✦</span>
+                  <AuraMark className="w-3 h-3 text-amber-600" />
                   <span>{(userDeleteModalUser.points !== undefined ? userDeleteModalUser.points : 500).toLocaleString('en-IN')} Pts</span>
                 </span>
                 <span className="block text-[10px] text-ink/60 mt-0.5 font-medium">
@@ -14220,7 +14394,7 @@ export default function App() {
             <div className="space-y-2.5">
               <div className="p-3.5 rounded-xl bg-ink/5 border border-ink/10 text-xs space-y-1">
                 <div className="flex items-center gap-1.5 font-bold text-ink">
-                  <span>⚠️</span>
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
                   <span>Permanent Cascading Data Purge</span>
                 </div>
                 <p className="text-[11px] text-ink/70 leading-relaxed">
@@ -14230,7 +14404,7 @@ export default function App() {
 
               <div className="p-3.5 rounded-xl bg-amber-500/10 border border-gold/40 text-xs space-y-1">
                 <div className="flex items-center gap-1.5 font-bold text-amber-950">
-                  <span>💳</span>
+                  <Wallet className="w-3.5 h-3.5 text-amber-700" />
                   <span>Aura Points Bank Settlement</span>
                 </div>
                 <p className="text-[11px] text-amber-900/90 leading-relaxed">
@@ -14296,7 +14470,7 @@ export default function App() {
                 onClick={() => setStaffPasswordModalAdmin(null)}
                 className="w-8 h-8 rounded-full bg-bone hover:bg-ink hover:text-bone text-xs font-bold transition flex items-center justify-center cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14385,7 +14559,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-3 border-b border-white/10">
               <div className="space-y-0.5">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 text-gold text-[10px] font-black uppercase tracking-wider border border-gold/30">
-                  <span>🔗</span> ORAYVE Atelier Share
+                  <Share2 className="w-3 h-3" /> ORAYVE Atelier Share
                 </div>
                 <h3 className="serif text-lg font-bold text-bone">
                   Share Luxury Atelier Piece
@@ -14396,7 +14570,7 @@ export default function App() {
                 onClick={() => setShareModalData(null)}
                 className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer text-sm"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14432,7 +14606,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-500/40 transition shadow-xs cursor-pointer"
                 >
-                  <span className="text-base">💬</span>
+                  <MessageSquare className="w-4 h-4 shrink-0" />
                   <span>WhatsApp</span>
                 </a>
 
@@ -14441,7 +14615,7 @@ export default function App() {
                   href={`sms:?&body=${encodeURIComponent(shareModalData.text + ' ' + shareModalData.url)}`}
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-950/60 hover:bg-blue-900/80 text-blue-200 border border-blue-500/40 transition shadow-xs cursor-pointer"
                 >
-                  <span className="text-base">📱</span>
+                  <Smartphone className="w-4 h-4 shrink-0" />
                   <span>Message / SMS</span>
                 </a>
 
@@ -14450,7 +14624,7 @@ export default function App() {
                   href={`mailto:?subject=${encodeURIComponent(shareModalData.title)}&body=${encodeURIComponent(shareModalData.text + '\n\nExplore here: ' + shareModalData.url)}`}
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-purple-950/60 hover:bg-purple-900/80 text-purple-200 border border-purple-500/40 transition shadow-xs cursor-pointer"
                 >
-                  <span className="text-base">📧</span>
+                  <Mail className="w-4 h-4 shrink-0" />
                   <span>Email</span>
                 </a>
 
@@ -14461,7 +14635,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-200 border border-indigo-500/40 transition shadow-xs cursor-pointer"
                 >
-                  <span className="text-base">📘</span>
+                  <Globe className="w-4 h-4 shrink-0" />
                   <span>Facebook</span>
                 </a>
 
@@ -14472,7 +14646,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-bone border border-white/20 transition shadow-xs cursor-pointer"
                 >
-                  <span className="text-base">𝕏</span>
+                  <Share2 className="w-4 h-4 shrink-0" />
                   <span>Twitter / X</span>
                 </a>
 
@@ -14481,12 +14655,12 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(`${shareModalData.title}\n${shareModalData.url}`);
-                    showToast('✓ Link copied! Paste into Instagram story or DM.');
+                    showToast('Link copied! Paste into Instagram story or DM.');
                     window.open('https://instagram.com', '_blank');
                   }}
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-pink-950/60 hover:bg-pink-900/80 text-pink-200 border border-pink-500/40 transition shadow-xs cursor-pointer"
                 >
-                  <span className="text-base">📸</span>
+                  <Camera className="w-4 h-4 shrink-0" />
                   <span>Instagram</span>
                 </button>
               </div>
@@ -14504,7 +14678,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(shareModalData.url);
-                  showToast('✓ Link copied to clipboard!');
+                  showToast('Link copied to clipboard!');
                 }}
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-brass to-gold text-ink font-bold text-xs uppercase tracking-wider hover:brightness-110 transition shadow-md shrink-0 cursor-pointer"
               >
@@ -14527,7 +14701,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/40">
-                  <span>✨</span> The Orayve Concierge · AI Luxury Stylist
+                  <Sparkles className="w-3 h-3" /> The Orayve Concierge · AI Luxury Stylist
                 </div>
                 <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
                   Curated Ensemble Matching &amp; Trio Bundles
@@ -14541,7 +14715,7 @@ export default function App() {
                 onClick={() => setShowAiStylist(false)}
                 className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14552,29 +14726,32 @@ export default function App() {
               </label>
               <div className="flex flex-wrap gap-2">
                 {[
-                  { id: 'black-tie', name: 'Royal Gala & Black Tie', icon: '👑' },
-                  { id: 'power-exec', name: 'Executive Power & Boardroom', icon: '💼' },
-                  { id: 'heritage-soiree', name: 'Heritage Soirée & Festive', icon: '✨' },
-                  { id: 'riviera-brunch', name: 'Riviera Weekend Brunch', icon: '🥂' },
-                  { id: 'monochrome-night', name: 'Obsidian Nocturne Chic', icon: '🌙' }
-                ].map(occ => (
-                  <button
-                    key={occ.id}
-                    type="button"
-                    onClick={() => {
-                      setStylistOccasion(occ.id);
-                      fetchStylistRecommendation(occ.id, stylistPrompt);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      stylistOccasion === occ.id
-                        ? 'bg-gold text-ink shadow-md font-extrabold'
-                        : 'bg-white/10 text-bone hover:bg-white/15 border border-white/10'
-                    }`}
-                  >
-                    <span>{occ.icon}</span>
-                    <span>{occ.name}</span>
-                  </button>
-                ))}
+                  { id: 'black-tie', name: 'Royal Gala & Black Tie', Icon: Crown },
+                  { id: 'power-exec', name: 'Executive Power & Boardroom', Icon: Briefcase },
+                  { id: 'heritage-soiree', name: 'Heritage Soirée & Festive', Icon: Sparkles },
+                  { id: 'riviera-brunch', name: 'Riviera Weekend Brunch', Icon: Sun },
+                  { id: 'monochrome-night', name: 'Obsidian Nocturne Chic', Icon: Moon }
+                ].map(occ => {
+                  const OccIcon = occ.Icon;
+                  return (
+                    <button
+                      key={occ.id}
+                      type="button"
+                      onClick={() => {
+                        setStylistOccasion(occ.id);
+                        fetchStylistRecommendation(occ.id, stylistPrompt);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                        stylistOccasion === occ.id
+                          ? 'bg-gold text-ink shadow-md font-extrabold'
+                          : 'bg-white/10 text-bone hover:bg-white/15 border border-white/10'
+                      }`}
+                    >
+                      <OccIcon className="w-3.5 h-3.5" />
+                      <span>{occ.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -14598,7 +14775,7 @@ export default function App() {
                   onClick={() => fetchStylistRecommendation(stylistOccasion, stylistPrompt)}
                   className="px-5 py-2.5 rounded-xl bg-gold text-ink font-bold text-xs uppercase tracking-wider hover:brightness-110 transition shrink-0 cursor-pointer flex items-center gap-1.5 shadow-md"
                 >
-                  {isStylistLoading ? 'Curating...' : '✨ Curate Look'}
+                  {isStylistLoading ? 'Curating...' : <><Sparkles className="w-3.5 h-3.5" /> Curate Look</>}
                 </button>
               </div>
             </div>
@@ -14655,7 +14832,7 @@ export default function App() {
                     onClick={() => addCuratedBundleToBag(stylistBundle.items)}
                     className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 text-ink font-black text-xs uppercase tracking-wider hover:brightness-110 transition shadow-xl cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <span>🛍️</span> Add Curated Look to Bag (15% OFF)
+                    <ShoppingBag className="w-4 h-4" /> Add Curated Look to Bag (15% OFF)
                   </button>
                 </div>
               </div>
@@ -14677,7 +14854,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-3 border-b border-white/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/40">
-                  <span>🛡️</span> Cryptographic Atelier Registry
+                  <ShieldCheck className="w-3 h-3" /> Cryptographic Atelier Registry
                 </div>
                 <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
                   Digital Certificate of Authenticity &amp; Warranty
@@ -14691,7 +14868,7 @@ export default function App() {
                 onClick={() => setCertModalOrder(null)}
                 className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14729,7 +14906,7 @@ export default function App() {
                   </div>
                   <div className="text-right">
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-400/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-bold">
-                      ★ {activeCert.artisanSeal}
+                      <Star className="w-3 h-3 fill-amber-300 text-amber-300" /> {activeCert.artisanSeal}
                     </span>
                   </div>
                 </div>
@@ -14744,7 +14921,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           navigator.clipboard.writeText(activeCert.serialNumber);
-                          showToast('✓ Serial number copied');
+                          showToast('Serial number copied');
                         }}
                         className="text-[10px] bg-white/10 hover:bg-white/20 px-1.5 py-0.5 rounded text-bone cursor-pointer"
                       >
@@ -14770,7 +14947,7 @@ export default function App() {
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
                     <span className="text-[10px] text-bone/50 uppercase tracking-wider block font-bold">Blockchain &amp; DB Status</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-brass">✓</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-brass shrink-0" />
                       <b className="text-bone text-xs">Immutable Record Verified</b>
                     </div>
                     <p className="text-[10px] text-bone/50">Issued: {new Date(activeCert.issuedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
@@ -14784,7 +14961,7 @@ export default function App() {
                     onClick={() => setClaimWarrantyModalCert(activeCert)}
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 text-ink font-bold text-xs uppercase tracking-wider hover:brightness-110 transition shadow-md cursor-pointer flex items-center gap-1.5"
                   >
-                    <span>🛡️</span> Claim 1-Year Warranty Service
+                    <ShieldCheck className="w-3.5 h-3.5" /> Claim 1-Year Warranty Service
                   </button>
                   <span className="text-[11px] text-bone/60">
                     Status: <b className="text-gold uppercase">{activeCert.status}</b>
@@ -14820,8 +14997,9 @@ export default function App() {
               {verifySerialResult && (
                 <div className={`p-2.5 rounded-xl text-xs font-medium ${verifySerialResult.verified ? 'bg-emerald-950/70 text-emerald-200 border border-emerald-500/40' : 'bg-rose-950/70 text-rose-200 border border-rose-500/40'}`}>
                   {verifySerialResult.verified ? (
-                    <div>
-                      <b>✓ Authenticity Verified:</b> {verifySerialResult.data?.productName} ({verifySerialResult.data?.serialNumber}) · Warranty Status: Active ({verifySerialResult.data?.warrantyDaysLeft || 300} days remaining).
+                    <div className="flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span><b>Authenticity Verified:</b> {verifySerialResult.data?.productName} ({verifySerialResult.data?.serialNumber}) · Warranty Status: Active ({verifySerialResult.data?.warrantyDaysLeft || 300} days remaining).</span>
                     </div>
                   ) : (
                     <div>{verifySerialResult.message || 'Serial number not found in registry.'}</div>
@@ -14848,9 +15026,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setClaimWarrantyModalCert(null)}
-                className="text-bone/60 hover:text-bone text-sm font-bold"
+                className="text-bone/60 hover:text-bone text-sm font-bold inline-flex items-center justify-center p-1"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14882,8 +15060,8 @@ export default function App() {
                 />
               </div>
 
-              <div className="p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/30 text-[11px] text-purple-200">
-                ✦ Complimentary white-glove pickup &amp; return arranged under ORAYVE 1-Year Warranty Guarantee.
+              <div className="p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/30 text-[11px] text-purple-200 flex items-center gap-1.5">
+                <AuraMark className="w-3.5 h-3.5 text-gold shrink-0" /> <span>Complimentary white-glove pickup &amp; return arranged under ORAYVE 1-Year Warranty Guarantee.</span>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
@@ -14920,7 +15098,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 text-[10px] font-bold tracking-wider uppercase border border-blue-200">
-                  <span>🛰️</span> Live Blue Dart Luxury Express Tracking
+                  <Radar className="w-3 h-3" /> Live Blue Dart Luxury Express Tracking
                 </div>
                 <h3 className="serif text-xl font-bold text-ink">Visual Transit Journey Map</h3>
                 <p className="text-xs text-ink/60">
@@ -14932,7 +15110,7 @@ export default function App() {
                 onClick={() => setTransitModalOrder(null)}
                 className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-sm transition shrink-0 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -14964,7 +15142,7 @@ export default function App() {
                     <div className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
                       m.done ? 'bg-emerald-600 text-white shadow-xs' : 'bg-bone text-ink/40 border border-ink/20'
                     }`}>
-                      {m.done ? '✓' : idx + 1}
+                      {m.done ? <Check className="w-3.5 h-3.5" /> : idx + 1}
                     </div>
                     {idx < 4 && <div className={`w-0.5 h-6 ${m.done ? 'bg-emerald-500' : 'bg-ink/10'}`} />}
                   </div>
@@ -15001,7 +15179,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-black uppercase tracking-wider">
-                  <span>⚡</span> 1-Minute Doorstep Pick &amp; Swap
+                  <Zap className="w-3 h-3" /> 1-Minute Doorstep Pick &amp; Swap
                 </div>
                 <h3 className="serif text-xl font-bold text-ink">Instant Concurrent Doorstep Swap</h3>
                 <p className="text-xs text-ink/60">
@@ -15013,7 +15191,7 @@ export default function App() {
                 onClick={() => setDoorstepSwapOrder(null)}
                 className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold text-sm transition shrink-0 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -15124,7 +15302,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-3 border-b border-white/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/40">
-                  <span>👑</span> Aura Prestige VIP Club
+                  <Crown className="w-3 h-3" /> Aura Prestige VIP Club
                 </div>
                 <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
                   Your Atelier Prestige Status
@@ -15138,7 +15316,7 @@ export default function App() {
                 onClick={() => setShowVipModal(false)}
                 className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -15148,8 +15326,8 @@ export default function App() {
                 <div>
                   <span className="text-[10px] text-bone/50 uppercase tracking-wider block font-bold">Current Tier</span>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-xl">
-                      {vipData?.tier === 'OBSIDIAN' ? '👑' : vipData?.tier === 'GOLD' ? '★' : '✦'}
+                    <span className="text-gold flex items-center">
+                      {vipData?.tier === 'OBSIDIAN' ? <Crown className="w-5 h-5" /> : vipData?.tier === 'GOLD' ? <Star className="w-5 h-5 fill-gold" /> : <AuraMark className="w-5 h-5" />}
                     </span>
                     <b className="serif text-lg text-gold font-bold">
                       {vipData?.tier ? `${vipData.tier} PATRON` : 'SILVER MEMBER'}
@@ -15175,8 +15353,8 @@ export default function App() {
                   />
                 </div>
                 {vipData?.tier === 'OBSIDIAN' ? (
-                  <p className="text-[11px] text-purple-300 font-bold">
-                    👑 Maximum Tier Reached! You enjoy full unlimited Obsidian VIP privileges.
+                  <p className="text-[11px] text-purple-300 font-bold inline-flex items-center gap-1.5">
+                    <Crown className="w-3.5 h-3.5 text-purple-300" /> Maximum Tier Reached! You enjoy full unlimited Obsidian VIP privileges.
                   </p>
                 ) : (
                   <p className="text-[11px] text-gold/80 font-medium">
@@ -15198,7 +15376,7 @@ export default function App() {
                   'Early access to seasonal sales (12 hours ahead)'
                 ]).map((perk, idx) => (
                   <div key={idx} className="flex items-center gap-2.5 text-xs text-bone/90 p-2 rounded-xl bg-white/5 border border-white/5">
-                    <span className="text-gold font-bold">✓</span>
+                    <Check className="w-3.5 h-3.5 text-gold shrink-0" />
                     <span>{perk}</span>
                   </div>
                 ))}
@@ -15216,7 +15394,7 @@ export default function App() {
                 }}
                 className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 text-bone text-xs font-bold hover:brightness-110 transition shadow-md flex items-center gap-1.5 cursor-pointer text-center"
               >
-                <span>🗝️</span> Open The Private Vault →
+                <KeyRound className="w-3.5 h-3.5 text-gold" /> Open The Private Vault →
               </button>
               <button
                 type="button"
@@ -15241,7 +15419,7 @@ export default function App() {
             <div className="flex items-start justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-black uppercase tracking-widest border border-purple-400/30">
-                  <span>🏛️</span> The Private Vault · Atelier Master Drops
+                  <VaultCrest className="w-3.5 h-3.5 text-purple-300" /> The Private Vault · Atelier Master Drops
                 </div>
                 <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
                   Ultra-Limited Handcrafted Masterpieces
@@ -15255,7 +15433,7 @@ export default function App() {
                 onClick={() => setShowVaultCollection(false)}
                 className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -15291,11 +15469,11 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           addToCart(p.id, v.id || null);
-                          showToast(`🗝️ Vault Exclusive "${p.title}" added to your bag!`);
+                          showToast(`Vault Exclusive "${p.title}" added to your bag!`);
                         }}
-                        className="w-full py-2 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 text-bone text-xs font-bold hover:brightness-110 transition shadow-md cursor-pointer flex items-center justify-center gap-1"
+                        className="w-full py-2 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 text-bone text-xs font-bold hover:brightness-110 transition shadow-md cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        <span>🛍️</span> Add to Bag
+                        <ShoppingBag className="w-3.5 h-3.5" /> Add to Bag
                       </button>
                     </div>
                   );
@@ -15316,8 +15494,8 @@ export default function App() {
             <div className="flex justify-between items-start pb-3 border-b border-white/10 relative z-10">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-gold/15 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/30">
-                    ✦ Atelier Guestbook
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/30">
+                    <AuraMark className="w-3 h-3 text-gold" /> Atelier Guestbook
                   </span>
                   <span className="text-[11px] font-mono text-emerald-400 font-bold">10,000 Words Limit</span>
                 </div>
@@ -15336,15 +15514,15 @@ export default function App() {
                 }}
                 className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 transition cursor-pointer shrink-0 font-bold"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {feedbackSuccess ? (
               /* Success Confirmation Screen */
               <div className="py-8 text-center space-y-4 relative z-10 animate-in fade-in zoom-in-95">
-                <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center text-2xl mx-auto shadow-lg">
-                  ✓
+                <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto shadow-lg">
+                  <Check className="w-8 h-8" />
                 </div>
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono uppercase tracking-widest text-gold font-bold">
@@ -15392,21 +15570,28 @@ export default function App() {
                           onMouseEnter={() => setFeedbackHoverRating(star)}
                           onMouseLeave={() => setFeedbackHoverRating(0)}
                           onClick={() => setFeedbackRating(star)}
-                          className={`text-2xl sm:text-3xl transition-transform hover:scale-125 cursor-pointer ${
+                          className={`p-1 transition-transform hover:scale-125 cursor-pointer ${
                             isActive ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]' : 'text-bone/25'
                           }`}
                         >
-                          ★
+                          <Star className={`w-7 h-7 sm:w-8 sm:h-8 ${isActive ? 'fill-amber-400 text-amber-400' : 'text-bone/25'}`} />
                         </button>
                       );
                     })}
                   </div>
-                  <div className="text-xs font-bold text-amber-300 font-mono">
-                    {feedbackRating === 5 && '★★★★★ 5.0 — Exceptional Luxury (Flawless Experience)'}
-                    {feedbackRating === 4 && '★★★★☆ 4.0 — Elegant & High Quality (Minor Suggestions)'}
-                    {feedbackRating === 3 && '★★★☆☆ 3.0 — Satisfactory & Standard'}
-                    {feedbackRating === 2 && '★★☆☆☆ 2.0 — Needs Polish & Attention'}
-                    {feedbackRating === 1 && '★☆☆☆☆ 1.0 — Unsatisfactory (We will make this right)'}
+                  <div className="text-xs font-bold text-amber-300 font-mono flex items-center justify-center gap-1.5">
+                    <span className="inline-flex items-center gap-0.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star key={i} className={`w-3.5 h-3.5 ${i < feedbackRating ? 'fill-amber-300 text-amber-300' : 'text-bone/25'}`} />
+                      ))}
+                    </span>
+                    <span>
+                      {feedbackRating === 5 && '5.0 — Exceptional Luxury (Flawless Experience)'}
+                      {feedbackRating === 4 && '4.0 — Elegant & High Quality (Minor Suggestions)'}
+                      {feedbackRating === 3 && '3.0 — Satisfactory & Standard'}
+                      {feedbackRating === 2 && '2.0 — Needs Polish & Attention'}
+                      {feedbackRating === 1 && '1.0 — Unsatisfactory (We will make this right)'}
+                    </span>
                   </div>
                 </div>
 
@@ -15448,7 +15633,7 @@ export default function App() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-[10px] uppercase font-bold text-bone/70 flex items-center gap-1.5">
-                      <span>📝</span> Write Feedback in Points:
+                      <PenLine className="w-3.5 h-3.5 text-gold" /> Write Feedback in Points:
                     </label>
                     <button
                       type="button"
@@ -15490,7 +15675,7 @@ export default function App() {
                             className="w-6 h-6 rounded-full hover:bg-rose-500/20 text-rose-300 text-xs flex items-center justify-center cursor-pointer transition"
                             title="Remove point"
                           >
-                            ✕
+                            <X className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -15529,7 +15714,7 @@ export default function App() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-[10px] uppercase font-bold text-bone/70 flex items-center gap-1.5">
-                      <span>📸</span> Attach Images or <span>🎥</span> Screen Recording Video:
+                      <Camera className="w-3.5 h-3.5 text-gold" /> Attach Images or <Video className="w-3.5 h-3.5 text-gold" /> Screen Recording Video:
                     </label>
                     <span className="text-[10px] text-bone/50 font-mono">Max 5 files (up to 25MB each)</span>
                   </div>
@@ -15543,9 +15728,9 @@ export default function App() {
                       className="hidden"
                     />
                     <div className="flex items-center gap-2 text-gold text-xs font-bold">
-                      <span>📷 Attach Photos</span>
+                      <span className="inline-flex items-center gap-1"><Camera className="w-3.5 h-3.5" /> Attach Photos</span>
                       <span>·</span>
-                      <span>🎥 Attach Video</span>
+                      <span className="inline-flex items-center gap-1"><Video className="w-3.5 h-3.5" /> Attach Video</span>
                     </div>
                     <span className="text-[10px] text-bone/60">
                       Click to browse or drop screenshots &amp; video walkthroughs
@@ -15560,8 +15745,8 @@ export default function App() {
                           {med.type === 'video' ? (
                             <div className="w-24 h-20 bg-black flex flex-col justify-between p-1 relative">
                               <video src={med.url} className="w-full h-full object-cover rounded" />
-                              <span className="absolute bottom-1 left-1 bg-black/80 text-amber-300 text-[8px] font-bold px-1 rounded">
-                                🎥 {med.size}
+                              <span className="absolute bottom-1 left-1 bg-black/80 text-amber-300 text-[8px] font-bold px-1 rounded inline-flex items-center gap-1">
+                                <Video className="w-2.5 h-2.5" /> {med.size}
                               </span>
                             </div>
                           ) : (
@@ -15578,7 +15763,7 @@ export default function App() {
                             className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center hover:bg-rose-700 transition cursor-pointer shadow-xs"
                             title="Remove file"
                           >
-                            ✕
+                            <X className="w-4 h-4" />
                           </button>
                         </div>
                       ))}
@@ -15600,7 +15785,7 @@ export default function App() {
                       </>
                     ) : (
                       <>
-                        <span>⚜️</span>
+                        <AuraMark className="w-4 h-4 text-ink" />
                         <span>Submit Feedback &amp; Etch into Ledger</span>
                       </>
                     )}
@@ -15621,9 +15806,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setLightboxMedia(null)}
-              className="absolute -top-10 right-0 text-white/80 hover:text-white text-2xl font-bold transition cursor-pointer"
+              className="absolute -top-10 right-0 text-white/80 hover:text-white text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5"
             >
-              ✕ Close
+              <X className="w-5 h-5" /> Close
             </button>
             {lightboxMedia.type === 'video' ? (
               <video
