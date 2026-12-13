@@ -5997,147 +5997,66 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Background ORAYVE Brand Shadow Watermark */}
-                <div className="absolute inset-x-0 top-20 flex flex-col items-center justify-center pointer-events-none select-none z-0 opacity-60">
-                  <span className="serif text-5xl font-black tracking-[0.28em] text-ink/[0.06] drop-shadow-sm">ORAYVE</span>
-                  <span className="text-[10px] font-bold tracking-[0.45em] text-brass/25 uppercase mt-1">Kanpur Atelier</span>
+                {/* Subtle Background ORAYVE Brand Shadow Watermark */}
+                <div className="absolute inset-x-0 bottom-6 flex flex-col items-center justify-center pointer-events-none select-none z-20">
+                  <span className="serif text-3xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">ORAYVE</span>
                 </div>
 
-                {/* Full-Screen 3D Product Visual Stage (Pure 4K Image, Zero Labels Over Image) */}
+                {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Zero Text/Info Over Image) */}
                 <div
                   key={`${curProd.id}-${safeIdx}`}
-                  className="lux-3d-stage animate-lux-3d-in relative z-10 w-full h-full flex flex-col justify-between pt-14 pb-16 px-3"
+                  onClick={() => openProduct(curProd.id)}
+                  className="lux-3d-stage animate-lux-3d-in relative z-10 w-full h-full cursor-pointer"
                 >
-                  {/* Pure 4K Editorial Product Image Frame */}
-                  <div className="relative flex-1 min-h-0 rounded-3xl overflow-hidden shadow-2xl border border-brass/25 bg-bone">
-                    <div
-                      onClick={() => openProduct(curProd.id)}
-                      className="w-full h-full cursor-pointer"
-                    >
-                      <img
-                        src={imgUrl(curVar)}
-                        alt={curProd.title}
-                        onError={e => { e.currentTarget.src = FB; }}
-                        className="w-full h-full object-cover animate-ken-burns"
-                      />
-                    </div>
+                  <img
+                    src={imgUrl(curVar)}
+                    alt={curProd.title}
+                    onError={e => { e.currentTarget.src = FB; }}
+                    className="w-full h-full object-cover animate-ken-burns"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
 
-                    {/* Minimal Wishlist Heart Icon Only */}
+                  {/* Right-Side 3D Step Controls (Prev / Next Product) */}
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-1.5"
+                  >
                     <button
                       type="button"
-                      onClick={() => toggleWishlist(curProd.id)}
-                      aria-label="Wishlist"
-                      className={`absolute top-3 right-3 z-20 w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
-                        curWish
-                          ? 'bg-rose-500 border-rose-400 text-white'
-                          : 'bg-white/85 border-white/60 text-ink'
-                      }`}
+                      onClick={() => stepShowcase(-1)}
+                      aria-label="Previous product"
+                      className="w-8 h-8 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
                     >
-                      <Heart className={`w-4 h-4 ${curWish ? 'fill-white' : ''}`} />
+                      ↑
                     </button>
-
-                    {/* Right-Side 3D Step Controls (Prev / Next Product) */}
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => stepShowcase(-1)}
-                        aria-label="Previous product"
-                        className="w-8 h-8 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
-                      >
-                        ↑
-                      </button>
-                      <div className="flex flex-col gap-1 py-0.5">
-                        {showcaseList.slice(0, 6).map((_, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            aria-label={`Product ${idx + 1}`}
-                            onClick={() => setMobileShowcaseIndex(idx)}
-                            className={`w-1.5 rounded-full transition-all cursor-pointer ${
-                              safeIdx % 6 === idx ? 'h-4 bg-white shadow-sm' : 'h-1.5 bg-white/50'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => stepShowcase(1)}
-                        aria-label="Next product"
-                        className="w-8 h-8 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
-                      >
-                        ↓
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Clean 3D Atelier Info Card Below Image */}
-                  <div className="pt-2.5 shrink-0">
-                    <div className="animate-lux-3d-float rounded-3xl bg-white/95 backdrop-blur-xl border border-brass/30 p-3.5 shadow-xl space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brass truncate">
-                          {curGender} · {curProd.cat} · Kanpur Atelier
-                        </span>
-                      </div>
-
-                      <div className="min-w-0">
-                        <h2 className="serif text-lg font-bold text-ink leading-snug truncate">
-                          {curProd.title}
-                        </h2>
-                        <p className="text-[11px] text-ink/65 truncate">{curProd.design} · {curVar.color}</p>
-                      </div>
-
-                      {/* Interactive Color Swatches */}
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <div className="flex items-center gap-1.5">
-                          {(curProd.v || []).map(vv => (
-                            <button
-                              key={vv.id}
-                              type="button"
-                              onClick={() => setActiveVariants(prev => ({ ...prev, [curProd.id]: vv.id }))}
-                              title={vv.color}
-                              aria-label={vv.color}
-                              className={`w-5 h-5 rounded-full border-2 transition cursor-pointer ${
-                                curVar.id === vv.id ? 'border-ink scale-110 shadow-sm' : 'border-white/80 opacity-75'
-                              }`}
-                              style={{ background: vv.hex }}
-                            />
-                          ))}
-                        </div>
-                        <span className="text-[10px] text-ink/50 font-medium">Scroll ↓ or swipe for more</span>
-                      </div>
-
-                      {/* Primary Actions: Explore ONLY this Section OR Open Piece */}
-                      <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="flex flex-col gap-1 py-0.5">
+                      {showcaseList.slice(0, 6).map((_, idx) => (
                         <button
+                          key={idx}
                           type="button"
-                          onClick={() => {
-                            setOnlyWishlist(false);
-                            setSearchQuery('');
-                            setSelectedCat(curProd.cat);
-                            setMobileSectionFocused(true);
-                            setCurrentPage(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="py-2.5 px-3 rounded-xl bg-ink text-bone hover:bg-brass text-xs font-bold transition shadow-md flex items-center justify-center gap-1 cursor-pointer active:scale-95 truncate"
-                        >
-                          <span className="truncate">Explore {curProd.cat} →</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openProduct(curProd.id)}
-                          className="py-2.5 px-3 rounded-xl border border-brass/40 bg-bone hover:bg-white text-ink text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer active:scale-95"
-                        >
-                          <span>View Piece</span>
-                        </button>
-                      </div>
+                          aria-label={`Product ${idx + 1}`}
+                          onClick={() => setMobileShowcaseIndex(idx)}
+                          className={`w-1.5 rounded-full transition-all cursor-pointer ${
+                            safeIdx % 6 === idx ? 'h-4 bg-white shadow-sm' : 'h-1.5 bg-white/50'
+                          }`}
+                        />
+                      ))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => stepShowcase(1)}
+                      aria-label="Next product"
+                      className="w-8 h-8 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
+                    >
+                      ↓
+                    </button>
                   </div>
                 </div>
               </section>
             );
           })()}
 
-          {/* MOBILE-ONLY DIRECTIONAL 3D SCROLL-REVEAL FEED (From Right, Left, Top, Bottom · No Price Bar on Image) */}
+          {/* MOBILE-ONLY FULL-BLEED 4K DIRECTIONAL 3D SCROLL FEED (Zero Text Info on Home · Tap Image for Details) */}
           {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
             const genderPool = products.filter(p => {
               const g = p.targetGender || inferTargetGender(p.cat, p.title, 0);
@@ -6154,101 +6073,32 @@ export default function App() {
             const kidsItem = feedList.find(x => x.cat === 'Kids Collection' || x.targetGender === 'Kids');
             const nonKids = feedList.filter(x => x.id !== kidsItem?.id);
             const orderedFeed = kidsItem ? [nonKids[0], nonKids[1], kidsItem, ...nonKids.slice(2)] : nonKids;
-            const extraCards = orderedFeed.filter(Boolean).slice(1, 12);
+            const extraCards = orderedFeed.filter(Boolean).slice(1, 14);
             const animClasses = ['lux-enter-right', 'lux-enter-left', 'lux-enter-top', 'lux-enter-bottom'];
 
             return (
-              <div className="sm:hidden relative px-3 py-6 space-y-7 bg-[#FAF8F5] overflow-hidden">
-                {/* Ambient ORAYVE Brand Watermark Shadow in Background */}
-                <div className="pointer-events-none select-none text-center opacity-50 -mb-3">
-                  <span className="serif text-4xl font-black tracking-[0.3em] text-ink/[0.06] block">ORAYVE</span>
-                </div>
-
-                <div className="text-center space-y-1 relative z-10">
-                  <span className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-brass">
-                    Kanpur Atelier Curations
-                  </span>
-                  <h3 className="serif text-xl font-bold text-ink">
-                    {selectedGender === 'All' ? 'Signature Collections' : selectedGender === 'Kids' ? 'Kids Collection' : `${selectedGender}'s Collection`}
-                  </h3>
-                </div>
-
+              <div className="sm:hidden w-full bg-[#FAF8F5] overflow-hidden">
                 {extraCards.map((fp, idx) => {
                   const fv = getActiveVariant(fp);
-                  const fWish = wishlist.includes(fp.id);
-                  const fGender = fp.targetGender || inferTargetGender(fp.cat, fp.title, idx);
                   const animCls = animClasses[idx % animClasses.length];
                   return (
                     <div
                       key={`mob-feed-${fp.id}`}
-                      className={`lux-3d-stage ${animCls} relative rounded-3xl overflow-hidden bg-white border border-brass/25 shadow-xl`}
+                      onClick={() => openProduct(fp.id)}
+                      className={`lux-3d-stage ${animCls} relative w-full h-[88dvh] min-h-[520px] overflow-hidden bg-bone cursor-pointer`}
                     >
-                      {/* Pure 4K Editorial Image (Zero Text Labels Over Image) */}
-                      <div
-                        onClick={() => openProduct(fp.id)}
-                        className="relative h-[330px] overflow-hidden bg-bone cursor-pointer"
-                      >
-                        <img
-                          src={imgUrl(fv)}
-                          alt={fp.title}
-                          loading="lazy"
-                          onError={e => { e.currentTarget.src = FB; }}
-                          className="w-full h-full object-cover animate-ken-burns"
-                        />
-                        <button
-                          type="button"
-                          onClick={e => { e.stopPropagation(); toggleWishlist(fp.id); }}
-                          aria-label="Wishlist"
-                          className={`absolute top-3 right-3 w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center shadow-md cursor-pointer ${
-                            fWish ? 'bg-rose-500 border-rose-400 text-white' : 'bg-white/85 border-white/60 text-ink'
-                          }`}
-                        >
-                          <Heart className={`w-4 h-4 ${fWish ? 'fill-white' : ''}`} />
-                        </button>
-                      </div>
-
-                      {/* Clean Details & Action Bar Below Image */}
-                      <div className="p-4 bg-[#FAF8F5] space-y-2.5 border-t border-brass/15">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-brass">
-                            {fGender} · {fp.cat}
-                          </span>
-                          <span className="text-[10px] font-serif tracking-widest text-ink/30 font-bold">ORAYVE</span>
-                        </div>
-                        <div>
-                          <h4 className="serif text-lg font-bold text-ink leading-snug">{fp.title}</h4>
-                          <p className="text-[11px] text-ink/60 mt-0.5">{fp.design} · {fv.color}</p>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <div className="flex items-center gap-1.5">
-                            {(fp.v || []).map(vv => (
-                              <button
-                                key={vv.id}
-                                type="button"
-                                onClick={() => setActiveVariants(prev => ({ ...prev, [fp.id]: vv.id }))}
-                                title={vv.color}
-                                className={`w-4 h-4 rounded-full border-2 cursor-pointer ${
-                                  fv.id === vv.id ? 'border-ink scale-110' : 'border-white opacity-70'
-                                }`}
-                                style={{ background: vv.hex }}
-                              />
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOnlyWishlist(false);
-                              setSearchQuery('');
-                              setSelectedCat(fp.cat);
-                              setMobileSectionFocused(true);
-                              setCurrentPage(1);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="px-4 py-2 rounded-full bg-ink text-bone text-xs font-bold hover:bg-brass transition cursor-pointer active:scale-95"
-                          >
-                            Explore {fp.cat} →
-                          </button>
-                        </div>
+                      <img
+                        src={imgUrl(fv)}
+                        alt={fp.title}
+                        loading="lazy"
+                        onError={e => { e.currentTarget.src = FB; }}
+                        className="w-full h-full object-cover animate-ken-burns"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent pointer-events-none" />
+                      <div className="pointer-events-none select-none absolute inset-x-0 bottom-5 text-center">
+                        <span className="serif text-2xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_14px_rgba(0,0,0,0.4)]">
+                          ORAYVE
+                        </span>
                       </div>
                     </div>
                   );
