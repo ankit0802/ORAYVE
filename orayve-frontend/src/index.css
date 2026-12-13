@@ -7,13 +7,28 @@ html {
 }
 
 @theme {
-  --color-ink: #1C1B29;
-  --color-brass: #B8905C;
-  --color-gold: #D6B98C;
-  --color-bone: #F3EFE7;
-  --color-charcoal: #2E2B26;
+  --color-ink: #2C2A29;
+  --color-brass: #A67F4E;
+  --color-gold: #D9C3A3;
+  --color-bone: #FAF8F5;
+  --color-charcoal: #4A4640;
   --font-serif: 'Fraunces', serif;
   --font-sans: 'Manrope', sans-serif;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+.animate-float-1 {
+  animation: floatSlow 4.2s ease-in-out infinite;
+}
+.animate-float-2 {
+  animation: floatSlow 4.8s ease-in-out 0.6s infinite;
+}
+.animate-float-3 {
+  animation: floatSlow 5.2s ease-in-out 1.2s infinite;
 }
 
 /* ========================================================================== */
@@ -63,21 +78,21 @@ select:disabled {
   cursor: not-allowed !important;
 }
 
-/* Header Search Bar Exemption for Dark Background */
+/* Header Search Bar Styling for Light Relaxing Theme */
 #q,
 input.header-search {
-  border: 1.5px solid rgba(214, 185, 140, 0.45) !important;
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: #F3EFE7 !important;
+  border: 1.5px solid rgba(166, 127, 78, 0.35) !important;
+  background-color: #F6F3ED !important;
+  color: #2C2A29 !important;
   border-radius: 9999px !important;
   padding-right: 6.25rem !important;
 }
 
 #q:focus,
 input.header-search:focus {
-  border-color: #D6B98C !important;
-  background-color: rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 0 0 3px rgba(214, 185, 140, 0.3) !important;
+  border-color: #A67F4E !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(166, 127, 78, 0.2) !important;
 }
 
 #q::placeholder,

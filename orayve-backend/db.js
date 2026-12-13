@@ -200,9 +200,14 @@ export async function initDatabase() {
       ALTER TABLE public.order_items ADD COLUMN IF NOT EXISTS product_id VARCHAR(64);
       ALTER TABLE order_schema.order_items ADD COLUMN IF NOT EXISTS product_id VARCHAR(64);
 
-      -- Password authentication support
+      -- Password, Gender & Age authentication support
       ALTER TABLE public.users ADD COLUMN IF NOT EXISTS password_hash TEXT;
       ALTER TABLE auth_schema.users ADD COLUMN IF NOT EXISTS password_hash TEXT;
+      ALTER TABLE public.users ADD COLUMN IF NOT EXISTS gender VARCHAR(32);
+      ALTER TABLE auth_schema.users ADD COLUMN IF NOT EXISTS gender VARCHAR(32);
+      ALTER TABLE public.users ADD COLUMN IF NOT EXISTS age INT;
+      ALTER TABLE public.products ADD COLUMN IF NOT EXISTS target_gender VARCHAR(24) DEFAULT 'Unisex';
+      ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS target_gender VARCHAR(24) DEFAULT 'Unisex';
 
       CREATE TABLE IF NOT EXISTS public.user_wallets (
         wallet_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -302,6 +302,22 @@ export const numberToWordsInr = (num) => {
 };
 
 function generateInitialProducts() {
+function inferTargetGender(cat = '', title = '', idx = 0) {
+  const c = String(cat || '').toLowerCase();
+  const t = String(title || '').toLowerCase();
+  if (t.includes('kid') || t.includes('junior') || t.includes('child') || c.includes('kid')) return 'Kids';
+  if (c.includes('handbag') || c.includes('ladies') || c.includes('necklace') || c.includes('ring') || c.includes('sandal')) {
+    return (idx % 9 === 0 && (c.includes('sandal') || c.includes('ring'))) ? 'Kids' : 'Women';
+  }
+  if (c.includes('men') || c.includes('wallet') || c.includes('tie') || c.includes('shoe') || c.includes('watch')) {
+    return (idx % 8 === 0 && (c.includes('watch') || c.includes('shoe'))) ? 'Kids' : 'Men';
+  }
+  if (c.includes('sock') || c.includes('bag') || c.includes('backpack')) {
+    return idx % 4 === 0 ? 'Kids' : (idx % 2 === 0 ? 'Men' : 'Women');
+  }
+  return 'Unisex';
+}
+
   const list = [];
   let n = 0;
   CAT_DATA.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
@@ -312,10 +328,12 @@ function generateInitialProducts() {
       const d = 20 + ((i * 7) % 21);
       const mrp = Math.round(price / (1 - d / 100));
       const id = 'p' + n;
+      const prodTitle = `${PRE[i]} ${sty[i % 4]} ${noun}`;
       list.push({
         id,
-        title: `${PRE[i]} ${sty[i % 4]} ${noun}`,
+        title: prodTitle,
         cat,
+        targetGender: inferTargetGender(cat, prodTitle, n),
         design: sty[i % 4],
         hsn,
         rate: +(4.4 + ((ci + i) % 7) * 0.1).toFixed(1),
@@ -833,6 +851,7 @@ export default function App() {
 
   // Storefront Filtering & Smart Search
   const [selectedCat, setSelectedCat] = useState('All Categories');
+  const [selectedGender, setSelectedGender] = useState('All'); // 'All' | 'Men' | 'Women' | 'Kids'
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [activeSuggestIndex, setActiveSuggestIndex] = useState(-1);
@@ -1027,6 +1046,8 @@ export default function App() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [formTitle, setFormTitle] = useState('');
   const [formCat, setFormCat] = useState('');
+  const [formTargetGender, setFormTargetGender] = useState('Unisex');
+  const [adminLiveAnalytics, setAdminLiveAnalytics] = useState(null);
   const [formDesign, setFormDesign] = useState('');
   const [formHsn, setFormHsn] = useState('');
   const [formCoupon, setFormCoupon] = useState(true);
@@ -2660,6 +2681,12 @@ export default function App() {
     if (adminLoggedIn && adminTab === 'chatbot') {
       fetchAdminChatbotStats();
     }
+    if (adminLoggedIn && adminTab === 'analytics') {
+      fetch(`/api/admin/analytics?_t=${Date.now()}`, { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => { if (d.success && d.data) setAdminLiveAnalytics(d.data); })
+        .catch(() => {});
+    }
   }, [adminLoggedIn, adminTab, adminRole]);
 
   // Feedback File Attachment Handler (Images & Videos up to 20MB)
@@ -2894,6 +2921,7 @@ export default function App() {
     setEditingProduct({ isNew: true });
     setFormTitle('');
     setFormCat(categories[0]?.name || 'Wallets');
+    setFormTargetGender('Men');
     setFormDesign('Classic Signature');
     setFormHsn(categories[0]?.hsn || '42023190');
     setFormCoupon(true);
@@ -2930,6 +2958,7 @@ export default function App() {
     setEditingProduct(p);
     setFormTitle(p.title || '');
     setFormCat(p.cat || categories[0]?.name || '');
+    setFormTargetGender(p.targetGender || inferTargetGender(p.cat, p.title, 0));
     setFormDesign(p.design || '');
     setFormHsn(p.hsn || '');
     setFormCoupon(p.coupon ?? true);
@@ -3104,6 +3133,7 @@ export default function App() {
       id: pid,
       title: cleanTitle,
       cat: formCat,
+      targetGender: formTargetGender,
       design: (formDesign || 'Classic Signature').trim(),
       hsn: resolvedHsn,
       rate: editingProduct.rate || 4.8,
@@ -3133,6 +3163,7 @@ export default function App() {
         body: JSON.stringify({
           title: cleanTitle,
           cat: formCat,
+          targetGender: formTargetGender,
           design: (formDesign || 'Classic Signature').trim(),
           coupon: Boolean(formCoupon),
           imgs: finalImages,
@@ -4743,10 +4774,12 @@ export default function App() {
     let list = products
       .map(p => {
         const matchCat = selectedCat === 'All Categories' || p.cat === selectedCat;
+        const pGender = p.targetGender || inferTargetGender(p.cat, p.title, 0);
+        const matchGender = selectedGender === 'All' || pGender === selectedGender || pGender === 'Unisex';
         const score = q ? scoreProductMatch(p, q) : 1;
         const matchColor = selectedColor === 'All' || p.v.some(v => v.color === selectedColor);
         const matchWish = !onlyWishlist || wishlist.includes(p.id);
-        return { p, score, ok: matchCat && score > 0 && matchColor && matchWish };
+        return { p, score, ok: matchCat && matchGender && score > 0 && matchColor && matchWish };
       })
       .filter(x => x.ok);
 
@@ -4756,7 +4789,7 @@ export default function App() {
     else if (q) list.sort((a, b) => b.score - a.score || (b.p.rate || 0) - (a.p.rate || 0));
 
     return list.map(x => x.p);
-  }, [products, selectedCat, searchQuery, selectedColor, sortBy, onlyWishlist, wishlist, activeVariants, scoreProductMatch]);
+  }, [products, selectedCat, selectedGender, searchQuery, selectedColor, sortBy, onlyWishlist, wishlist, activeVariants, scoreProductMatch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const displayedProducts = filteredProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -4786,7 +4819,7 @@ export default function App() {
       {/* ==================================================================== */}
       {/* HEADER                                                               */}
       {/* ==================================================================== */}
-      <header className="sticky top-0 z-40 w-full min-w-full bg-ink text-bone shadow-md">
+      <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip bg-white/95 backdrop-blur-md text-ink border-b border-brass/25 shadow-xs">
         {view === 'admin' ? (
           /* ================================================================= */
           /* DEDICATED ADMIN HEADER                                            */
@@ -4803,8 +4836,8 @@ export default function App() {
                 className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0"
               >
                 <svg width="24" height="24" className="sm:w-7 sm:h-7" viewBox="0 0 64 64" fill="none">
-                  <circle cx="25" cy="32" r="16" stroke="#D6B98C" strokeWidth="3.2" />
-                  <circle cx="39" cy="32" r="16" stroke="#F3EFE7" strokeWidth="3.2" />
+                  <circle cx="25" cy="32" r="16" stroke="#A67F4E" strokeWidth="3.2" />
+                  <circle cx="39" cy="32" r="16" stroke="#2C2A29" strokeWidth="3.2" />
                 </svg>
                 <span>Orayve</span>
               </button>
@@ -5133,8 +5166,8 @@ export default function App() {
                 title="Orayve Atelier"
               >
                 <svg width="26" height="26" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
-                  <circle cx="25" cy="32" r="16" stroke="#D6B98C" strokeWidth="3.2" />
-                  <circle cx="39" cy="32" r="16" stroke="#F3EFE7" strokeWidth="3.2" />
+                  <circle cx="25" cy="32" r="16" stroke="#A67F4E" strokeWidth="3.2" />
+                  <circle cx="39" cy="32" r="16" stroke="#2C2A29" strokeWidth="3.2" />
                 </svg>
                 <span>Orayve</span>
               </button>
@@ -5143,150 +5176,68 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setSelectedCat('All Categories');
+                  setSelectedGender('All');
                   setSearchQuery('');
                   setOnlyWishlist(false);
                   setView('store');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-2 sm:px-2.5 py-1 rounded-full bg-white/10 hover:bg-gold hover:text-ink text-gold border border-gold/40 text-xs font-bold transition flex items-center gap-1 shadow-2xs shrink-0 cursor-pointer active:scale-95"
+                className="px-2 sm:px-2.5 py-1 rounded-full bg-bone hover:bg-brass hover:text-white text-ink border border-brass/35 text-xs font-bold transition flex items-center gap-1 shadow-2xs shrink-0 cursor-pointer active:scale-95"
                 title="Go to Home"
               >
-                <svg className="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 text-brass" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
                 <span className="text-[11px] font-bold">Home</span>
               </button>
             </div>
 
-            {/* Mobile Actions Bar (Stylist, VIP, Share, Wishlist, Wallet, Bag, Account, Menu) — Above Search Box */}
-            <div className="sm:hidden w-full flex items-center justify-between gap-0.5 pt-1.5 pb-1 border-t border-white/10">
-              {/* 1. Stylist */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAiStylist(true);
-                  if (!stylistBundle) fetchStylistRecommendation('black-tie');
-                }}
-                className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                title="AI Luxury Stylist"
-              >
-                <Sparkles className="w-2.5 h-2.5 text-gold" />
-                <span>Stylist</span>
-              </button>
-
-              {/* 2. VIP */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowVipModal(true);
-                  if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
-                }}
-                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-amber-950/30 text-amber-300 text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                title="Aura Prestige VIP Club"
-              >
-                {vipData?.tier === 'OBSIDIAN' ? <Crown className="w-2.5 h-2.5 text-gold" /> : <AuraMark className="w-2.5 h-2.5 text-gold" />}
-                <span>VIP</span>
-              </button>
-
-              {/* 3. Share (Only when logged in) */}
-              {currentUser && (
+            {/* Mobile Clean Header Controls: Only Sign In/Register (when signed out) or Bag (when signed in) + 3-Dots Menu */}
+            <div className="sm:hidden flex items-center justify-end gap-2 ml-auto shrink-0">
+              {!currentUser ? (
                 <button
                   type="button"
-                  onClick={() => handleShare()}
-                  className="px-1.5 py-0.5 rounded-full border border-brass/40 text-gold bg-white/5 text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                  title="Share Orayve"
+                  onClick={() => setAuthModal('login')}
+                  className="px-3 py-1.5 rounded-full bg-ink text-bone hover:bg-brass text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs active:scale-95 transition"
                 >
-                  <Share2 className="w-2.5 h-2.5 text-gold" />
-                  <span>Share</span>
+                  <User className="w-3 h-3 text-gold shrink-0" />
+                  <span>Sign in / Register</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('cart');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-2.5 py-1.5 rounded-full border border-brass/35 bg-bone text-ink text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  title="Shopping Bag"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-brass" />
+                  <span>Bag ({cartSummary.count})</span>
                 </button>
               )}
 
-              {/* 4. Wishlist */}
-              <button
-                type="button"
-                onClick={() => {
-                  const nextWish = !onlyWishlist;
-                  setOnlyWishlist(nextWish);
-                  setView('store');
-                  setSearchQuery('');
-                  setCurrentPage(1);
-                  if (nextWish) {
-                    setTimeout(() => {
-                      searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }, 60);
-                  }
-                }}
-                className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition ${
-                  onlyWishlist ? 'bg-gold text-ink border-gold' : 'border-brass/40 text-bone bg-white/5'
-                }`}
-                title="Wishlist"
-              >
-                <Heart className={`w-2.5 h-2.5 ${onlyWishlist ? 'fill-ink text-ink' : 'fill-rose-400 text-rose-400'}`} />
-                <span>{wishlist.length}</span>
-              </button>
-
-              {/* 5. Wallet (Shows 0 when not logged in) */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentUser) setShowWalletPassbook(true);
-                  else setAuthModal('login');
-                }}
-                className="px-1.5 py-0.5 rounded-full border border-gold/60 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-gold text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                title="Aura Wallet Passbook"
-              >
-                <AuraMark className="w-2.5 h-2.5 text-gold" />
-                <span>{currentUser ? (walletPoints > 999 ? '1k+' : walletPoints) : 0}</span>
-              </button>
-
-              {/* 6. Bag */}
-              <button
-                type="button"
-                onClick={() => {
-                  setView('cart');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition relative"
-                title="Shopping Bag"
-              >
-                <ShoppingBag className="w-2.5 h-2.5 text-gold" />
-                <span>Bag ({cartSummary.count})</span>
-              </button>
-
-              {/* 7. Account (Shows 'Sign in' when not logged in) */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentUser) setView('orders');
-                  else setAuthModal('login');
-                }}
-                className="px-1.5 py-0.5 rounded-full border border-brass/50 bg-white/5 text-bone text-[9px] font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition max-w-[65px] truncate"
-                title={currentUser ? 'My Account' : 'Sign In'}
-              >
-                <User className="w-2.5 h-2.5 text-gold shrink-0" />
-                <span className="truncate">{currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}</span>
-              </button>
-
-              {/* 8. Menu (Mobile) */}
+              {/* 3-Dots Overflow Menu (Holds all secondary navigation cleanly on Mobile) */}
               <div className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setMenuOpen(!menuOpen)}
-                  className="w-5 h-5 rounded-full border border-brass/40 text-bone hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                  title="More Options"
+                  className="w-8 h-8 rounded-full border border-brass/35 bg-bone text-ink hover:bg-brass/15 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  title="Menu"
                   aria-label="More options"
                 >
-                  <MoreVertical className="w-3 h-3" />
+                  <MoreVertical className="w-4 h-4" />
                 </button>
 
                 {menuOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}></div>
-                    <div className="absolute right-0 top-7 z-50 w-60 bg-[#1C1B29] text-bone rounded-xl shadow-2xl border border-brass/40 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-10 z-50 w-64 bg-white text-ink rounded-2xl shadow-2xl border border-brass/30 py-1.5 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                       {currentUser && (
-                        <div className="px-4 py-2.5 border-b border-white/10 text-xs bg-white/5">
-                          <b className="block truncate text-gold">{currentUser.name}</b>
-                          <p className="text-bone/60 text-[11px]">+91 {currentUser.mobile}</p>
+                        <div className="px-4 py-2.5 border-b border-ink/10 text-xs bg-bone/60">
+                          <b className="block truncate text-ink">{currentUser.name}</b>
+                          <p className="text-ink/60 text-[11px]">+91 {currentUser.mobile}</p>
                         </div>
                       )}
                       <button
@@ -5295,51 +5246,35 @@ export default function App() {
                           if (currentUser) setView('orders');
                           else setAuthModal('login');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <User className="w-3.5 h-3.5 text-gold" />
+                        <User className="w-3.5 h-3.5 text-brass" />
                         <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setView('cart');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <ShoppingBag className="w-3.5 h-3.5 text-brass" />
+                          <span>Shopping Bag</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-bone text-ink text-[10px] font-bold border border-brass/30">{cartSummary.count}</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           setView('orders');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Package className="w-3.5 h-3.5 text-gold" />
+                        <Package className="w-3.5 h-3.5 text-brass" />
                         <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
                       </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setView('admin');
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-gold flex items-center justify-between cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <ShieldCheck className="w-3.5 h-3.5 text-gold" />
-                          <span>Admin Console</span>
-                        </span>
-                        <span className="text-[10px] bg-gold/15 text-gold px-1.5 py-0.5 rounded font-bold border border-gold/30">Portal</span>
-                      </button>
-                      {currentUser && (
-                        <button
-                          onClick={() => {
-                            setMenuOpen(false);
-                            setShowWalletPassbook(true);
-                          }}
-                          className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <AuraMark className="w-3.5 h-3.5 text-gold" />
-                            <span>Aura Wallet &amp; Passbook</span>
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
-                            {walletPoints.toLocaleString('en-IN')} Pts
-                          </span>
-                        </button>
-                      )}
                       <button
                         onClick={() => {
                           setMenuOpen(false);
@@ -5351,40 +5286,92 @@ export default function App() {
                             searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                           }, 60);
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
+                        <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
                         <span>Wishlist ({wishlist.length})</span>
+                      </button>
+                      {currentUser && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setShowWalletPassbook(true);
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-amber-800 flex items-center justify-between cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <AuraMark className="w-3.5 h-3.5 text-brass" />
+                            <span>Aura Wallet &amp; Passbook</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold border border-amber-300">
+                            {walletPoints.toLocaleString('en-IN')} Pts
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setShowAiStylist(true);
+                          if (!stylistBundle) fetchStylistRecommendation('black-tie');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-brass" />
+                        <span>AI Luxury Stylist</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setShowVipModal(true);
+                          if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Crown className="w-3.5 h-3.5 text-brass" />
+                        <span>VIP Club Privileges</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           handleShare();
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Share2 className="w-3.5 h-3.5 text-gold" />
+                        <Share2 className="w-3.5 h-3.5 text-brass" />
                         <span>Share Orayve</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setView('admin');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-brass flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-brass" />
+                          <span>Admin Console</span>
+                        </span>
+                        <span className="text-[10px] bg-bone text-brass px-1.5 py-0.5 rounded font-bold border border-brass/30">Portal</span>
                       </button>
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           setInfoTopic('help');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <HelpCircle className="w-3.5 h-3.5 text-gold" />
-                        <span>Help & Policies</span>
+                        <HelpCircle className="w-3.5 h-3.5 text-brass" />
+                        <span>Help &amp; Policies</span>
                       </button>
                       {currentUser && (
-                        <div className="border-t border-white/10">
+                        <div className="border-t border-ink/10">
                           <button
                             onClick={() => {
                               setMenuOpen(false);
                               setCurrentUser(null);
                               showToast('Logged out');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2.5 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-semibold text-rose-600 flex items-center gap-2.5 cursor-pointer"
                           >
                             <LogOut className="w-3.5 h-3.5" />
                             <span>Log out</span>
@@ -5615,10 +5602,10 @@ export default function App() {
             <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 text-xs font-semibold justify-end ml-auto">
               {/* Real-time Data Sync Status Pill */}
               <div
-                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-bone/80 border border-brass/30 text-[11px] font-mono whitespace-nowrap shadow-sm"
+                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bone text-ink/75 border border-brass/25 text-[11px] font-mono whitespace-nowrap shadow-2xs"
                 title="Live database synchronization"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 <span>{lastUpdatedTime}</span>
               </div>
 
@@ -5628,13 +5615,13 @@ export default function App() {
                   setShowAiStylist(true);
                   if (!stylistBundle) fetchStylistRecommendation('black-tie');
                 }}
-                className="px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-950/40 via-purple-900/30 to-amber-950/40 border border-gold/70 text-gold hover:bg-gold hover:text-ink transition flex items-center gap-1 sm:gap-1.5 shadow-sm text-xs font-bold cursor-pointer shrink-0 group"
+                className="px-2 sm:px-3 py-1.5 rounded-full bg-amber-50 border border-brass/40 text-ink hover:bg-brass hover:text-white transition flex items-center gap-1 sm:gap-1.5 shadow-2xs text-xs font-bold cursor-pointer shrink-0 group"
                 title="AI Luxury Stylist & Curated Look Bundles"
               >
-                <Sparkles className="w-3.5 h-3.5 text-gold group-hover:text-ink" />
+                <Sparkles className="w-3.5 h-3.5 text-brass group-hover:text-white" />
                 <span className="hidden sm:inline">AI Stylist</span>
                 <span className="sm:hidden">Stylist</span>
-                <span className="bg-gold text-ink text-[9px] px-1 py-0.2 rounded font-black tracking-wide hidden xs:inline sm:inline">15% OFF</span>
+                <span className="bg-brass text-white text-[9px] px-1 py-0.2 rounded font-black tracking-wide hidden xs:inline sm:inline">15% OFF</span>
               </button>
 
               {/* VIP Club Tier Button */}
@@ -5643,21 +5630,21 @@ export default function App() {
                   setShowVipModal(true);
                   if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
                 }}
-                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border transition items-center gap-1 sm:gap-1.5 shadow-xs text-xs font-bold cursor-pointer shrink-0 ${
+                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border transition items-center gap-1 sm:gap-1.5 shadow-2xs text-xs font-bold cursor-pointer shrink-0 ${
                   vipData?.tier === 'OBSIDIAN'
-                    ? 'border-purple-400 bg-purple-950/40 text-purple-200'
+                    ? 'border-purple-300 bg-purple-50 text-purple-900'
                     : vipData?.tier === 'GOLD'
-                    ? 'border-gold bg-amber-950/30 text-amber-300'
-                    : 'border-brass/50 bg-white/5 text-bone/90 hover:bg-white/10'
+                    ? 'border-amber-300 bg-amber-50 text-amber-900'
+                    : 'border-brass/35 bg-bone text-ink hover:bg-brass/10'
                 }`}
                 title="Aura Prestige VIP Club"
               >
                 {vipData?.tier === 'OBSIDIAN' ? (
-                  <Crown className="w-3.5 h-3.5 text-purple-200" />
+                  <Crown className="w-3.5 h-3.5 text-purple-700" />
                 ) : vipData?.tier === 'GOLD' ? (
-                  <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-600" />
                 ) : (
-                  <AuraMark className="w-3.5 h-3.5 text-gold" />
+                  <AuraMark className="w-3.5 h-3.5 text-brass" />
                 )}
                 <span className="hidden sm:inline">{vipData?.tier ? `${vipData.tier} VIP` : 'VIP Club'}</span>
                 <span className="sm:hidden">VIP</span>
@@ -5667,10 +5654,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleShare()}
-                className="hidden sm:inline-flex px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/40 text-gold hover:bg-white/10 transition items-center gap-1.5 text-xs shrink-0 cursor-pointer shadow-2xs"
+                className="hidden sm:inline-flex px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/30 text-ink hover:bg-bone transition items-center gap-1.5 text-xs shrink-0 cursor-pointer shadow-2xs"
                 title="Share Orayve"
               >
-                <Share2 className="w-3.5 h-3.5 text-gold" />
+                <Share2 className="w-3.5 h-3.5 text-brass" />
                 <span className="hidden sm:inline text-[11px] font-bold">Share</span>
               </button>
 
@@ -5688,10 +5675,10 @@ export default function App() {
                     }, 60);
                   }
                 }}
-                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 transition items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-gold text-ink font-bold' : 'hover:bg-white/10'}`}
+                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border border-brass/35 transition items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-brass text-white font-bold' : 'bg-bone text-ink hover:bg-brass/15'}`}
                 title="Wishlist"
               >
-                <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-ink text-ink' : 'text-gold'}`} />
+                <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-white text-white' : 'text-rose-500'}`} />
                 <span>{wishlist.length}</span>
               </button>
 
@@ -5700,11 +5687,11 @@ export default function App() {
                 <button
                   onClick={() => setShowWalletPassbook(true)}
                   title="Orayve Aura Wallet · 1 Pt = ₹1"
-                  className="hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-gold/60 text-gold hover:bg-gold/25 transition items-center gap-1 sm:gap-1.5 shadow-xs text-xs shrink-0 cursor-pointer"
+                  className="hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 transition items-center gap-1 sm:gap-1.5 shadow-2xs text-xs shrink-0 cursor-pointer"
                 >
-                  <AuraMark className="w-3.5 h-3.5 text-gold" />
+                  <AuraMark className="w-3.5 h-3.5 text-brass" />
                   <span className="font-bold">{walletPoints.toLocaleString('en-IN')}</span>
-                  <span className="text-[10px] text-bone/80 hidden sm:inline">Aura Pts</span>
+                  <span className="text-[10px] text-amber-800/80 hidden sm:inline">Aura Pts</span>
                 </button>
               )}
 
@@ -5714,15 +5701,15 @@ export default function App() {
                   setView('cart');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 hover:bg-white/10 transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer"
+                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/35 bg-bone hover:bg-brass/15 text-ink transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer"
                 title="Shopping Bag"
               >
-                <ShoppingBag className="w-3.5 h-3.5 text-gold" />
+                <ShoppingBag className="w-3.5 h-3.5 text-brass" />
                 <span>Bag</span>
-                <span className="bg-brass text-ink px-1.5 py-0.2 rounded-full font-bold">{cartSummary.count}</span>
+                <span className="bg-brass text-white px-1.5 py-0.2 rounded-full font-bold">{cartSummary.count}</span>
               </button>
 
-              {/* Account Sign in / Profile (Visible on mobile & desktop) */}
+              {/* Account Sign in / Profile (Visible on desktop) */}
               <button
                 onClick={() => {
                   if (currentUser) {
@@ -5731,11 +5718,11 @@ export default function App() {
                     setAuthModal('login');
                   }
                 }}
-                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/50 bg-white/5 hover:bg-white/15 transition text-xs flex items-center gap-1.5 font-bold shrink-0 text-bone hover:border-gold shadow-2xs cursor-pointer"
+                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 bg-ink text-bone hover:bg-brass transition text-xs flex items-center gap-1.5 font-bold shrink-0 shadow-2xs cursor-pointer"
                 title={currentUser ? 'My Account & Orders' : 'Sign in to Orayve'}
               >
                 <User className="w-3.5 h-3.5 text-gold shrink-0" />
-                <span className="whitespace-nowrap max-w-[65px] sm:max-w-none truncate">
+                <span className="whitespace-nowrap max-w-[85px] sm:max-w-none truncate">
                   {currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}
                 </span>
               </button>
@@ -5746,7 +5733,7 @@ export default function App() {
                   setView('admin');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brass/20 text-gold border border-brass/50 hover:bg-brass hover:text-ink transition text-xs font-semibold cursor-pointer"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bone text-brass border border-brass/40 hover:bg-brass hover:text-white transition text-xs font-semibold cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Admin</span>
@@ -5757,7 +5744,7 @@ export default function App() {
                 <button
                   onClick={() => setMenuOpen(!menuOpen)}
                   aria-label="More options"
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/40 flex items-center justify-center hover:bg-white/10 transition text-bone cursor-pointer"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/35 bg-bone flex items-center justify-center hover:bg-brass/15 transition text-ink cursor-pointer"
                 >
                   <MoreVertical className="w-4 h-4" />
                 </button>
@@ -5765,11 +5752,11 @@ export default function App() {
                 {menuOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}></div>
-                    <div className="absolute right-0 top-11 z-50 w-60 bg-[#1C1B29] text-bone rounded-xl shadow-2xl border border-brass/40 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute right-0 top-11 z-50 w-60 bg-white text-ink rounded-2xl shadow-2xl border border-brass/30 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                       {currentUser && (
-                        <div className="px-4 py-2.5 border-b border-white/10 text-xs bg-white/5">
-                          <b className="block truncate text-gold">{currentUser.name}</b>
-                          <p className="text-bone/60 text-[11px]">+91 {currentUser.mobile}</p>
+                        <div className="px-4 py-2.5 border-b border-ink/10 text-xs bg-bone/60">
+                          <b className="block truncate text-ink">{currentUser.name}</b>
+                          <p className="text-ink/60 text-[11px]">+91 {currentUser.mobile}</p>
                         </div>
                       )}
                       <button
@@ -5778,9 +5765,9 @@ export default function App() {
                           if (currentUser) setView('orders');
                           else setAuthModal('login');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <User className="w-3.5 h-3.5 text-gold" />
+                        <User className="w-3.5 h-3.5 text-brass" />
                         <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
                       </button>
                       <button
@@ -5788,9 +5775,9 @@ export default function App() {
                           setMenuOpen(false);
                           setView('orders');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Package className="w-3.5 h-3.5 text-gold" />
+                        <Package className="w-3.5 h-3.5 text-brass" />
                         <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
                       </button>
                       <button
@@ -5798,13 +5785,13 @@ export default function App() {
                           setMenuOpen(false);
                           setView('admin');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-gold flex items-center justify-between cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-brass flex items-center justify-between cursor-pointer"
                       >
                         <span className="flex items-center gap-2.5">
-                          <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+                          <ShieldCheck className="w-3.5 h-3.5 text-brass" />
                           <span>Admin Console</span>
                         </span>
-                        <span className="text-[10px] bg-gold/15 text-gold px-1.5 py-0.5 rounded font-bold border border-gold/30">Portal</span>
+                        <span className="text-[10px] bg-bone text-brass px-1.5 py-0.5 rounded font-bold border border-brass/30">Portal</span>
                       </button>
                       {currentUser && (
                         <button
@@ -5812,13 +5799,13 @@ export default function App() {
                             setMenuOpen(false);
                             setShowWalletPassbook(true);
                           }}
-                          className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-between cursor-pointer"
+                          className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-amber-800 flex items-center justify-between cursor-pointer"
                         >
                           <span className="flex items-center gap-2.5">
-                            <AuraMark className="w-3.5 h-3.5 text-gold" />
+                            <AuraMark className="w-3.5 h-3.5 text-brass" />
                             <span>Aura Wallet &amp; Passbook</span>
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/30">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold border border-amber-300">
                             {walletPoints.toLocaleString('en-IN')} Pts
                           </span>
                         </button>
@@ -5834,9 +5821,9 @@ export default function App() {
                             searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                           }, 60);
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
+                        <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
                         <span>Wishlist ({wishlist.length})</span>
                       </button>
                       <button
@@ -5844,9 +5831,9 @@ export default function App() {
                           setMenuOpen(false);
                           handleShare();
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Share2 className="w-3.5 h-3.5 text-gold" />
+                        <Share2 className="w-3.5 h-3.5 text-brass" />
                         <span>Share Orayve</span>
                       </button>
                       <button
@@ -5854,20 +5841,20 @@ export default function App() {
                           setMenuOpen(false);
                           setInfoTopic('help');
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-xs font-semibold text-bone flex items-center gap-2.5 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
-                        <HelpCircle className="w-3.5 h-3.5 text-gold" />
+                        <HelpCircle className="w-3.5 h-3.5 text-brass" />
                         <span>Help & Policies</span>
                       </button>
                       {currentUser && (
-                        <div className="border-t border-white/10">
+                        <div className="border-t border-ink/10">
                           <button
                             onClick={() => {
                               setMenuOpen(false);
                               setCurrentUser(null);
                               showToast('Logged out');
                             }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 flex items-center gap-2.5 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-semibold text-rose-600 flex items-center gap-2.5 cursor-pointer"
                           >
                             <LogOut className="w-3.5 h-3.5" />
                             <span>Log out</span>
@@ -5887,12 +5874,12 @@ export default function App() {
       {/* STORE VIEW                                                           */}
       {/* ==================================================================== */}
       {view === 'store' && (
-        <main className="flex-1">
+        <main className="flex-1 w-full max-w-full overflow-x-hidden">
           
-          {/* Running Ticker Marquee with Coupons and Guarantees - Interactive Mouse Scroll & Drag */}
-          <div className="bg-ink text-bone">
+          {/* Running Ticker Marquee with Coupons and Guarantees - Serene Light Champagne Theme */}
+          <div className="bg-gradient-to-b from-[#FBF9F5] via-[#F4EFE6] to-[#FAF8F5] text-ink border-b border-brass/20">
             <div 
-              className="mq bg-brass/15 border-y border-brass/30 py-1.5 transition-colors hover:bg-brass/25"
+              className="mq bg-brass/10 border-b border-brass/20 py-1.5 transition-colors hover:bg-brass/15"
               title="Hover to pause · Mouse scroll or drag to slide · Click code to copy"
             >
               <div className="mq-ticker" ref={couponTickerRef}>
@@ -5957,34 +5944,70 @@ export default function App() {
               </div>
             </div>
 
-            {/* Hero Section */}
-            <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-5">
+            {/* Hero Section + Men / Women / Kids + 3 Brand Product Animations */}
+            <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
+              {/* Top Gender Selection Bar (Men · Women · Kids + All) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-brass/20">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-brass mr-1 hidden sm:inline">Shop For:</span>
+                  {['All', 'Men', 'Women', 'Kids'].map(g => {
+                    const active = selectedGender === g;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => {
+                          setSelectedGender(g);
+                          setOnlyWishlist(false);
+                          setCurrentPage(1);
+                          if (g !== 'All') {
+                            setTimeout(() => {
+                              searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 60);
+                          }
+                        }}
+                        className={`px-3.5 sm:px-5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shadow-2xs active:scale-95 ${
+                          active
+                            ? 'bg-ink text-bone border border-ink'
+                            : 'bg-white text-ink border border-brass/30 hover:border-brass hover:bg-bone'
+                        }`}
+                      >
+                        {g === 'All' ? 'All Collections' : g}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-[11px] text-ink/65 font-medium hidden md:inline">
+                  Kanpur Atelier · Full-Grain Leathercraft
+                </span>
+              </div>
+
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-1.5 sm:gap-3">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/30 text-gold text-[10px] font-extrabold uppercase tracking-[.22em] mb-1">
-                    <Award className="w-3 h-3 text-gold" />
-                    <span>Crafted in Kanpur · World-Famous Leather Capital</span>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-brass/30 text-brass text-[10px] font-extrabold uppercase tracking-[.22em] mb-1 shadow-2xs">
+                    <Award className="w-3 h-3 text-brass" />
+                    <span>Crafted in Kanpur · Personal Atelier</span>
                   </div>
-                  <h1 className="serif text-base sm:text-3xl font-medium mt-0.5 sm:mt-1 max-w-2xl">
-                    260 curated Kanpur leather &amp; lifestyle essentials across 13 collections.
+                  <h1 className="serif text-lg sm:text-3xl font-medium mt-0.5 sm:mt-1 max-w-2xl text-ink">
+                    {products.length} curated Kanpur leather &amp; lifestyle essentials across {categories.length} collections.
                   </h1>
-                  <p className="hidden sm:block text-xs text-bone/75 mt-1.5 max-w-xl">
+                  <p className="hidden sm:block text-xs text-ink/70 mt-1.5 max-w-xl">
                     Small Details. Big Presence. Handcrafted from world-renowned Kanpur full-grain leather &amp; precision-curated accessories — backed by our 7-day return &amp; replacement guarantee.
                   </p>
                 </div>
 
                 {/* Manual Carousel Controls Toolbar */}
                 <div className="flex items-center gap-2 self-start md:self-end mt-2 md:mt-0 flex-wrap">
-                  <span className="text-[11px] text-bone/70 hidden lg:inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1 rounded-full">
-                    <MousePointerClick className="w-3.5 h-3.5 text-gold" /> Drag or mouse-wheel to scroll
+                  <span className="text-[11px] text-ink/60 hidden lg:inline-flex items-center gap-1.5 bg-white border border-brass/25 px-3 py-1 rounded-full">
+                    <MousePointerClick className="w-3.5 h-3.5 text-brass" /> Drag or mouse-wheel to scroll
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsCarouselUserPaused(prev => !prev)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs active:scale-95 ${
                       isCarouselUserPaused
-                        ? 'bg-gold text-ink border-gold font-bold ring-2 ring-gold/30'
-                        : 'bg-white/10 hover:bg-white/20 text-bone border-white/20'
+                        ? 'bg-ink text-bone border-ink font-bold'
+                        : 'bg-white hover:bg-bone text-ink border-brass/30'
                     }`}
                     title={isCarouselUserPaused ? 'Resume auto-movement' : 'Pause moving carousel'}
                   >
@@ -5997,7 +6020,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => scrollCarouselManual(-1)}
-                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-gold hover:text-ink text-bone border border-white/20 hover:border-gold transition-all flex items-center justify-center cursor-pointer shadow-sm active:scale-90"
+                    className="w-8 h-8 rounded-full bg-white hover:bg-ink hover:text-bone text-ink border border-brass/30 transition-all flex items-center justify-center cursor-pointer shadow-2xs active:scale-90"
                     title="Scroll carousel left"
                     aria-label="Scroll left"
                   >
@@ -6006,13 +6029,67 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => scrollCarouselManual(1)}
-                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-gold hover:text-ink text-bone border border-white/20 hover:border-gold transition-all flex items-center justify-center cursor-pointer shadow-sm active:scale-90"
+                    className="w-8 h-8 rounded-full bg-white hover:bg-ink hover:text-bone text-ink border border-brass/30 transition-all flex items-center justify-center cursor-pointer shadow-2xs active:scale-90"
                     title="Scroll carousel right"
                     aria-label="Scroll right"
                   >
                     <span className="text-base font-bold leading-none">›</span>
                   </button>
                 </div>
+              </div>
+
+              {/* 3 Animated Signature Brand Craft Pillars (Personal Brand Editorial Showcase) */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-3.5">
+                {[
+                  {
+                    title: 'Kanpur Leather Wallets',
+                    sub: 'Full-Grain Bifolds',
+                    cat: 'Wallets',
+                    anim: 'animate-float-1',
+                    img: 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=500&q=80'
+                  },
+                  {
+                    title: 'Atelier Bags & Totes',
+                    sub: 'Hand-Stitched Carry',
+                    cat: 'Handbags',
+                    anim: 'animate-float-2',
+                    img: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80'
+                  },
+                  {
+                    title: 'Belts & Timepieces',
+                    sub: 'Solid Brass Finishes',
+                    cat: "Men's Belts",
+                    anim: 'animate-float-3',
+                    img: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=500&q=80'
+                  }
+                ].map((pillar) => (
+                  <button
+                    key={pillar.cat}
+                    type="button"
+                    onClick={() => {
+                      setOnlyWishlist(false);
+                      setSelectedCat(pillar.cat);
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                      setTimeout(() => {
+                        searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 60);
+                    }}
+                    className={`${pillar.anim} group min-w-0 w-full overflow-hidden rounded-2xl bg-white/95 border border-brass/25 hover:border-brass p-2 sm:p-3 text-left shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3`}
+                  >
+                    <div className="w-full sm:w-14 h-16 sm:h-14 rounded-xl overflow-hidden bg-bone shrink-0">
+                      <img
+                        src={pillar.img}
+                        alt={pillar.title}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      />
+                    </div>
+                    <div className="min-w-0 w-full">
+                      <p className="text-[10px] sm:text-xs font-bold text-ink truncate">{pillar.title}</p>
+                      <p className="text-[9px] sm:text-[11px] text-brass font-medium truncate">{pillar.sub}</p>
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -6121,10 +6198,10 @@ export default function App() {
                           searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }, 60);
                       }}
-                      className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-medium transition ${
+                      className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
                         isActive
-                          ? 'bg-brass text-ink font-bold shadow-md'
-                          : 'bg-white/5 border border-white/15 text-bone hover:bg-white/10'
+                          ? 'bg-ink text-bone font-bold shadow-sm border border-ink'
+                          : 'bg-white border border-brass/30 text-ink hover:border-brass hover:bg-bone'
                       }`}
                     >
                       {c} ({cnt})
@@ -6199,8 +6276,8 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Card 2: Aura Club Wallet & Privileges */}
-              {view !== 'admin' && !adminLoggedIn && (
+              {/* Card 2: Aura Club Wallet & Privileges (Always visible beside Private Vault on Storefront) */}
+              {view !== 'admin' && (
                 <div className="rounded-xl sm:rounded-2xl border border-amber-500/40 hover:border-gold/80 p-2.5 sm:p-4 text-bone shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
                   {/* Premium Handcrafted Cognac Leather Photography Backdrop */}
                   <img
@@ -10017,12 +10094,12 @@ export default function App() {
 
               {/* Tab 1: Analytics */}
               {adminTab === 'analytics' && (() => {
-                const totalRev = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
-                const totalOrders = orders.length;
-                const totalUnitsSold = orders.reduce((sum, o) => {
+                const totalRev = adminLiveAnalytics?.revenue ?? orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+                const totalOrders = adminLiveAnalytics?.ordersCount ?? orders.length;
+                const totalUnitsSold = adminLiveAnalytics?.totalUnitsSold ?? orders.reduce((sum, o) => {
                   return sum + (o.items || []).reduce((is, it) => is + Number(it.qty || it.q || 1), 0);
                 }, 0);
-                const avgOrderValue = totalOrders > 0 ? Math.round(totalRev / totalOrders) : 0;
+                const avgOrderValue = adminLiveAnalytics?.avgOrderValue ?? (totalOrders > 0 ? Math.round(totalRev / totalOrders) : 0);
                 const lowStockList = products.flatMap(p => (p.v || []).filter(v => (v.stock || 0) <= 10).map(v => ({ p, v })));
                 const outOfStockList = products.flatMap(p => (p.v || []).filter(v => (v.stock || 0) === 0).map(v => ({ p, v })));
                 const boost = products.filter(p => (p.views || 0) >= 1200 && ((p.sold || 0) / (p.views || 1)) * 100 < 1.8).slice(0, 6);
@@ -10658,7 +10735,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                        <div className="grid sm:grid-cols-3 gap-3 pt-1">
                           <div>
                             <label className="block text-[11px] font-semibold text-ink/70 mb-1">HSN Code (GST Classification)</label>
                             <input
@@ -10668,6 +10745,19 @@ export default function App() {
                               className="w-full text-xs"
                             />
                           </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-ink/70 mb-1">Target Audience</label>
+                            <select
+                              value={formTargetGender}
+                              onChange={e => setFormTargetGender(e.target.value)}
+                              className="w-full text-xs"
+                            >
+                              <option value="Men">Men</option>
+                              <option value="Women">Women</option>
+                              <option value="Kids">Kids</option>
+                              <option value="Unisex">Unisex</option>
+                            </select>
+                          </div>
                           <div className="flex items-center pt-5">
                             <label className="flex items-center gap-2 cursor-pointer select-none">
                               <input
@@ -10676,7 +10766,7 @@ export default function App() {
                                 onChange={e => setFormCoupon(e.target.checked)}
                                 className="w-4 h-4 rounded text-brass focus:ring-brass"
                               />
-                              <span className="font-semibold text-ink">Coupon Eligible (Store promotional discounts apply)</span>
+                              <span className="font-semibold text-ink text-xs">Coupon Eligible</span>
                             </label>
                           </div>
                         </div>
@@ -11276,9 +11366,10 @@ export default function App() {
 
                     <div className="w-full min-w-0 overflow-x-auto bg-white rounded-xl border border-ink/10 shadow-sm">
                       <table className="w-full min-w-[720px] text-left text-xs">
-                        <thead className="bg-ink text-bone">
+                        <thead className="bg-bone text-ink border-b border-brass/30">
                           <tr>
                             <th className="p-3">Customer Name</th>
+                            <th className="p-3">Gender</th>
                             <th className="p-3">Age</th>
                             <th className="p-3">Mobile Number</th>
                             <th className="p-3">Email Address</th>
@@ -11292,6 +11383,11 @@ export default function App() {
                           {filteredUsers.length ? filteredUsers.map(u => (
                             <tr key={u.mobile} className={`hover:bg-amber-50/50 transition-colors ${u.banned ? 'bg-rose-50/60' : ''}`}>
                               <td className="p-3 font-semibold text-ink">{u.name}</td>
+                              <td className="p-3 text-ink/80">
+                                <span className="px-2 py-0.5 rounded-full bg-bone border border-brass/25 text-[10px] font-semibold">
+                                  {u.gender || 'Not set'}
+                                </span>
+                              </td>
                               <td className="p-3 text-ink/80">{u.age || 25}</td>
                               <td className="p-3 font-mono text-ink/80 whitespace-nowrap">+91 {u.mobile.replace(/[^0-9]/g, '').slice(-10)}</td>
                               <td className="p-3 text-ink/70 break-all">{u.email || '—'}</td>
@@ -12878,15 +12974,15 @@ export default function App() {
       {/* FOOTER                                                               */}
       {/* ==================================================================== */}
       {view !== 'admin' && (
-        <footer className="bg-ink text-bone pb-12 mt-auto">
+        <footer className="bg-[#F3EFE8] text-ink border-t border-brass/25 pb-12 mt-auto">
           <div className="max-w-[1400px] mx-auto px-4 py-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-6 text-xs">
             <div>
-              <p className="serif text-xl font-bold">Orayve</p>
-              <p className="text-gold text-[10px] uppercase tracking-[.22em] mt-1 font-bold">Crafted in Kanpur · Small Details. Big Presence.</p>
-              <p className="text-bone/70 mt-3 leading-relaxed">
+              <p className="serif text-xl font-bold text-ink">Orayve</p>
+              <p className="text-brass text-[10px] uppercase tracking-[.22em] mt-1 font-bold">Crafted in Kanpur · Small Details. Big Presence.</p>
+              <p className="text-ink/70 mt-3 leading-relaxed">
                 Rooted in Kanpur — world-famous for fine full-grain leathercraft — every ORAYVE piece is artisan-curated, hand-inspected, and delivered in signature packaging.
               </p>
-              <a href="mailto:support@orayve.in" className="inline-block mt-3 text-gold hover:underline">
+              <a href="mailto:support@orayve.in" className="inline-block mt-3 text-brass font-semibold hover:underline">
                 support@orayve.in
               </a>
             </div>
@@ -13471,13 +13567,16 @@ export default function App() {
                     } else {
                       // Registration Flow
                       const name = (fd.get('name') || '').trim();
-                      const age = +fd.get('age') || 25;
+                      const age = parseInt(fd.get('age'), 10);
+                      const gender = (fd.get('gender') || '').trim();
                       const email = (fd.get('email') || '').trim();
                       const pass = (authPasswordInput || fd.get('password') || '').trim();
                       const confirmPass = (authConfirmPassInput || fd.get('confirmPassword') || '').trim();
                       const otp = (fd.get('otp') || '').trim();
 
                       if (!name) return showToast('Please enter your full name', true);
+                      if (!age || isNaN(age) || age < 10 || age > 120) return showToast('Please enter a valid age (10–120)', true);
+                      if (!gender) return showToast('Please select your gender', true);
                       if (!email) return showToast('Please enter your email', true);
                       if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters long', true);
                       if (pass !== confirmPass) return showToast('Password and Confirm Password do not match', true);
@@ -13495,6 +13594,7 @@ export default function App() {
                           body: JSON.stringify({ 
                             name, 
                             age, 
+                            gender,
                             email, 
                             mobile: fullMobile, 
                             password: pass, 
@@ -13510,6 +13610,7 @@ export default function App() {
                         const registeredUser = res.data?.user || {
                           name,
                           age,
+                          gender,
                           email,
                           mobile: fullMobile,
                           at: new Date().toLocaleDateString('en-IN'),
@@ -13584,8 +13685,25 @@ export default function App() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2.5">
-                      <div className="col-span-1">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-ink/80 mb-1">
+                          Gender <span className="text-rose-600">*</span>
+                        </label>
+                        <select
+                          required
+                          name="gender"
+                          defaultValue="Men"
+                          className="w-full text-xs font-medium"
+                        >
+                          <option value="Men">Men</option>
+                          <option value="Women">Women</option>
+                          <option value="Kids">Kids</option>
+                          <option value="Other">Other</option>
+                          <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                      </div>
+                      <div>
                         <label className="block text-[11px] font-bold text-ink/80 mb-1">
                           Age <span className="text-rose-600">*</span>
                         </label>
@@ -13593,24 +13711,25 @@ export default function App() {
                           required 
                           name="age" 
                           type="number" 
-                          min="1" 
+                          min="10" 
                           max="120" 
                           defaultValue={25}
                           className="w-full text-xs font-medium text-center" 
                         />
                       </div>
-                      <div className="col-span-2">
-                        <label className="block text-[11px] font-bold text-ink/80 mb-1">
-                          Email Address <span className="text-rose-600">*</span>
-                        </label>
-                        <input 
-                          required 
-                          name="email" 
-                          type="email" 
-                          placeholder="name@domain.com" 
-                          className="w-full text-xs font-medium" 
-                        />
-                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-ink/80 mb-1">
+                        Email Address <span className="text-rose-600">*</span>
+                      </label>
+                      <input 
+                        required 
+                        name="email" 
+                        type="email" 
+                        placeholder="name@domain.com" 
+                        className="w-full text-xs font-medium" 
+                      />
                     </div>
                   </>
                 )}

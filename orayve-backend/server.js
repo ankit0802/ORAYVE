@@ -132,17 +132,35 @@ function generateUniqueWarrantyCode(pidHint = '', deterministicSeed = '') {
 
 CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
   const photos = ph.split(' ');
+function inferTargetGender(cat = '', title = '', idx = 0) {
+  const c = String(cat || '').toLowerCase();
+  const t = String(title || '').toLowerCase();
+  if (t.includes('kid') || t.includes('junior') || t.includes('child') || c.includes('kid')) return 'Kids';
+  if (c.includes('handbag') || c.includes('ladies') || c.includes('necklace') || c.includes('ring') || c.includes('sandal')) {
+    return (idx % 9 === 0 && (c.includes('sandal') || c.includes('ring'))) ? 'Kids' : 'Women';
+  }
+  if (c.includes('men') || c.includes('wallet') || c.includes('tie') || c.includes('shoe') || c.includes('watch')) {
+    return (idx % 8 === 0 && (c.includes('watch') || c.includes('shoe'))) ? 'Kids' : 'Men';
+  }
+  if (c.includes('sock') || c.includes('bag') || c.includes('backpack')) {
+    return idx % 4 === 0 ? 'Kids' : (idx % 2 === 0 ? 'Men' : 'Women');
+  }
+  return 'Unisex';
+}
+
   for (let i = 0; i < 20; i++) {
     prodCount++;
     const price = base + (i % 6) * 150;
     const d = 20 + (i * 7) % 21;
     const mrp = Math.round(price / (1 - d / 100));
     const id = 'p' + prodCount;
+    const prodTitle = `${PRE[i]} ${sty[i % 4]} ${noun}`;
     PRODUCTS.push({
       id,
       warrantyCode: generateUniqueWarrantyCode(sk, id),
-      title: `${PRE[i]} ${sty[i % 4]} ${noun}`,
+      title: prodTitle,
       cat,
+      targetGender: inferTargetGender(cat, prodTitle, prodCount),
       design: sty[i % 4],
       hsn,
       rate: +(4.4 + ((ci + i) % 7) * 0.1).toFixed(1),
@@ -687,7 +705,7 @@ app.post('/api/auth/login', async (req, res) => {
   if (pool) {
     try {
       const q = await pool.query(
-        "SELECT user_id, full_name as name, age, email, mobile_number as mobile, password_hash, is_banned as banned, role FROM public.users WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $1 OR mobile_number = $2",
+        "SELECT user_id, full_name as name, age, COALESCE(gender, 'Prefer not to say') as gender, email, mobile_number as mobile, password_hash, is_banned as banned, role FROM public.users WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $1 OR mobile_number = $2",
         [last10, m]
       );
       if (q.rows.length > 0) {
@@ -743,12 +761,19 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ success: true, message: `Welcome back, ${user.name}`, data: { user: clientUser, token } });
 });
 
-// POST /api/auth/register (VERIFIES OTP, REQUIRES PASSWORD & CONFIRM PASSWORD)
+// POST /api/auth/register (VERIFIES OTP, REQUIRES PASSWORD, CONFIRM PASSWORD, GENDER & AGE)
 app.post('/api/auth/register', async (req, res) => {
-  const { name, age, email, mobile, password, confirmPassword, otp } = req.body;
-  if (!name || !age || !email || !mobile || !password) {
-    return res.status(400).json({ success: false, message: 'All fields (Name, Age, Email, Mobile, Password) are required' });
+  const { name, age, gender, email, mobile, password, confirmPassword, otp } = req.body;
+  if (!name || !age || !gender || !email || !mobile || !password) {
+    return res.status(400).json({ success: false, message: 'All fields (Name, Age, Gender, Email, Mobile, Password) are required' });
   }
+  const parsedAge = parseInt(age, 10);
+  if (isNaN(parsedAge) || parsedAge < 10 || parsedAge > 120) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid age between 10 and 120' });
+  }
+  const normalizedGender = ['Men', 'Women', 'Kids', 'Other', 'Prefer not to say'].includes(String(gender).trim())
+    ? String(gender).trim()
+    : 'Prefer not to say';
 
   const m = mobile.trim();
   const em = email.trim();
@@ -799,7 +824,8 @@ app.post('/api/auth/register', async (req, res) => {
 
   const newUser = {
     name: name.trim(),
-    age: parseInt(age),
+    age: parsedAge,
+    gender: normalizedGender,
     email: em,
     mobile: m,
     password_hash,
@@ -812,18 +838,18 @@ app.post('/api/auth/register', async (req, res) => {
   if (pool) {
     try {
       await pool.query(`
-        INSERT INTO public.users (full_name, age, email, mobile_number, password_hash, role, is_banned)
-        VALUES ($1, $2, $3, $4, $5, 'ROLE_USER', FALSE)
+        INSERT INTO public.users (full_name, age, gender, email, mobile_number, password_hash, role, is_banned)
+        VALUES ($1, $2, $3, $4, $5, $6, 'ROLE_USER', FALSE)
         ON CONFLICT (mobile_number) DO UPDATE 
-        SET full_name = EXCLUDED.full_name, email = EXCLUDED.email, age = EXCLUDED.age, password_hash = EXCLUDED.password_hash;
-      `, [newUser.name, newUser.age, newUser.email, newUser.mobile, password_hash]);
+        SET full_name = EXCLUDED.full_name, email = EXCLUDED.email, age = EXCLUDED.age, gender = EXCLUDED.gender, password_hash = EXCLUDED.password_hash;
+      `, [newUser.name, newUser.age, newUser.gender, newUser.email, newUser.mobile, password_hash]);
 
       await pool.query(`
-        INSERT INTO auth_schema.users (full_name, age, email, mobile_number, password_hash, role, is_banned)
-        VALUES ($1, $2, $3, $4, $5, 'ROLE_USER', FALSE)
+        INSERT INTO auth_schema.users (full_name, age, gender, email, mobile_number, password_hash, role, is_banned)
+        VALUES ($1, $2, $3, $4, $5, $6, 'ROLE_USER', FALSE)
         ON CONFLICT (mobile_number) DO UPDATE 
-        SET full_name = EXCLUDED.full_name, email = EXCLUDED.email, age = EXCLUDED.age, password_hash = EXCLUDED.password_hash;
-      `, [newUser.name, newUser.age, newUser.email, newUser.mobile, password_hash]);
+        SET full_name = EXCLUDED.full_name, email = EXCLUDED.email, age = EXCLUDED.age, gender = EXCLUDED.gender, password_hash = EXCLUDED.password_hash;
+      `, [newUser.name, newUser.age, newUser.gender, newUser.email, newUser.mobile, password_hash]);
       console.log(`[DB] Successfully registered user with password in Neon DB: ${newUser.name} (${newUser.mobile})`);
     } catch (e) {
       console.error('[DB] User insert error:', e.message);
@@ -3098,45 +3124,68 @@ app.get('/api/admin/chatbot/analytics', async (req, res) => {
 
 // GET /api/admin/analytics
 app.get('/api/admin/analytics', async (req, res) => {
-  const revenue = ORDERS.reduce((s, o) => s + (Number(o.total) || 0), 0);
-  const totalOrders = ORDERS.length;
-  
-  // Calculate real units sold from orders
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  let revenue = ORDERS.reduce((s, o) => s + (Number(o.total) || 0), 0);
+  let totalOrders = ORDERS.length;
   let totalUnitsSold = ORDERS.reduce((s, o) => {
     return s + (o.items || []).reduce((is, it) => is + Number(it.qty || it.q || 1), 0);
   }, 0);
+  const categorySales = {};
 
   if (pool) {
     try {
-      const qSold = await pool.query('SELECT COALESCE(SUM(quantity), 0) as total FROM public.order_items;');
+      const qAgg = await pool.query(`
+        SELECT COUNT(*)::int as cnt, COALESCE(SUM(final_amount), 0) as rev
+        FROM public.orders
+        WHERE COALESCE(order_status, 0) != -1;
+      `);
+      if (qAgg.rows && qAgg.rows.length) {
+        totalOrders = Number(qAgg.rows[0].cnt || 0);
+        revenue = Math.round(Number(qAgg.rows[0].rev || 0));
+      }
+
+      const qSold = await pool.query('SELECT COALESCE(SUM(quantity), 0)::int as total FROM public.order_items;');
       if (qSold.rows && qSold.rows.length) {
-        totalUnitsSold = parseInt(qSold.rows[0].total) || totalUnitsSold;
+        totalUnitsSold = parseInt(qSold.rows[0].total, 10) || 0;
+      }
+
+      const qCats = await pool.query(`
+        SELECT COALESCE(category_name, 'Accessories') as cat,
+               COALESCE(SUM(quantity), 0)::int as units,
+               COALESCE(SUM(unit_price * quantity), 0) as rev
+        FROM public.order_items
+        GROUP BY COALESCE(category_name, 'Accessories');
+      `);
+      if (qCats.rows && qCats.rows.length) {
+        qCats.rows.forEach(r => {
+          categorySales[r.cat] = { units: Number(r.units || 0), revenue: Math.round(Number(r.rev || 0)) };
+        });
       }
     } catch (e) {
-      console.error('[DB] Error querying total units sold:', e.message);
+      console.error('[DB] Error querying real admin analytics:', e.message);
     }
   }
 
-  const avgOrderValue = totalOrders > 0 ? Math.round(revenue / totalOrders) : 0;
-  const lowStock = PRODUCTS.flatMap(p => (p.v || []).filter(v => (v.stock || 0) <= 10).map(v => ({ 
-    product: p.title, 
-    color: v.color, 
-    sku: v.sku,
-    stock: v.stock 
-  })));
-  
-  // Category sales breakdown
-  const categorySales = {};
-  ORDERS.forEach(o => {
-    (o.items || []).forEach(it => {
-      const cat = it.cat || 'Accessories';
-      const c = categorySales[cat] || (categorySales[cat] = { units: 0, revenue: 0 });
-      const q = Number(it.qty || it.q || 1);
-      const pr = Number(it.price || 0);
-      c.units += q;
-      c.revenue += pr * q;
+  if (Object.keys(categorySales).length === 0) {
+    ORDERS.forEach(o => {
+      (o.items || []).forEach(it => {
+        const cat = it.cat || 'Accessories';
+        const c = categorySales[cat] || (categorySales[cat] = { units: 0, revenue: 0 });
+        const q = Number(it.qty || it.q || 1);
+        const pr = Number(it.price || 0);
+        c.units += q;
+        c.revenue += pr * q;
+      });
     });
-  });
+  }
+
+  const avgOrderValue = totalOrders > 0 ? Math.round(revenue / totalOrders) : 0;
+  const lowStock = PRODUCTS.flatMap(p => (p.v || []).filter(v => (v.stock || 0) <= 10).map(v => ({
+    product: p.title,
+    color: v.color,
+    sku: v.sku,
+    stock: v.stock
+  })));
 
   // Products to boost (high views, low conversion < 1.8%)
   const boost = PRODUCTS.filter(p => (p.views || 0) >= 1200 && ((p.sold || 0) / (p.views || 1)) * 100 < 1.8)
@@ -4270,7 +4319,7 @@ app.put('/api/admin/orders/:id/status', guardSuperAdminWrite, async (req, res) =
 
 // POST /api/admin/products
 app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
-  const { title, cat, design, coupon, imgs, variants } = req.body;
+  const { title, cat, targetGender, design, coupon, imgs, variants } = req.body;
   if (!title || !cat || !variants || !variants.length) {
     return res.status(400).json({ success: false, message: 'Title, category, and variants required' });
   }
@@ -4280,12 +4329,14 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
   const hsn = catObj ? catObj.hsn : '71171990';
   const catCode = cat.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'ORV';
   const warrantyCode = generateUniqueWarrantyCode(catCode);
+  const resolvedGender = ['Men', 'Women', 'Kids', 'Unisex'].includes(targetGender) ? targetGender : inferTargetGender(cat, title, 0);
 
   const newProd = {
     id: pid,
     warrantyCode,
     title: title.trim(),
     cat,
+    targetGender: resolvedGender,
     design: (design || 'Classic').trim(),
     hsn,
     rate: 4.8,
@@ -4312,10 +4363,10 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
   if (pool) {
     try {
       pool.query(`
-        INSERT INTO public.products (product_id, title, category_name, slug, design_style, hsn_code, imgs, total_units_sold, warranty_code)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8)
+        INSERT INTO public.products (product_id, title, category_name, target_gender, slug, design_style, hsn_code, imgs, total_units_sold, warranty_code)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9)
         ON CONFLICT (product_id) DO NOTHING;
-      `, [newProd.id, newProd.title, newProd.cat, newProd.id, newProd.design, newProd.hsn, JSON.stringify(newProd.imgs), newProd.warrantyCode]).catch(() => {});
+      `, [newProd.id, newProd.title, newProd.cat, newProd.targetGender, newProd.id, newProd.design, newProd.hsn, JSON.stringify(newProd.imgs), newProd.warrantyCode]).catch(() => {});
 
       for (const v of newProd.v) {
         pool.query(`
@@ -4657,7 +4708,7 @@ app.get('/api/admin/users', async (req, res) => {
   if (pool) {
     try {
       const q = await pool.query(`
-        SELECT u.full_name as name, COALESCE(u.age, 25) as age, COALESCE(u.email, '') as email, 
+        SELECT u.full_name as name, COALESCE(u.age, 25) as age, COALESCE(u.gender, 'Not set') as gender, COALESCE(u.email, '') as email, 
                u.mobile_number as mobile, COALESCE(u.is_banned, FALSE) as banned, 
                COALESCE(to_char(u.created_at, 'DD/MM/YYYY'), '23/11/2026') as at,
                COALESCE(w.balance_points, 500) as points,
