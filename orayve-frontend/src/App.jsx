@@ -5712,9 +5712,22 @@ export default function App() {
             };
 
             return (
-              <div className="w-full px-2.5 sm:px-6 lg:px-10 pt-2.5 sm:pt-4 pb-3 sm:pb-5 bg-[#FAF8F5] [overflow-anchor:none]">
+              <div className="w-full px-0 pt-0 pb-4 sm:pb-6 bg-[#FAF8F5] [overflow-anchor:none]">
                 <section
-                  className="relative w-full h-[76vh] sm:h-[80vh] min-h-[460px] max-h-[820px] rounded-2xl sm:rounded-3xl overflow-hidden border border-brass/20 shadow-md bg-[#F4EFE6] select-none"
+                  onTouchStart={e => {
+                    const t = e.touches?.[0];
+                    if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
+                  }}
+                  onTouchEnd={e => {
+                    const t = e.changedTouches?.[0];
+                    if (!t) return;
+                    const dx = t.clientX - mobileTouchStartRef.current.x;
+                    const dy = t.clientY - mobileTouchStartRef.current.y;
+                    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                      stepShowcase(dx < 0 ? 1 : -1);
+                    }
+                  }}
+                  className="relative w-full h-[76vh] sm:h-[80vh] min-h-[460px] max-h-[820px] rounded-none overflow-hidden bg-[#F4EFE6] select-none"
                 >
                 {/* Premium Floating Audience Slider (All · Men · Women · Kids) + Transparent Gender Categories Palette */}
                 <div
@@ -5800,92 +5813,88 @@ export default function App() {
                   })()}
                 </div>
 
-                {/* Category Name + ORAYVE Brand Shadow Watermark */}
-                <div className="absolute inset-x-0 bottom-3 sm:bottom-5 flex flex-col items-center justify-center gap-0.5 pointer-events-none select-none z-20">
-                  <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/35 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
-                    {getCategoryWatermark(curProd.cat)}
-                  </span>
-                  <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/25 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
-                    ORAYVE
-                  </span>
+                {/* Full-Bleed 4K Product Visual Track (Slow Smooth Horizontal Glide · Swipe ONLY on Image · Click Opens Category) */}
+                <div
+                  style={{ transform: `translate3d(-${safeIdx * 100}%, 0, 0)` }}
+                  className="relative z-10 flex w-full h-full transition-transform duration-[1500ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                >
+                  {showcaseList.map((slideProd, sIdx) => {
+                    const slideVar = getActiveVariant(slideProd);
+                    return (
+                      <div
+                        key={`hero-slide-${slideProd.id}-${sIdx}`}
+                        onClick={() => {
+                          setOnlyWishlist(false);
+                          setSearchQuery('');
+                          setSelectedCat(slideProd.cat);
+                          setMobileSectionFocused(true);
+                          setCurrentPage(1);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="relative w-full h-full shrink-0 cursor-pointer overflow-hidden"
+                      >
+                        <img
+                          src={imgUrl(slideVar)}
+                          alt={slideProd.title}
+                          decoding="async"
+                          onError={e => { e.currentTarget.src = FB; }}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
+                        <div className="absolute inset-x-0 bottom-4 sm:bottom-6 flex flex-col items-center justify-center gap-0.5 pointer-events-none select-none z-20">
+                          <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/40 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
+                            {getCategoryWatermark(slideProd.cat)}
+                          </span>
+                          <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/30 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
+                            ORAYVE
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
-                {/* Full-Bleed 4K Product Visual Stage (Auto RTL Slide · Swipe ONLY on Image · Click Opens All Products of That Type) */}
+                {/* Horizontal Slide Controls (Left / Right) */}
                 <div
-                  onTouchStart={e => {
-                    const t = e.touches?.[0];
-                    if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
-                  }}
-                  onTouchEnd={e => {
-                    const t = e.changedTouches?.[0];
-                    if (!t) return;
-                    const dx = t.clientX - mobileTouchStartRef.current.x;
-                    const dy = t.clientY - mobileTouchStartRef.current.y;
-                    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                      stepShowcase(dx < 0 ? 1 : -1);
-                    }
-                  }}
-                  onClick={() => {
-                    setOnlyWishlist(false);
-                    setSearchQuery('');
-                    setSelectedCat(curProd.cat);
-                    setMobileSectionFocused(true);
-                    setCurrentPage(1);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="relative z-10 w-full h-full cursor-pointer"
+                  onClick={e => e.stopPropagation()}
+                  className="absolute inset-x-3 sm:inset-x-6 bottom-16 sm:bottom-24 z-30 flex items-center justify-between pointer-events-none"
                 >
-                  <img
-                    src={imgUrl(curVar)}
-                    alt={curProd.title}
-                    decoding="async"
-                    onError={e => { e.currentTarget.src = FB; }}
-                    className="w-full h-full object-cover transition-opacity duration-500"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
-
-                  {/* Horizontal Slide Controls (Left / Right) */}
-                  <div
-                    onClick={e => e.stopPropagation()}
-                    className="absolute inset-x-3 sm:inset-x-6 bottom-16 sm:bottom-24 z-30 flex items-center justify-between pointer-events-none"
+                  <button
+                    type="button"
+                    onClick={() => stepShowcase(-1)}
+                    aria-label="Previous product"
+                    className="pointer-events-auto w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/80 hover:bg-white backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-sm sm:text-lg font-bold"
                   >
-                    <button
-                      type="button"
-                      onClick={() => stepShowcase(-1)}
-                      aria-label="Previous product"
-                      className="pointer-events-auto w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-sm font-bold"
-                    >
-                      ‹
-                    </button>
-                    <div className="pointer-events-auto flex items-center gap-1.5 bg-black/25 backdrop-blur-sm px-2.5 py-1 rounded-full">
-                      {showcaseList.slice(0, 6).map((_, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          aria-label={`Product ${idx + 1}`}
-                          onClick={() => setMobileShowcaseIndex(idx)}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            safeIdx % 6 === idx ? 'w-5 bg-white shadow-sm' : 'w-1.5 bg-white/50'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => stepShowcase(1)}
-                      aria-label="Next product"
-                      className="pointer-events-auto w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-sm font-bold"
-                    >
-                      ›
-                    </button>
+                    ‹
+                  </button>
+                  <div className="pointer-events-auto flex items-center gap-1.5 bg-black/25 backdrop-blur-sm px-2.5 py-1 rounded-full">
+                    {showcaseList.slice(0, 6).map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        aria-label={`Product ${idx + 1}`}
+                        onClick={() => setMobileShowcaseIndex(idx)}
+                        className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
+                          safeIdx % 6 === idx ? 'w-5 bg-white shadow-sm' : 'w-1.5 bg-white/50'
+                        }`}
+                      />
+                    ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => stepShowcase(1)}
+                    aria-label="Next product"
+                    className="pointer-events-auto w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/80 hover:bg-white backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-sm sm:text-lg font-bold"
+                  >
+                    ›
+                  </button>
                 </div>
               </section>
               </div>
             );
           })()}
 
-          {/* FULL-BLEED 4K PRODUCT FEED WITH 80% HEIGHT, CLEAN SEPARATION & CATEGORY WATERMARK */}
+          {/* SNITCH-INSPIRED EDGE-TO-EDGE "SHOP BY CATEGORY" STRIP + FULL-BLEED 80% LOOKBOOK FEED */}
           {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
             const genderPool = products.filter(p => {
               const g = p.targetGender || inferTargetGender(p.cat, p.title, 0);
@@ -5902,45 +5911,112 @@ export default function App() {
             const kidsItem = feedList.find(x => x.cat === 'Kids Collection' || x.targetGender === 'Kids');
             const nonKids = feedList.filter(x => x.id !== kidsItem?.id);
             const orderedFeed = kidsItem ? [nonKids[0], nonKids[1], kidsItem, ...nonKids.slice(2)] : nonKids;
+            const categoryTiles = orderedFeed.filter(Boolean).slice(0, 5);
             const extraCards = orderedFeed.filter(Boolean).slice(1, 14);
 
             return (
-              <div className="w-full px-2.5 sm:px-6 lg:px-10 pt-2 pb-8 space-y-5 sm:space-y-8 bg-[#FAF8F5] [overflow-anchor:none]">
-                {extraCards.map((fp) => {
-                  const fv = getActiveVariant(fp);
-                  return (
-                    <div
-                      key={`mob-feed-${fp.id}`}
-                      onClick={() => {
-                        setOnlyWishlist(false);
-                        setSearchQuery('');
-                        setSelectedCat(fp.cat);
-                        setMobileSectionFocused(true);
-                        setCurrentPage(1);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="group relative w-full h-[76vh] sm:h-[80vh] min-h-[440px] max-h-[820px] rounded-2xl sm:rounded-3xl overflow-hidden border border-brass/20 shadow-md bg-bone cursor-pointer"
-                    >
-                      <img
-                        src={imgUrl(fv)}
-                        alt={fp.title}
-                        loading="lazy"
-                        decoding="async"
-                        onError={e => { e.currentTarget.src = FB; }}
-                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
-                      <div className="pointer-events-none select-none absolute inset-x-0 bottom-4 sm:bottom-6 flex flex-col items-center justify-center gap-0.5 z-20">
-                        <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/35 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
-                          {getCategoryWatermark(fp.cat)}
+              <div className="w-full px-0 pt-0 pb-8 bg-[#FAF8F5] [overflow-anchor:none]">
+                {/* Snitch-Style Editorial "SHOP BY CATEGORY" Strip (Edge-to-Edge) */}
+                {categoryTiles.length > 0 && (
+                  <div className="w-full py-4 sm:py-6 bg-white border-y border-brass/15 mb-4 sm:mb-6">
+                    <div className="w-full px-3 sm:px-6 lg:px-10 flex items-end justify-between mb-3 sm:mb-4">
+                      <div>
+                        <span className="block text-[10px] sm:text-xs font-light tracking-[0.26em] text-ink/60 uppercase">
+                          SHOP BY
                         </span>
-                        <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/25 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
-                          ORAYVE
-                        </span>
+                        <h2 className="text-base sm:text-xl font-black tracking-[0.12em] text-ink uppercase inline-block border-b-2 border-brass pb-0.5">
+                          CATEGORY
+                        </h2>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOnlyWishlist(false);
+                          setSearchQuery('');
+                          setSelectedCat('All Categories');
+                          setMobileSectionFocused(true);
+                          setCurrentPage(1);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="text-[11px] sm:text-xs font-bold tracking-[0.14em] uppercase text-ink hover:text-brass underline underline-offset-4 cursor-pointer transition"
+                      >
+                        SHOP ALL →
+                      </button>
                     </div>
-                  );
-                })}
+                    <div className="flex sm:grid sm:grid-cols-5 gap-1.5 sm:gap-2 overflow-x-auto ns px-0">
+                      {categoryTiles.map((cp) => {
+                        const cv = getActiveVariant(cp);
+                        return (
+                          <button
+                            key={`cat-strip-${cp.id}`}
+                            type="button"
+                            onClick={() => {
+                              setOnlyWishlist(false);
+                              setSearchQuery('');
+                              setSelectedCat(cp.cat);
+                              setMobileSectionFocused(true);
+                              setCurrentPage(1);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="group relative shrink-0 w-[44vw] sm:w-auto aspect-[4/5] overflow-hidden bg-bone cursor-pointer text-left"
+                          >
+                            <img
+                              src={imgUrl(cv)}
+                              alt={cp.cat}
+                              loading="lazy"
+                              decoding="async"
+                              onError={e => { e.currentTarget.src = FB; }}
+                              className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent pointer-events-none" />
+                            <span className="absolute bottom-2.5 left-3 right-3 text-white text-xs sm:text-sm font-black tracking-[0.18em] uppercase drop-shadow">
+                              {getCategoryWatermark(cp.cat)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Full-Bleed 80% Height Lookbook Images (Vertical Space Only · Zero Left/Right Margins) */}
+                <div className="w-full px-0 space-y-4 sm:space-y-6">
+                  {extraCards.map((fp) => {
+                    const fv = getActiveVariant(fp);
+                    return (
+                      <div
+                        key={`mob-feed-${fp.id}`}
+                        onClick={() => {
+                          setOnlyWishlist(false);
+                          setSearchQuery('');
+                          setSelectedCat(fp.cat);
+                          setMobileSectionFocused(true);
+                          setCurrentPage(1);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="group relative w-full h-[76vh] sm:h-[80vh] min-h-[440px] max-h-[820px] rounded-none overflow-hidden bg-bone cursor-pointer"
+                      >
+                        <img
+                          src={imgUrl(fv)}
+                          alt={fp.title}
+                          loading="lazy"
+                          decoding="async"
+                          onError={e => { e.currentTarget.src = FB; }}
+                          className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-[1.03]"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
+                        <div className="pointer-events-none select-none absolute inset-x-0 bottom-4 sm:bottom-6 flex flex-col items-center justify-center gap-0.5 z-20">
+                          <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/40 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
+                            {getCategoryWatermark(fp.cat)}
+                          </span>
+                          <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/30 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
+                            ORAYVE
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })()}
