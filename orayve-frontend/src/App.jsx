@@ -1349,7 +1349,7 @@ export default function App() {
     const timer = setInterval(() => {
       if (typeof window !== 'undefined' && window.scrollY > 100) return;
       setMobileShowcaseIndex(prev => prev + 1);
-    }, 4200);
+    }, 5400);
     return () => clearInterval(timer);
   }, [view, mobileSectionFocused, onlyWishlist, searchQuery, selectedCat]);
 
@@ -1895,11 +1895,15 @@ export default function App() {
       productId: view === 'product' && detailProduct ? detailProduct.id : null,
       checkoutStep: view === 'checkout' ? checkoutStep : null,
       adminTab: view === 'admin' ? adminTab : null,
+      focused: !!mobileSectionFocused,
+      cat: selectedCat || 'All Categories',
+      gender: selectedGender || 'All',
+      wishlist: !!onlyWishlist,
       modal,
       scrollY: window.scrollY || 0,
       depth: (window.history.state && typeof window.history.state.depth === 'number') ? window.history.state.depth : 0
     };
-  }, [view, detailProduct, checkoutStep, adminTab, getActiveModalName]);
+  }, [view, detailProduct, checkoutStep, adminTab, mobileSectionFocused, selectedCat, selectedGender, onlyWishlist, getActiveModalName]);
 
   // Build clean URL matching snapshot state
   const buildNavUrl = useCallback((snapshot) => {
@@ -1908,6 +1912,11 @@ export default function App() {
       params.set('product', snapshot.productId);
     } else if (snapshot.view && snapshot.view !== 'store') {
       params.set('view', snapshot.view);
+    } else if (snapshot.view === 'store') {
+      if (snapshot.cat && snapshot.cat !== 'All Categories') params.set('cat', snapshot.cat);
+      if (snapshot.gender && snapshot.gender !== 'All') params.set('gender', snapshot.gender);
+      if (snapshot.wishlist) params.set('wishlist', '1');
+      if (snapshot.focused) params.set('browse', '1');
     }
     if (snapshot.view === 'checkout' && snapshot.checkoutStep) {
       params.set('step', String(snapshot.checkoutStep));
@@ -1973,6 +1982,10 @@ export default function App() {
       const targetProduct = state?.productId || urlProduct;
       const targetStep = state?.checkoutStep || (urlStep >= 1 && urlStep <= 3 ? urlStep : 1);
       const targetTab = state?.adminTab || urlTab || 'analytics';
+      const targetFocused = typeof state?.focused === 'boolean' ? state.focused : (params.get('browse') === '1');
+      const targetCat = state?.cat || params.get('cat') || 'All Categories';
+      const targetGender = state?.gender || params.get('gender') || 'All';
+      const targetWishlist = typeof state?.wishlist === 'boolean' ? state.wishlist : (params.get('wishlist') === '1');
       const targetModal = state?.modal || (urlTopic ? `info_${urlTopic}` : urlModal) || null;
       const prevSnap = prevNavSnapshotRef.current;
       const wasClosingModal = closingModalViaBackRef.current;
@@ -2041,6 +2054,10 @@ export default function App() {
         setAdminTab(targetTab);
         setView('admin');
       } else {
+        setMobileSectionFocused(targetFocused);
+        setSelectedCat(targetCat);
+        setSelectedGender(targetGender);
+        setOnlyWishlist(targetWishlist);
         setView(targetView);
         if (targetView === 'store' && typeof state?.scrollY === 'number' && state.scrollY > 0) {
           setTimeout(() => {
@@ -2054,6 +2071,10 @@ export default function App() {
         productId: targetProduct,
         checkoutStep: targetStep,
         adminTab: targetTab,
+        focused: targetFocused,
+        cat: targetCat,
+        gender: targetGender,
+        wishlist: targetWishlist,
         modal: targetModal,
         scrollY: state?.scrollY || 0,
         depth: typeof state?.depth === 'number' ? state.depth : 0
@@ -2067,6 +2088,36 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [products, closeAllModals]);
+
+  // Mobile Left-Edge Back Slide Gesture (Swipe right from left edge to go back)
+  useEffect(() => {
+    let edgeStart = null;
+    const onTouchStart = (e) => {
+      const t = e.touches?.[0];
+      if (t && t.clientX <= 32) {
+        edgeStart = { x: t.clientX, y: t.clientY };
+      } else {
+        edgeStart = null;
+      }
+    };
+    const onTouchEnd = (e) => {
+      if (!edgeStart) return;
+      const t = e.changedTouches?.[0];
+      if (!t) { edgeStart = null; return; }
+      const dx = t.clientX - edgeStart.x;
+      const dy = Math.abs(t.clientY - edgeStart.y);
+      edgeStart = null;
+      if (dx > 65 && dx > dy * 1.4 && window.history.state && (window.history.state.depth || 0) > 0) {
+        window.history.back();
+      }
+    };
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, []);
 
   // Reactive pushState & replaceState Tracker
   useEffect(() => {
@@ -2095,11 +2146,15 @@ export default function App() {
     const prodChanged = prev.productId !== currentSnapshot.productId;
     const stepChanged = prev.checkoutStep !== currentSnapshot.checkoutStep;
     const tabChanged = prev.adminTab !== currentSnapshot.adminTab;
+    const focusedChanged = !!prev.focused !== !!currentSnapshot.focused;
+    const catChanged = (prev.cat || 'All Categories') !== (currentSnapshot.cat || 'All Categories');
+    const genderChanged = (prev.gender || 'All') !== (currentSnapshot.gender || 'All');
+    const wishlistChanged = !!prev.wishlist !== !!currentSnapshot.wishlist;
     const modalChanged = prev.modal !== currentSnapshot.modal;
 
-    if (viewChanged || prodChanged || stepChanged || tabChanged || modalChanged) {
+    if (viewChanged || prodChanged || stepChanged || tabChanged || focusedChanged || catChanged || genderChanged || wishlistChanged || modalChanged) {
       // If modal was dismissed via in-page ✕ button or backdrop
-      if (prev.modal && !currentSnapshot.modal && !viewChanged && !prodChanged && !stepChanged && !tabChanged) {
+      if (prev.modal && !currentSnapshot.modal && !viewChanged && !prodChanged && !stepChanged && !tabChanged && !focusedChanged && !catChanged && !genderChanged && !wishlistChanged) {
         if (window.history.state && window.history.state.modal === prev.modal && (window.history.state.depth || 0) > 0) {
           prevNavSnapshotRef.current = currentSnapshot;
           closingModalViaBackRef.current = true;
@@ -2120,6 +2175,10 @@ export default function App() {
     detailProduct?.id,
     checkoutStep,
     adminTab,
+    mobileSectionFocused,
+    selectedCat,
+    selectedGender,
+    onlyWishlist,
     getActiveModalName,
     getNavSnapshot,
     buildNavUrl
@@ -5216,7 +5275,7 @@ export default function App() {
           /* ================================================================= */
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
-          <div className="w-full px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 flex flex-wrap items-center gap-2 sm:gap-4 justify-between">
+          <div className="w-full px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 flex items-center gap-2 sm:gap-4 justify-between">
             {/* Left-Aligned Brand ORAYVE + Capitalized Single-Line Tagline */}
             <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
               <button
@@ -5238,13 +5297,221 @@ export default function App() {
                 </svg>
                 <span>ORAYVE</span>
               </button>
-              <span className="text-[7px] sm:text-xs lg:text-[13px] text-ink/50 font-semibold tracking-[0.1em] sm:tracking-[0.2em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
+              <span className={`${mobileSearchOpen ? 'hidden sm:inline' : 'inline'} text-[7px] sm:text-xs lg:text-[13px] text-ink/50 font-semibold tracking-[0.1em] sm:tracking-[0.2em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0`}>
                 SMALL DETAILS BIG PRESENCE
               </span>
             </div>
 
-            {/* Clean Personal-Brand Header Controls (All Screens: Mobile, Laptop & PC): Search Icon + Sign In (or Bag) + 3-Dots */}
-            <div className="flex items-center justify-end gap-1.5 sm:gap-3 ml-auto shrink-0">
+            {/* Clean Personal-Brand Header Controls (All Screens: Mobile, Laptop & PC): Left-Expanding Search + Search Icon + Sign In (or Bag) + 3-Dots */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 ml-auto min-w-0">
+              {/* Inline Left-Expanding Search Bar */}
+              <form
+                ref={searchContainerRef}
+                onSubmit={e => {
+                  e.preventDefault();
+                  if (activeSuggestIndex >= 0 && searchSuggestions.items[activeSuggestIndex]) {
+                    const picked = searchSuggestions.items[activeSuggestIndex];
+                    setShowSearchDropdown(false);
+                    setActiveSuggestIndex(-1);
+                    fetch('/api/catalog/search-log', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        query: searchQuery.trim(),
+                        resultsCount: searchSuggestions.totalMatches,
+                        selectedProductId: picked.id,
+                        userMobile: currentUser?.mobile || null
+                      })
+                    }).catch(() => {});
+                    openProduct(picked.id, 'store');
+                    return;
+                  }
+                  executeSearch(searchQuery);
+                }}
+                className={`${mobileSearchOpen ? 'w-[44vw] sm:w-64 md:w-80 lg:w-96 opacity-100 overflow-visible pointer-events-auto' : 'w-0 opacity-0 overflow-hidden pointer-events-none'} relative z-40 transition-all duration-300 ease-out shrink`}
+              >
+                <div className="relative flex items-center w-full">
+                  <input
+                    id="q"
+                    ref={searchInputRef}
+                    type="text"
+                    autoComplete="off"
+                    value={searchQuery}
+                    onFocus={() => {
+                      if (searchQuery.trim().length > 0) setShowSearchDropdown(true);
+                    }}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setSearchQuery(val);
+                      setCurrentPage(1);
+                      setActiveSuggestIndex(-1);
+                      setShowSearchDropdown(val.trim().length > 0);
+                      if (val.trim() && selectedCat !== 'All Categories') {
+                        setSelectedCat('All Categories');
+                      }
+                      if (view !== 'store') setView('store');
+                    }}
+                    onKeyDown={e => {
+                      if (!showSearchDropdown || !searchSuggestions.items.length) return;
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setActiveSuggestIndex(prev => Math.min(searchSuggestions.items.length - 1, prev + 1));
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setActiveSuggestIndex(prev => Math.max(-1, prev - 1));
+                      } else if (e.key === 'Escape') {
+                        setShowSearchDropdown(false);
+                        setActiveSuggestIndex(-1);
+                      }
+                    }}
+                    placeholder="Search wallets, watches, belts..."
+                    className="w-full bg-bone/80 border border-brass/40 rounded-full pl-3.5 pr-14 py-1.5 sm:py-2 text-ink placeholder-ink/45 focus:outline-none focus:ring-1 focus:ring-brass text-xs sm:text-sm"
+                  />
+
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setShowSearchDropdown(false);
+                          setActiveSuggestIndex(-1);
+                          setCurrentPage(1);
+                        }}
+                        aria-label="Clear search"
+                        title="Clear search"
+                        className="w-6 h-6 rounded-full text-ink/60 hover:text-ink hover:bg-ink/10 flex items-center justify-center transition cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      aria-label="Search"
+                      title="Search products"
+                      className="px-2.5 py-1 rounded-full bg-gradient-to-r from-brass to-gold text-ink hover:brightness-110 active:scale-95 transition flex items-center gap-1 text-[11px] font-bold shadow-sm cursor-pointer shrink-0"
+                    >
+                      <Search className="w-3 h-3" strokeWidth={2.2} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Related Items Autocomplete Dropdown */}
+                {showSearchDropdown && searchQuery.trim().length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white text-ink rounded-2xl shadow-2xl border border-brass/50 overflow-hidden max-h-[68vh] flex flex-col animate-in fade-in zoom-in-95 duration-150 min-w-[260px] sm:min-w-[320px]">
+                    <div className="px-3.5 py-2 bg-bone/70 border-b border-ink/10 flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-ink/80 truncate">
+                        Related items for <span className="text-brass font-extrabold">"{searchQuery.trim()}"</span>
+                      </span>
+                      <span className="text-[10px] font-mono font-bold bg-ink/10 text-ink px-2 py-0.5 rounded-full shrink-0">
+                        {searchSuggestions.totalMatches} match{searchSuggestions.totalMatches === 1 ? '' : 'es'}
+                      </span>
+                    </div>
+
+                    <div className="overflow-y-auto divide-y divide-ink/5">
+                      {searchSuggestions.categories.length > 0 && (
+                        <div className="p-2.5 bg-amber-50/40 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-ink/50 mr-1">Collections:</span>
+                          {searchSuggestions.categories.map(cat => (
+                            <button
+                              key={cat.name}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCat(cat.name);
+                                setSearchQuery('');
+                                setShowSearchDropdown(false);
+                                setCurrentPage(1);
+                                if (view !== 'store') setView('store');
+                                setTimeout(() => {
+                                  const target = searchResultsRef.current || document.getElementById('search-results-section');
+                                  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }, 60);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-white border border-brass/40 hover:bg-brass hover:text-ink text-[11px] font-bold text-ink flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                            >
+                              <Tag className="w-3 h-3 text-brass" />
+                              <span>{cat.name}</span>
+                              <span className="text-[10px] text-ink/50">({cat.count})</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {searchSuggestions.items.length > 0 ? (
+                        searchSuggestions.items.map((prod, idx) => {
+                          const firstVar = getActiveVariant(prod);
+                          const isHighlighted = idx === activeSuggestIndex;
+                          return (
+                            <button
+                              key={prod.id}
+                              type="button"
+                              onMouseEnter={() => setActiveSuggestIndex(idx)}
+                              onClick={() => {
+                                setShowSearchDropdown(false);
+                                setActiveSuggestIndex(-1);
+                                fetch('/api/catalog/search-log', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    query: searchQuery.trim(),
+                                    resultsCount: searchSuggestions.totalMatches,
+                                    selectedProductId: prod.id,
+                                    userMobile: currentUser?.mobile || null
+                                  })
+                                }).catch(() => {});
+                                openProduct(prod.id, 'store');
+                              }}
+                              className={`w-full text-left px-3 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                                isHighlighted ? 'bg-amber-50' : 'hover:bg-bone/70'
+                              }`}
+                            >
+                              <img
+                                src={imgUrl(firstVar)}
+                                alt={prod.title}
+                                onError={e => { e.currentTarget.src = FB; }}
+                                className="w-10 h-10 rounded-lg object-cover border border-ink/10 shrink-0 bg-bone"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-ink truncate">
+                                  {renderHighlightedTitle(prod.title, searchQuery)}
+                                </p>
+                                <p className="text-[10px] text-ink/60 truncate flex items-center gap-1">
+                                  <span>{prod.cat} · {prod.design} ·</span>
+                                  <Star className="w-2.5 h-2.5 fill-brass text-brass inline" />
+                                  <span>{prod.rate}</span>
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="text-xs font-extrabold text-ink block">{inr(firstVar.price)}</span>
+                                <span className="text-[10px] text-brass font-bold">View →</span>
+                              </div>
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="p-4 text-center text-xs text-ink/60">
+                          No items closely match "{searchQuery.trim()}". Try searching wallets, socks, belts, watches, or rings.
+                        </div>
+                      )}
+                    </div>
+
+                    {searchSuggestions.totalMatches > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => executeSearch(searchQuery)}
+                        className="w-full px-3.5 py-2.5 bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold flex items-center justify-between transition cursor-pointer border-t border-ink/10 shrink-0"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Search className="w-3.5 h-3.5" />
+                          <span>View all {searchSuggestions.totalMatches} results for "{searchQuery.trim()}"</span>
+                        </span>
+                        <span>↓</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </form>
+
               <button
                 type="button"
                 onClick={() => {
@@ -5257,7 +5524,7 @@ export default function App() {
                   }
                 }}
                 aria-label="Toggle Search"
-                className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border flex items-center justify-center transition cursor-pointer ${
+                className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border flex items-center justify-center transition cursor-pointer shrink-0 ${
                   mobileSearchOpen ? 'bg-ink text-bone border-ink' : 'border-brass/30 bg-bone/70 text-ink hover:bg-brass/15'
                 }`}
               >
@@ -5452,221 +5719,6 @@ export default function App() {
                 )}
               </div>
             </div>
-
-            {/* Search bar with Small Search Button & Live Related Items Dropdown */}
-            <form
-              ref={searchContainerRef}
-              onSubmit={e => {
-                e.preventDefault();
-                if (activeSuggestIndex >= 0 && searchSuggestions.items[activeSuggestIndex]) {
-                  const picked = searchSuggestions.items[activeSuggestIndex];
-                  setShowSearchDropdown(false);
-                  setActiveSuggestIndex(-1);
-                  fetch('/api/catalog/search-log', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      query: searchQuery.trim(),
-                      resultsCount: searchSuggestions.totalMatches,
-                      selectedProductId: picked.id,
-                      userMobile: currentUser?.mobile || null
-                    })
-                  }).catch(() => {});
-                  openProduct(picked.id, 'store');
-                  return;
-                }
-                executeSearch(searchQuery);
-              }}
-              className={`${mobileSearchOpen ? 'block w-full sm:max-w-2xl sm:mx-auto mt-1.5 opacity-100 overflow-visible pointer-events-auto' : 'hidden'} relative z-40 transition-all duration-150`}
-            >
-              <div className="relative flex items-center w-full">
-                <input
-                  id="q"
-                  ref={searchInputRef}
-                  type="text"
-                  autoComplete="off"
-                  value={searchQuery}
-                  onFocus={() => {
-                    if (searchQuery.trim().length > 0) setShowSearchDropdown(true);
-                  }}
-                  onChange={e => {
-                    const val = e.target.value;
-                    setSearchQuery(val);
-                    setCurrentPage(1);
-                    setActiveSuggestIndex(-1);
-                    setShowSearchDropdown(val.trim().length > 0);
-                    if (val.trim() && selectedCat !== 'All Categories') {
-                      setSelectedCat('All Categories');
-                    }
-                    if (view !== 'store') setView('store');
-                  }}
-                  onKeyDown={e => {
-                    if (!showSearchDropdown || !searchSuggestions.items.length) return;
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setActiveSuggestIndex(prev => Math.min(searchSuggestions.items.length - 1, prev + 1));
-                    } else if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      setActiveSuggestIndex(prev => Math.max(-1, prev - 1));
-                    } else if (e.key === 'Escape') {
-                      setShowSearchDropdown(false);
-                      setActiveSuggestIndex(-1);
-                    }
-                  }}
-                  placeholder="Search 260 wallets, socks, watches, belts..."
-                  className="header-search w-full !bg-white/10 !border-brass/40 !rounded-full !pl-4 py-2 text-bone placeholder-bone/50 focus:outline-none focus:ring-1 focus:ring-gold text-xs sm:text-sm"
-                />
-
-                {/* Right-Aligned Clear & Small Search Button */}
-                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        setShowSearchDropdown(false);
-                        setActiveSuggestIndex(-1);
-                        setCurrentPage(1);
-                      }}
-                      aria-label="Clear search"
-                      title="Clear search"
-                      className="w-6 h-6 rounded-full text-bone/70 hover:text-bone hover:bg-white/15 flex items-center justify-center transition cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    aria-label="Search"
-                    title="Search products"
-                    className="px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-r from-brass to-gold text-ink hover:brightness-110 active:scale-95 transition flex items-center gap-1 text-[11px] font-bold shadow-sm cursor-pointer shrink-0"
-                  >
-                    <Search className="w-3 h-3" strokeWidth={2.2} />
-                    <span className="hidden xs:inline">Search</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Live Related Items Autocomplete Dropdown */}
-              {showSearchDropdown && searchQuery.trim().length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white text-ink rounded-2xl shadow-2xl border border-brass/50 overflow-hidden max-h-[68vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
-                  {/* Dropdown Header */}
-                  <div className="px-3.5 py-2 bg-bone/70 border-b border-ink/10 flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-ink/80 truncate">
-                      Related items for <span className="text-brass font-extrabold">"{searchQuery.trim()}"</span>
-                    </span>
-                    <span className="text-[10px] font-mono font-bold bg-ink/10 text-ink px-2 py-0.5 rounded-full shrink-0">
-                      {searchSuggestions.totalMatches} match{searchSuggestions.totalMatches === 1 ? '' : 'es'}
-                    </span>
-                  </div>
-
-                  {/* Scrollable Suggestions Body */}
-                  <div className="overflow-y-auto divide-y divide-ink/5">
-                    {/* Matching Categories */}
-                    {searchSuggestions.categories.length > 0 && (
-                      <div className="p-2.5 bg-amber-50/40 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink/50 mr-1">Collections:</span>
-                        {searchSuggestions.categories.map(cat => (
-                          <button
-                            key={cat.name}
-                            type="button"
-                            onClick={() => {
-                              setSelectedCat(cat.name);
-                              setSearchQuery('');
-                              setShowSearchDropdown(false);
-                              setCurrentPage(1);
-                              if (view !== 'store') setView('store');
-                              setTimeout(() => {
-                                const target = searchResultsRef.current || document.getElementById('search-results-section');
-                                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                              }, 60);
-                            }}
-                            className="px-2.5 py-1 rounded-full bg-white border border-brass/40 hover:bg-brass hover:text-ink text-[11px] font-bold text-ink flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                          >
-                            <Tag className="w-3 h-3 text-brass" />
-                            <span>{cat.name}</span>
-                            <span className="text-[10px] text-ink/50">({cat.count})</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Related Products List */}
-                    {searchSuggestions.items.length > 0 ? (
-                      searchSuggestions.items.map((prod, idx) => {
-                        const firstVar = getActiveVariant(prod);
-                        const isHighlighted = idx === activeSuggestIndex;
-                        return (
-                          <button
-                            key={prod.id}
-                            type="button"
-                            onMouseEnter={() => setActiveSuggestIndex(idx)}
-                            onClick={() => {
-                              setShowSearchDropdown(false);
-                              setActiveSuggestIndex(-1);
-                              fetch('/api/catalog/search-log', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  query: searchQuery.trim(),
-                                  resultsCount: searchSuggestions.totalMatches,
-                                  selectedProductId: prod.id,
-                                  userMobile: currentUser?.mobile || null
-                                })
-                              }).catch(() => {});
-                              openProduct(prod.id, 'store');
-                            }}
-                            className={`w-full text-left px-3 py-2 flex items-center gap-2.5 transition cursor-pointer ${
-                              isHighlighted ? 'bg-amber-50' : 'hover:bg-bone/70'
-                            }`}
-                          >
-                            <img
-                              src={imgUrl(firstVar)}
-                              alt={prod.title}
-                              onError={e => { e.currentTarget.src = FB; }}
-                              className="w-10 h-10 rounded-lg object-cover border border-ink/10 shrink-0 bg-bone"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-semibold text-ink truncate">
-                                {renderHighlightedTitle(prod.title, searchQuery)}
-                              </p>
-                              <p className="text-[10px] text-ink/60 truncate flex items-center gap-1">
-                                <span>{prod.cat} · {prod.design} ·</span>
-                                <Star className="w-2.5 h-2.5 fill-brass text-brass inline" />
-                                <span>{prod.rate}</span>
-                              </p>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <span className="text-xs font-extrabold text-ink block">{inr(firstVar.price)}</span>
-                              <span className="text-[10px] text-brass font-bold">View →</span>
-                            </div>
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <div className="p-4 text-center text-xs text-ink/60">
-                        No items closely match "{searchQuery.trim()}". Try searching wallets, socks, belts, watches, or rings.
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Dropdown Footer Action */}
-                  {searchSuggestions.totalMatches > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => executeSearch(searchQuery)}
-                      className="w-full px-3.5 py-2.5 bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold flex items-center justify-between transition cursor-pointer border-t border-ink/10 shrink-0"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Search className="w-3.5 h-3.5" />
-                        <span>View all {searchSuggestions.totalMatches} results for "{searchQuery.trim()}"</span>
-                      </span>
-                      <span>↓</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </form>
           </div>
         )}
       </header>
@@ -5816,7 +5868,7 @@ export default function App() {
                 {/* Full-Bleed 4K Product Visual Track (Slow Smooth Horizontal Glide · Swipe ONLY on Image · Click Opens Category) */}
                 <div
                   style={{ transform: `translate3d(-${safeIdx * 100}%, 0, 0)` }}
-                  className="relative z-10 flex w-full h-full transition-transform duration-[1500ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                  className="relative z-10 flex w-full h-full transition-transform duration-[2000ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
                 >
                   {showcaseList.map((slideProd, sIdx) => {
                     const slideVar = getActiveVariant(slideProd);
@@ -5911,8 +5963,8 @@ export default function App() {
             const kidsItem = feedList.find(x => x.cat === 'Kids Collection' || x.targetGender === 'Kids');
             const nonKids = feedList.filter(x => x.id !== kidsItem?.id);
             const orderedFeed = kidsItem ? [nonKids[0], nonKids[1], kidsItem, ...nonKids.slice(2)] : nonKids;
-            const categoryTiles = orderedFeed.filter(Boolean).slice(0, 5);
-            const extraCards = orderedFeed.filter(Boolean).slice(1, 14);
+            const categoryTiles = orderedFeed.filter(Boolean);
+            const extraCards = orderedFeed.filter(Boolean).slice(1);
 
             return (
               <div className="w-full px-0 pt-0 pb-8 bg-[#FAF8F5] [overflow-anchor:none]">
@@ -5943,7 +5995,7 @@ export default function App() {
                         SHOP ALL →
                       </button>
                     </div>
-                    <div className="flex sm:grid sm:grid-cols-5 gap-1.5 sm:gap-2 overflow-x-auto ns px-0">
+                    <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 overflow-x-auto ns px-0">
                       {categoryTiles.map((cp) => {
                         const cv = getActiveVariant(cp);
                         return (
@@ -5958,7 +6010,7 @@ export default function App() {
                               setCurrentPage(1);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="group relative shrink-0 w-[44vw] sm:w-auto aspect-[4/5] overflow-hidden bg-bone cursor-pointer text-left"
+                            className="group relative shrink-0 w-[42vw] sm:w-auto aspect-[4/5] overflow-hidden bg-bone cursor-pointer text-left"
                           >
                             <img
                               src={imgUrl(cv)}
@@ -5968,9 +6020,9 @@ export default function App() {
                               onError={e => { e.currentTarget.src = FB; }}
                               className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent pointer-events-none" />
-                            <span className="absolute bottom-2.5 left-3 right-3 text-white text-xs sm:text-sm font-black tracking-[0.18em] uppercase drop-shadow">
-                              {getCategoryWatermark(cp.cat)}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none" />
+                            <span className="absolute bottom-2.5 left-2.5 right-2.5 text-white text-[11px] sm:text-xs font-black tracking-[0.12em] uppercase drop-shadow line-clamp-2">
+                              {cp.cat}
                             </span>
                           </button>
                         );
