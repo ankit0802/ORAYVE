@@ -5276,8 +5276,8 @@ export default function App() {
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
           <div className="w-full px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 flex items-center gap-2 sm:gap-4 justify-between">
-            {/* Left-Aligned Brand ORAYVE + Capitalized Single-Line Tagline */}
-            <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
+            {/* Left-Aligned Brand ORAYVE + Capitalized Single-Line Tagline (Moves cleanly below ORAYVE on mobile when Search is open) */}
+            <div className={`flex ${mobileSearchOpen ? 'flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-3.5' : 'flex-row items-center gap-2 sm:gap-3.5'} shrink-0 min-w-0 transition-all duration-300`}>
               <button
                 onClick={() => {
                   setSelectedCat('All Categories');
@@ -5297,7 +5297,7 @@ export default function App() {
                 </svg>
                 <span>ORAYVE</span>
               </button>
-              <span className={`${mobileSearchOpen ? 'hidden sm:inline' : 'inline'} text-[7px] sm:text-xs lg:text-[13px] text-ink/50 font-semibold tracking-[0.1em] sm:tracking-[0.2em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0`}>
+              <span className={`${mobileSearchOpen ? 'text-[6.5px] sm:text-xs lg:text-[13px]' : 'text-[7px] sm:text-xs lg:text-[13px]'} text-ink/50 font-semibold tracking-[0.1em] sm:tracking-[0.2em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0 transition-all duration-300`}>
                 SMALL DETAILS BIG PRESENCE
               </span>
             </div>
@@ -5995,38 +5995,65 @@ export default function App() {
                         SHOP ALL →
                       </button>
                     </div>
-                    <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 overflow-x-auto ns px-0">
-                      {categoryTiles.map((cp) => {
-                        const cv = getActiveVariant(cp);
-                        return (
-                          <button
-                            key={`cat-strip-${cp.id}`}
-                            type="button"
-                            onClick={() => {
-                              setOnlyWishlist(false);
-                              setSearchQuery('');
-                              setSelectedCat(cp.cat);
-                              setMobileSectionFocused(true);
-                              setCurrentPage(1);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="group relative shrink-0 w-[42vw] sm:w-auto aspect-[4/5] overflow-hidden bg-bone cursor-pointer text-left"
-                          >
-                            <img
-                              src={imgUrl(cv)}
-                              alt={cp.cat}
-                              loading="lazy"
-                              decoding="async"
-                              onError={e => { e.currentTarget.src = FB; }}
-                              className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none" />
-                            <span className="absolute bottom-2.5 left-2.5 right-2.5 text-white text-[11px] sm:text-xs font-black tracking-[0.12em] uppercase drop-shadow line-clamp-2">
-                              {cp.cat}
-                            </span>
-                          </button>
-                        );
-                      })}
+                    <div className="relative group/catrow">
+                      <div
+                        id="shop-by-category-strip"
+                        className="flex items-stretch gap-1.5 sm:gap-2.5 overflow-x-auto ns px-0 scroll-smooth"
+                      >
+                        {categoryTiles.map((cp) => {
+                          const cv = getActiveVariant(cp);
+                          return (
+                            <button
+                              key={`cat-strip-${cp.id}`}
+                              type="button"
+                              onClick={() => {
+                                setOnlyWishlist(false);
+                                setSearchQuery('');
+                                setSelectedCat(cp.cat);
+                                setMobileSectionFocused(true);
+                                setCurrentPage(1);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="group relative shrink-0 w-[42vw] sm:w-[22vw] lg:w-[18.5vw] aspect-[4/5] overflow-hidden bg-bone cursor-pointer text-left"
+                            >
+                              <img
+                                src={imgUrl(cv)}
+                                alt={cp.cat}
+                                loading="lazy"
+                                decoding="async"
+                                onError={e => { e.currentTarget.src = FB; }}
+                                className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent pointer-events-none" />
+                              <span className="absolute bottom-2.5 left-2.5 right-2.5 text-white text-[11px] sm:text-xs font-black tracking-[0.12em] uppercase drop-shadow line-clamp-2">
+                                {cp.cat}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Scroll categories left"
+                        onClick={() => {
+                          const el = document.getElementById('shop-by-category-strip');
+                          if (el) el.scrollBy({ left: -Math.round(el.clientWidth * 0.7), behavior: 'smooth' });
+                        }}
+                        className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/85 hover:bg-white text-ink shadow-md border border-brass/25 items-center justify-center cursor-pointer opacity-80 group-hover/catrow:opacity-100 transition text-lg font-bold"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Scroll categories right"
+                        onClick={() => {
+                          const el = document.getElementById('shop-by-category-strip');
+                          if (el) el.scrollBy({ left: Math.round(el.clientWidth * 0.7), behavior: 'smooth' });
+                        }}
+                        className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/85 hover:bg-white text-ink shadow-md border border-brass/25 items-center justify-center cursor-pointer opacity-80 group-hover/catrow:opacity-100 transition text-lg font-bold"
+                      >
+                        ›
+                      </button>
                     </div>
                   </div>
                 )}
