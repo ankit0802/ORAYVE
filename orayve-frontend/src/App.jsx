@@ -5169,11 +5169,8 @@ export default function App() {
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
           <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
-            {/* Brand Tagline (Single Line Left of Orayve) + Brand Logo & Desktop Home Button */}
+            {/* Left-Aligned Brand ORAYVE + Capitalized Single-Line Tagline */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
-              <span className="text-[8px] sm:text-[10px] text-ink/45 font-medium tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
-                Small details Big Presence
-              </span>
               <button
                 onClick={() => {
                   setSelectedCat('All Categories');
@@ -5184,15 +5181,18 @@ export default function App() {
                   setView('store');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="serif text-base sm:text-xl tracking-wide flex items-center gap-1 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer"
-                title="Orayve Atelier"
+                className="serif text-base sm:text-xl font-bold tracking-wider flex items-center gap-1 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer uppercase"
+                title="ORAYVE Atelier"
               >
                 <svg width="20" height="20" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
                   <circle cx="25" cy="32" r="16" stroke="#A67F4E" strokeWidth="3.2" />
                   <circle cx="39" cy="32" r="16" stroke="#2C2A29" strokeWidth="3.2" />
                 </svg>
-                <span>Orayve</span>
+                <span>ORAYVE</span>
               </button>
+              <span className="text-[7px] sm:text-[9px] text-ink/45 font-medium tracking-[0.1em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
+                SMALL DETAILS BIG PRESENCE
+              </span>
 
               <button
                 type="button"
@@ -5969,8 +5969,8 @@ export default function App() {
                   }
                 }}
               >
-                {/* Premium Floating Audience Slider (All · Men · Women · Kids) */}
-                <div className="absolute top-3 left-3 right-3 z-30 flex items-center justify-center">
+                {/* Premium Floating Audience Slider (All · Men · Women · Kids) + Transparent Gender Categories Palette */}
+                <div className="absolute top-3 left-3 right-3 z-30 flex flex-col items-center gap-2">
                   <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-white/88 backdrop-blur-xl border border-brass/25 shadow-lg">
                     {[
                       { key: 'All', label: 'All' },
@@ -5999,6 +5999,54 @@ export default function App() {
                       );
                     })}
                   </div>
+
+                  {/* Transparent Horizontal Category Palette when Men / Women / Kids is selected */}
+                  {selectedGender !== 'All' && (() => {
+                    const genderCats = Array.from(new Set(
+                      products
+                        .filter(p => {
+                          const g = p.targetGender || inferTargetGender(p.cat, p.title, 0);
+                          return g === selectedGender || g === 'Unisex';
+                        })
+                        .map(p => p.cat)
+                    ));
+                    if (!genderCats.length) return null;
+                    return (
+                      <div className="w-full max-w-full overflow-x-auto ns flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/40 backdrop-blur-md border border-white/45 shadow-sm">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnlyWishlist(false);
+                            setSearchQuery('');
+                            setSelectedCat('All Categories');
+                            setMobileSectionFocused(true);
+                            setCurrentPage(1);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="shrink-0 px-3 py-1 rounded-full bg-ink/85 text-bone text-[10px] font-bold tracking-wide cursor-pointer active:scale-95"
+                        >
+                          All {selectedGender}
+                        </button>
+                        {genderCats.map(cName => (
+                          <button
+                            key={`mob-pal-${cName}`}
+                            type="button"
+                            onClick={() => {
+                              setOnlyWishlist(false);
+                              setSearchQuery('');
+                              setSelectedCat(cName);
+                              setMobileSectionFocused(true);
+                              setCurrentPage(1);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="shrink-0 px-3 py-1 rounded-full bg-white/75 hover:bg-white text-ink text-[10px] font-bold border border-white/60 shadow-2xs cursor-pointer active:scale-95 transition"
+                          >
+                            {cName}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Subtle Background ORAYVE Brand Shadow Watermark */}
@@ -6465,35 +6513,33 @@ export default function App() {
           <div className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5`}>
             <div className="grid grid-cols-2 gap-2 sm:gap-4">
               
-              {/* Card 1: The Private Vault & AI Stylist */}
-              <div className="rounded-xl sm:rounded-2xl border border-gold/40 hover:border-gold/80 p-2.5 sm:p-4 text-bone shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
-                {/* Premium High-End Atelier Craft Photography Backdrop */}
+              {/* Card 1: The Private Vault & AI Stylist (Light Warm Champagne Theme) */}
+              <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EDE2CF] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
+                {/* Soft Warm Atelier Backdrop */}
                 <img
                   src="https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=85"
                   alt="Atelier Private Vault"
-                  className="absolute inset-0 w-full h-full object-cover object-center brightness-[0.42] group-hover:scale-105 transition-transform duration-700 pointer-events-none"
+                  className="absolute inset-0 w-full h-full object-cover object-center opacity-15 group-hover:scale-105 transition-transform duration-700 pointer-events-none"
                   loading="lazy"
                 />
-                {/* Deep Obsidian Royal Violet Gradient Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0C0A17] via-[#120E22]/85 to-[#0C0A17]/45 pointer-events-none" />
 
                 {/* Card Content (z-10) */}
                 <div className="relative z-10 flex flex-col justify-between h-full">
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-purple-900/60 text-purple-200 text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-purple-400/50 shadow-xs truncate">
-                      <VaultCrest className="w-3 h-3 text-purple-200" />
+                    <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
+                      <VaultCrest className="w-3 h-3 text-brass" />
                       <span>Vault Drops</span>
                     </span>
-                    <span className="text-[8px] sm:text-[10px] font-mono text-amber-300 font-bold tracking-tight">
+                    <span className="text-[8px] sm:text-[10px] font-mono text-brass font-bold tracking-tight">
                       No. 01/12
                     </span>
                   </div>
 
                   <div className="space-y-0.5 my-auto">
-                    <h3 className="serif text-xs sm:text-base font-bold text-bone truncate drop-shadow-sm flex items-center gap-1">
+                    <h3 className="serif text-xs sm:text-base font-bold text-ink truncate flex items-center gap-1">
                       <span>The Private Vault</span>
                     </h3>
-                    <p className="text-[9px] sm:text-xs text-bone/85 font-medium truncate drop-shadow-xs">
+                    <p className="text-[9px] sm:text-xs text-ink/70 font-medium truncate">
                       Numbered Atelier Mastercrafts
                     </p>
                   </div>
@@ -6505,9 +6551,9 @@ export default function App() {
                         setShowVaultCollection(true);
                         fetchVaultCollection();
                       }}
-                      className="w-full sm:flex-1 py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-purple-700 via-amber-600 to-amber-500 text-bone text-[10px] sm:text-xs font-bold hover:brightness-110 transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer border border-gold/40 active:scale-95"
+                      className="w-full sm:flex-1 py-1 sm:py-1.5 rounded-lg bg-ink text-bone text-[10px] sm:text-xs font-bold hover:bg-brass transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                     >
-                      <KeyRound className="w-3 h-3" />
+                      <KeyRound className="w-3 h-3 text-gold" />
                       <span>Explore</span>
                     </button>
                     <button
@@ -6516,45 +6562,43 @@ export default function App() {
                         setShowAiStylist(true);
                         if (!stylistBundle) fetchStylistRecommendation('black-tie');
                       }}
-                      className="w-full sm:w-auto py-1 sm:py-1.5 px-2 rounded-lg border border-gold/60 bg-white/10 backdrop-blur-xs text-gold text-[10px] sm:text-xs font-bold hover:bg-gold hover:text-ink transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 shadow-xs"
+                      className="w-full sm:w-auto py-1 sm:py-1.5 px-2 rounded-lg border border-brass/40 bg-white/85 text-ink text-[10px] sm:text-xs font-bold hover:bg-white transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 shadow-2xs"
                     >
-                      <Sparkles className="w-3 h-3" />
+                      <Sparkles className="w-3 h-3 text-brass" />
                       <span>Stylist</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Card 2: Aura Club Wallet & Privileges (Always visible beside Private Vault on Storefront) */}
+              {/* Card 2: Aura Club Wallet & Privileges (Light Warm Champagne Theme) */}
               {view !== 'admin' && (
-                <div className="rounded-xl sm:rounded-2xl border border-amber-500/40 hover:border-gold/80 p-2.5 sm:p-4 text-bone shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
-                  {/* Premium Handcrafted Cognac Leather Photography Backdrop */}
+                <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EADBC4] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
+                  {/* Soft Warm Cognac Leather Backdrop */}
                   <img
                     src="https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=800&q=85"
                     alt="Aura Club Wallet"
-                    className="absolute inset-0 w-full h-full object-cover object-center brightness-[0.42] group-hover:scale-105 transition-transform duration-700 pointer-events-none"
+                    className="absolute inset-0 w-full h-full object-cover object-center opacity-15 group-hover:scale-105 transition-transform duration-700 pointer-events-none"
                     loading="lazy"
                   />
-                  {/* Deep Cognac Warm Amber Gradient Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#140E08] via-[#1E140B]/85 to-[#140E08]/45 pointer-events-none" />
 
                   {/* Card Content (z-10) */}
                   <div className="relative z-10 flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-200 text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-amber-400/50 shadow-xs truncate">
-                        <AuraMark className="w-2.5 h-2.5 text-amber-300" />
+                      <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
+                        <AuraMark className="w-2.5 h-2.5 text-brass" />
                         <span>Aura Club</span>
                       </span>
-                      <span className="text-[8px] sm:text-[10px] font-mono text-amber-300 font-bold tracking-tight">
+                      <span className="text-[8px] sm:text-[10px] font-mono text-brass font-bold tracking-tight">
                         1 PT = ₹1
                       </span>
                     </div>
 
                     <div className="space-y-0.5 my-auto">
-                      <h3 className="serif text-xs sm:text-base font-bold text-bone truncate drop-shadow-sm">
-                        Balance: <span className="text-amber-300 font-sans font-extrabold">{currentUser ? walletPoints.toLocaleString('en-IN') : 0} Pts</span>
+                      <h3 className="serif text-xs sm:text-base font-bold text-ink truncate">
+                        Balance: <span className="text-brass font-sans font-extrabold">{currentUser ? walletPoints.toLocaleString('en-IN') : 0} Pts</span>
                       </h3>
-                      <p className="text-[9px] sm:text-xs text-bone/85 font-medium truncate drop-shadow-xs">
+                      <p className="text-[9px] sm:text-xs text-ink/70 font-medium truncate">
                         100% Instant Refund Credits
                       </p>
                     </div>
@@ -6566,9 +6610,9 @@ export default function App() {
                           if (currentUser) setShowWalletPassbook(true);
                           else setAuthModal('login');
                         }}
-                        className="w-full py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-brass via-amber-500 to-gold text-ink text-[10px] sm:text-xs font-bold hover:brightness-110 transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer text-center border border-gold/50 active:scale-95"
+                        className="w-full py-1 sm:py-1.5 rounded-lg bg-white/90 hover:bg-ink hover:text-bone text-ink text-[10px] sm:text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer text-center border border-brass/35 active:scale-95"
                       >
-                        <AuraMark className="w-3 h-3 text-ink" />
+                        <AuraMark className="w-3 h-3 text-brass" />
                         <span>{currentUser ? 'Aura Passbook' : 'Sign in to Access'}</span>
                       </button>
                     </div>
@@ -6699,7 +6743,9 @@ export default function App() {
                       key={`mob-sec-g-${g}`}
                       type="button"
                       onClick={() => {
+                        setOnlyWishlist(false);
                         setSelectedGender(g);
+                        setSelectedCat('All Categories');
                         setCurrentPage(1);
                       }}
                       className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
@@ -6712,7 +6758,10 @@ export default function App() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto ns pb-0.5">
-                {['All Categories', ...categories.map(c => c.name)].map(c => (
+                {['All Categories', ...categories.filter(catObj => {
+                  if (selectedGender === 'All') return true;
+                  return products.some(p => p.cat === catObj.name && ((p.targetGender || inferTargetGender(p.cat, p.title, 0)) === selectedGender || p.targetGender === 'Unisex'));
+                }).map(c => c.name)].map(c => (
                   <button
                     key={`mob-sec-c-${c}`}
                     type="button"
