@@ -5226,30 +5226,10 @@ export default function App() {
               <span className="text-[7px] sm:text-[9px] text-ink/45 font-medium tracking-[0.1em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
                 SMALL DETAILS BIG PRESENCE
               </span>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCat('All Categories');
-                  setSelectedGender('All');
-                  setMobileSectionFocused(false);
-                  setSearchQuery('');
-                  setOnlyWishlist(false);
-                  setView('store');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="hidden sm:flex px-2.5 py-1 rounded-full bg-bone hover:bg-brass hover:text-white text-ink border border-brass/35 text-xs font-bold transition items-center gap-1 shadow-2xs shrink-0 cursor-pointer active:scale-95"
-                title="Go to Home"
-              >
-                <svg className="w-3.5 h-3.5 text-brass" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-                <span className="text-[11px] font-bold">Home</span>
-              </button>
             </div>
 
-            {/* Mobile Clean Personal-Brand Header Controls: Search Icon + Sign In (or Bag) + 3-Dots */}
-            <div className="sm:hidden flex items-center justify-end gap-1.5 ml-auto shrink-0">
+            {/* Clean Personal-Brand Header Controls (All Screens: Mobile, Laptop & PC): Search Icon + Sign In (or Bag) + 3-Dots */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2 ml-auto shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -5482,7 +5462,7 @@ export default function App() {
                 }
                 executeSearch(searchQuery);
               }}
-              className={`${mobileSearchOpen ? 'h-auto opacity-100 mt-1 overflow-visible pointer-events-auto' : 'h-0 opacity-0 overflow-hidden pointer-events-none sm:h-auto sm:opacity-100 sm:overflow-visible sm:pointer-events-auto sm:mt-0'} relative w-full sm:w-auto sm:flex-1 sm:max-w-md z-40 transition-all duration-150`}
+              className={`${mobileSearchOpen ? 'h-auto opacity-100 mt-1 overflow-visible pointer-events-auto' : 'h-0 opacity-0 overflow-hidden pointer-events-none'} relative w-full sm:max-w-xl sm:mx-auto z-40 transition-all duration-150`}
             >
               <div className="relative flex items-center w-full">
                 <input
@@ -5672,275 +5652,6 @@ export default function App() {
                 </div>
               )}
             </form>
-
-            {/* Header Action Buttons (Desktop Only) */}
-            <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 text-xs font-semibold justify-end ml-auto">
-              {/* Real-time Data Sync Status Pill */}
-              <div
-                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bone text-ink/75 border border-brass/25 text-[11px] font-mono whitespace-nowrap shadow-2xs"
-                title="Live database synchronization"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>{lastUpdatedTime}</span>
-              </div>
-
-              {/* AI Luxury Stylist Button */}
-              <button
-                onClick={() => {
-                  setShowAiStylist(true);
-                  if (!stylistBundle) fetchStylistRecommendation('black-tie');
-                }}
-                className="px-2 sm:px-3 py-1.5 rounded-full bg-amber-50 border border-brass/40 text-ink hover:bg-brass hover:text-white transition flex items-center gap-1 sm:gap-1.5 shadow-2xs text-xs font-bold cursor-pointer shrink-0 group"
-                title="AI Luxury Stylist & Curated Look Bundles"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-brass group-hover:text-white" />
-                <span className="hidden sm:inline">AI Stylist</span>
-                <span className="sm:hidden">Stylist</span>
-                <span className="bg-brass text-white text-[9px] px-1 py-0.2 rounded font-black tracking-wide hidden xs:inline sm:inline">15% OFF</span>
-              </button>
-
-              {/* VIP Club Tier Button */}
-              <button
-                onClick={() => {
-                  setShowVipModal(true);
-                  if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile);
-                }}
-                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border transition items-center gap-1 sm:gap-1.5 shadow-2xs text-xs font-bold cursor-pointer shrink-0 ${
-                  vipData?.tier === 'OBSIDIAN'
-                    ? 'border-purple-300 bg-purple-50 text-purple-900'
-                    : vipData?.tier === 'GOLD'
-                    ? 'border-amber-300 bg-amber-50 text-amber-900'
-                    : 'border-brass/35 bg-bone text-ink hover:bg-brass/10'
-                }`}
-                title="Aura Prestige VIP Club"
-              >
-                {vipData?.tier === 'OBSIDIAN' ? (
-                  <Crown className="w-3.5 h-3.5 text-purple-700" />
-                ) : vipData?.tier === 'GOLD' ? (
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-600" />
-                ) : (
-                  <AuraMark className="w-3.5 h-3.5 text-brass" />
-                )}
-                <span className="hidden sm:inline">{vipData?.tier ? `${vipData.tier} VIP` : 'VIP Club'}</span>
-                <span className="sm:hidden">VIP</span>
-              </button>
-
-              {/* Universal Share Button */}
-              <button
-                type="button"
-                onClick={() => handleShare()}
-                className="hidden sm:inline-flex px-2 sm:px-2.5 py-1.5 rounded-full border border-brass/30 text-ink hover:bg-bone transition items-center gap-1.5 text-xs shrink-0 cursor-pointer shadow-2xs"
-                title="Share Orayve"
-              >
-                <Share2 className="w-3.5 h-3.5 text-brass" />
-                <span className="hidden sm:inline text-[11px] font-bold">Share</span>
-              </button>
-
-              {/* Wishlist Button */}
-              <button
-                onClick={() => {
-                  const nextWish = !onlyWishlist;
-                  setOnlyWishlist(nextWish);
-                  setView('store');
-                  setSearchQuery('');
-                  setCurrentPage(1);
-                  if (nextWish) {
-                    setTimeout(() => {
-                      searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }, 60);
-                  }
-                }}
-                className={`hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full border border-brass/35 transition items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer ${onlyWishlist ? 'bg-brass text-white font-bold' : 'bg-bone text-ink hover:bg-brass/15'}`}
-                title="Wishlist"
-              >
-                <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-white text-white' : 'text-rose-500'}`} />
-                <span>{wishlist.length}</span>
-              </button>
-
-              {/* Aura Wallet Pill Button (Only visible for logged-in users, never in Admin) */}
-              {view !== 'admin' && !adminLoggedIn && currentUser && (
-                <button
-                  onClick={() => setShowWalletPassbook(true)}
-                  title="Orayve Aura Wallet · 1 Pt = ₹1"
-                  className="hidden sm:inline-flex px-2 sm:px-3 py-1.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 transition items-center gap-1 sm:gap-1.5 shadow-2xs text-xs shrink-0 cursor-pointer"
-                >
-                  <AuraMark className="w-3.5 h-3.5 text-brass" />
-                  <span className="font-bold">{walletPoints.toLocaleString('en-IN')}</span>
-                  <span className="text-[10px] text-amber-800/80 hidden sm:inline">Aura Pts</span>
-                </button>
-              )}
-
-              {/* Bag Button */}
-              <button
-                onClick={() => {
-                  setView('cart');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/35 bg-bone hover:bg-brass/15 text-ink transition flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 cursor-pointer"
-                title="Shopping Bag"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 text-brass" />
-                <span>Bag</span>
-                <span className="bg-brass text-white px-1.5 py-0.2 rounded-full font-bold">{cartSummary.count}</span>
-              </button>
-
-              {/* Account Sign in / Profile (Visible on desktop) */}
-              <button
-                onClick={() => {
-                  if (currentUser) {
-                    setView('orders');
-                  } else {
-                    setAuthModal('login');
-                  }
-                }}
-                className="px-2 sm:px-3 py-1.5 rounded-full border border-brass/40 bg-ink text-bone hover:bg-brass transition text-xs flex items-center gap-1.5 font-bold shrink-0 shadow-2xs cursor-pointer"
-                title={currentUser ? 'My Account & Orders' : 'Sign in to Orayve'}
-              >
-                <User className="w-3.5 h-3.5 text-gold shrink-0" />
-                <span className="whitespace-nowrap max-w-[85px] sm:max-w-none truncate">
-                  {currentUser ? currentUser.name.split(' ')[0] : 'Sign in'}
-                </span>
-              </button>
-
-              {/* Admin Console Gate (Visible on md+ screens, in overflow menu on mobile) */}
-              <button
-                onClick={() => {
-                  setView('admin');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bone text-brass border border-brass/40 hover:bg-brass hover:text-white transition text-xs font-semibold cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Admin</span>
-              </button>
-
-              {/* Overflow Menu (Desktop) */}
-              <div className="relative">
-                <button
-                  onClick={() => setMenuOpen(!menuOpen)}
-                  aria-label="More options"
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/35 bg-bone flex items-center justify-center hover:bg-brass/15 transition text-ink cursor-pointer"
-                >
-                  <MoreVertical className="w-4 h-4" />
-                </button>
-
-                {menuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}></div>
-                    <div className="absolute right-0 top-11 z-50 w-60 bg-white text-ink rounded-2xl shadow-2xl border border-brass/30 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                      {currentUser && (
-                        <div className="px-4 py-2.5 border-b border-ink/10 text-xs bg-bone/60">
-                          <b className="block truncate text-ink">{currentUser.name}</b>
-                          <p className="text-ink/60 text-[11px]">+91 {currentUser.mobile}</p>
-                        </div>
-                      )}
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          if (currentUser) setView('orders');
-                          else setAuthModal('login');
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <User className="w-3.5 h-3.5 text-brass" />
-                        <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setView('orders');
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <Package className="w-3.5 h-3.5 text-brass" />
-                        <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setView('admin');
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-brass flex items-center justify-between cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <ShieldCheck className="w-3.5 h-3.5 text-brass" />
-                          <span>Admin Console</span>
-                        </span>
-                        <span className="text-[10px] bg-bone text-brass px-1.5 py-0.5 rounded font-bold border border-brass/30">Portal</span>
-                      </button>
-                      {currentUser && (
-                        <button
-                          onClick={() => {
-                            setMenuOpen(false);
-                            setShowWalletPassbook(true);
-                          }}
-                          className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-amber-800 flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <AuraMark className="w-3.5 h-3.5 text-brass" />
-                            <span>Aura Wallet &amp; Passbook</span>
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold border border-amber-300">
-                            {walletPoints.toLocaleString('en-IN')} Pts
-                          </span>
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setOnlyWishlist(true);
-                          setView('store');
-                          setSearchQuery('');
-                          setCurrentPage(1);
-                          setTimeout(() => {
-                            searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                          }, 60);
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-                        <span>Wishlist ({wishlist.length})</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          handleShare();
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <Share2 className="w-3.5 h-3.5 text-brass" />
-                        <span>Share Orayve</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setInfoTopic('help');
-                        }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <HelpCircle className="w-3.5 h-3.5 text-brass" />
-                        <span>Help & Policies</span>
-                      </button>
-                      {currentUser && (
-                        <div className="border-t border-ink/10">
-                          <button
-                            onClick={() => {
-                              setMenuOpen(false);
-                              setCurrentUser(null);
-                              showToast('Logged out');
-                            }}
-                            className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-semibold text-rose-600 flex items-center gap-2.5 cursor-pointer"
-                          >
-                            <LogOut className="w-3.5 h-3.5" />
-                            <span>Log out</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
           </div>
         )}
       </header>
@@ -5987,7 +5698,7 @@ export default function App() {
 
             return (
               <section
-                className="sm:hidden relative w-full h-[calc(100dvh-50px)] min-h-[560px] overflow-hidden bg-[#F4EFE6] select-none"
+                className="relative w-full h-[calc(100dvh-50px)] sm:h-[calc(100dvh-54px)] min-h-[560px] overflow-hidden bg-[#F4EFE6] select-none"
               >
                 {/* Premium Floating Audience Slider (All · Men · Women · Kids) + Transparent Gender Categories Palette */}
                 <div
@@ -6036,7 +5747,7 @@ export default function App() {
                     ));
                     if (!genderCats.length) return null;
                     return (
-                      <div className="w-full max-w-full overflow-x-auto ns flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/40 backdrop-blur-md border border-white/45 shadow-sm">
+                      <div className="w-full sm:w-auto max-w-full sm:max-w-3xl overflow-x-auto ns flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/40 backdrop-blur-md border border-white/45 shadow-sm">
                         <button
                           type="button"
                           onClick={() => {
@@ -6075,7 +5786,7 @@ export default function App() {
 
                 {/* Subtle Background ORAYVE Brand Shadow Watermark */}
                 <div className="absolute inset-x-0 bottom-6 flex flex-col items-center justify-center pointer-events-none select-none z-20">
-                  <span className="serif text-3xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">ORAYVE</span>
+                  <span className="serif text-3xl sm:text-5xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">ORAYVE</span>
                 </div>
 
                 {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Auto RTL Slide · Swipe ONLY on Image · Click Opens All Products of That Type) */}
@@ -6173,7 +5884,7 @@ export default function App() {
             const animClasses = ['lux-enter-right', 'lux-enter-left', 'lux-enter-top', 'lux-enter-bottom'];
 
             return (
-              <div className="sm:hidden w-full bg-[#FAF8F5] overflow-hidden">
+              <div className="w-full bg-[#FAF8F5] overflow-hidden">
                 {extraCards.map((fp, idx) => {
                   const fv = getActiveVariant(fp);
                   const animCls = animClasses[idx % animClasses.length];
@@ -6188,7 +5899,7 @@ export default function App() {
                         setCurrentPage(1);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className={`lux-3d-stage ${animCls} relative w-full h-[88dvh] min-h-[520px] overflow-hidden bg-bone cursor-pointer`}
+                      className={`lux-3d-stage ${animCls} relative w-full h-[88dvh] sm:h-[92dvh] min-h-[520px] overflow-hidden bg-bone cursor-pointer`}
                     >
                       <img
                         src={imgUrl(fv)}
@@ -6210,8 +5921,8 @@ export default function App() {
             );
           })()}
 
-          {/* Desktop Running Ticker Marquee & Editorial Hero (Hidden on Mobile for Clean Zara/Nike Feel) */}
-          <div className="hidden sm:block bg-gradient-to-b from-[#FBF9F5] via-[#F4EFE6] to-[#FAF8F5] text-ink border-b border-brass/20">
+          {/* Legacy Desktop Editorial Hero (Hidden so PC/Laptop also gets the Clean 3D Showcase + 4K Feed) */}
+          <div className="hidden bg-gradient-to-b from-[#FBF9F5] via-[#F4EFE6] to-[#FAF8F5] text-ink border-b border-brass/20">
             <div 
               className="mq bg-brass/10 border-b border-brass/20 py-1.5 transition-colors hover:bg-brass/15"
               title="Hover to pause · Mouse scroll or drag to slide · Click code to copy"
@@ -6546,8 +6257,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT & AURA CLUB (Desktop always, Mobile when browsing sections) */}
-          <div className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5`}>
+          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT & AURA CLUB (Shown when browsing sections on Mobile, Laptop & PC) */}
+          <div className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden'} w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5`}>
             <div className="grid grid-cols-2 gap-2 sm:gap-4">
               
               {/* Card 1: The Private Vault & AI Stylist (Light Warm Champagne Theme) */}
@@ -6660,11 +6371,11 @@ export default function App() {
             </div>
           </div>
 
-          {/* Personalized "Suggested for You" Section (First on Desktop Home; hidden on Mobile 3D Showcase) */}
+          {/* Personalized "Suggested for You" Section (Shown when browsing All Categories in focused view) */}
           {!onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && recommendedProducts.length > 0 && (
             <section
               id="suggested-for-you-section"
-              className={`${mobileSectionFocused ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-2`}
+              className={`${mobileSectionFocused ? 'block' : 'hidden'} w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-2`}
             >
               <div className="rounded-2xl bg-gradient-to-br from-white via-bone/60 to-brass/10 border border-brass/30 p-3.5 sm:p-5 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-brass/20">
@@ -6752,14 +6463,14 @@ export default function App() {
             </section>
           )}
 
-          {/* Product Grid Header & Controls (On Mobile: Focused Section View with Internal Section Switcher) */}
+          {/* Product Grid Header & Controls (Focused Section View with Internal Section Switcher on All Screens) */}
           <section
             id="search-results-section"
             ref={searchResultsRef}
-            className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 scroll-mt-32 sm:scroll-mt-24`}
+            className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden'} w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 scroll-mt-32 sm:scroll-mt-24`}
           >
-            {/* Mobile-Only Internal Section Switcher (When landed in a focused section, lets user jump to any other section seamlessly) */}
-            <div className="sm:hidden mb-3 pb-3 border-b border-brass/20 space-y-2.5">
+            {/* Internal Section Switcher (When landed in a focused section, lets user jump to any other section seamlessly) */}
+            <div className="mb-3 pb-3 border-b border-brass/20 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
