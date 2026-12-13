@@ -5648,9 +5648,20 @@ const frontendDist = candidates.find(dir => fs.existsSync(path.join(dir, 'index.
 
 if (frontendDist) {
   console.log(`[ORAYVE] Serving static frontend from: ${frontendDist}`);
-  app.use(express.static(frontendDist));
+  app.use(express.static(frontendDist, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  }));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api')) return next();
+    if (req.path.startsWith('/api') || req.path.startsWith('/assets/') || /\.(js|css|map|png|jpg|jpeg|svg|webp|ico)$/i.test(req.path)) {
+      return next();
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.sendFile(path.join(frontendDist, 'index.html'));
   });
 }
