@@ -1329,12 +1329,27 @@ export default function App() {
     }
   }, [chatbotMessages, chatbotOpen, isChatbotThinking]);
 
-  // Auto-advance Mobile Home Showcase carousel from right to left (only when on Mobile Home)
+  const getCategoryWatermark = (cat) => {
+    const c = (cat || '').trim();
+    if (!c) return 'COLLECTION';
+    if (/watch/i.test(c)) return 'WATCHES';
+    if (/wallet/i.test(c)) return 'WALLETS';
+    if (/belt/i.test(c)) return 'BELTS';
+    if (/bag|backpack/i.test(c)) return 'BAGS';
+    if (/shoe/i.test(c)) return 'SHOES';
+    if (/tie/i.test(c)) return 'TIES';
+    if (/sock/i.test(c)) return 'SOCKS';
+    if (/kid/i.test(c)) return 'KIDS';
+    return c.toUpperCase();
+  };
+
+  // Auto-advance Home Showcase carousel from right to left (only when at top of Home so scrolling stays butter-smooth)
   useEffect(() => {
     if (view !== 'store' || mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') return;
     const timer = setInterval(() => {
+      if (typeof window !== 'undefined' && window.scrollY > 100) return;
       setMobileShowcaseIndex(prev => prev + 1);
-    }, 3800);
+    }, 4200);
     return () => clearInterval(timer);
   }, [view, mobileSectionFocused, onlyWishlist, searchQuery, selectedCat]);
 
@@ -5201,9 +5216,9 @@ export default function App() {
           /* ================================================================= */
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
-          <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
+          <div className="w-full px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 flex flex-wrap items-center gap-2 sm:gap-4 justify-between">
             {/* Left-Aligned Brand ORAYVE + Capitalized Single-Line Tagline */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
               <button
                 onClick={() => {
                   setSelectedCat('All Categories');
@@ -5214,22 +5229,22 @@ export default function App() {
                   setView('store');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="serif text-base sm:text-xl font-bold tracking-wider flex items-center gap-1 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer uppercase"
+                className="serif text-base sm:text-2xl lg:text-[28px] font-bold tracking-[0.1em] sm:tracking-[0.16em] flex items-center gap-1.5 sm:gap-2.5 hover:opacity-90 shrink-0 cursor-pointer uppercase"
                 title="ORAYVE Atelier"
               >
-                <svg width="20" height="20" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
+                <svg viewBox="0 0 64 64" fill="none" className="w-5 h-5 sm:w-8 sm:h-8 lg:w-9 lg:h-9 shrink-0">
                   <circle cx="25" cy="32" r="16" stroke="#A67F4E" strokeWidth="3.2" />
                   <circle cx="39" cy="32" r="16" stroke="#2C2A29" strokeWidth="3.2" />
                 </svg>
                 <span>ORAYVE</span>
               </button>
-              <span className="text-[7px] sm:text-[9px] text-ink/45 font-medium tracking-[0.1em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
+              <span className="text-[7px] sm:text-xs lg:text-[13px] text-ink/50 font-semibold tracking-[0.1em] sm:tracking-[0.2em] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
                 SMALL DETAILS BIG PRESENCE
               </span>
             </div>
 
             {/* Clean Personal-Brand Header Controls (All Screens: Mobile, Laptop & PC): Search Icon + Sign In (or Bag) + 3-Dots */}
-            <div className="flex items-center justify-end gap-1.5 sm:gap-2 ml-auto shrink-0">
+            <div className="flex items-center justify-end gap-1.5 sm:gap-3 ml-auto shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -5242,18 +5257,18 @@ export default function App() {
                   }
                 }}
                 aria-label="Toggle Search"
-                className={`w-8 h-8 rounded-full border flex items-center justify-center transition cursor-pointer ${
-                  mobileSearchOpen ? 'bg-ink text-bone border-ink' : 'border-brass/30 bg-bone/70 text-ink'
+                className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border flex items-center justify-center transition cursor-pointer ${
+                  mobileSearchOpen ? 'bg-ink text-bone border-ink' : 'border-brass/30 bg-bone/70 text-ink hover:bg-brass/15'
                 }`}
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5" />
               </button>
 
               {!currentUser ? (
                 <button
                   type="button"
                   onClick={() => setAuthModal('login')}
-                  className="px-3 py-1.5 rounded-full bg-ink text-bone text-[11px] font-semibold tracking-wide flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
+                  className="px-3 py-1.5 sm:px-5 sm:py-2 lg:px-6 lg:py-2.5 rounded-full bg-ink text-bone hover:bg-brass text-[11px] sm:text-xs lg:text-sm font-semibold tracking-wide flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
                 >
                   <span>Sign in</span>
                 </button>
@@ -5264,24 +5279,24 @@ export default function App() {
                     setView('cart');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="px-2.5 py-1.5 rounded-full border border-brass/30 bg-bone/70 text-ink text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
+                  className="px-2.5 py-1.5 sm:px-4 sm:py-2 lg:px-5 lg:py-2.5 rounded-full border border-brass/30 bg-bone/70 hover:bg-brass/15 text-ink text-[11px] sm:text-xs lg:text-sm font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition"
                   title="Shopping Bag"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5 text-brass" />
+                  <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brass" />
                   <span>{cartSummary.count}</span>
                 </button>
               )}
 
-              {/* 3-Dots Overflow Menu (Holds all secondary navigation cleanly on Mobile) */}
+              {/* 3-Dots Overflow Menu (Holds all secondary navigation cleanly) */}
               <div className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setMenuOpen(!menuOpen)}
-                  className="w-8 h-8 rounded-full border border-brass/35 bg-bone text-ink hover:bg-brass/15 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  className="w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border border-brass/35 bg-bone text-ink hover:bg-brass/15 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
                   title="Menu"
                   aria-label="More options"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
 
                 {menuOpen && (
@@ -5462,7 +5477,7 @@ export default function App() {
                 }
                 executeSearch(searchQuery);
               }}
-              className={`${mobileSearchOpen ? 'h-auto opacity-100 mt-1 overflow-visible pointer-events-auto' : 'h-0 opacity-0 overflow-hidden pointer-events-none'} relative w-full sm:max-w-xl sm:mx-auto z-40 transition-all duration-150`}
+              className={`${mobileSearchOpen ? 'block w-full sm:max-w-2xl sm:mx-auto mt-1.5 opacity-100 overflow-visible pointer-events-auto' : 'hidden'} relative z-40 transition-all duration-150`}
             >
               <div className="relative flex items-center w-full">
                 <input
@@ -5697,9 +5712,10 @@ export default function App() {
             };
 
             return (
-              <section
-                className="relative w-full h-[calc(100dvh-50px)] sm:h-[calc(100dvh-54px)] min-h-[560px] overflow-hidden bg-[#F4EFE6] select-none"
-              >
+              <div className="w-full px-2.5 sm:px-6 lg:px-10 pt-2.5 sm:pt-4 pb-3 sm:pb-5 bg-[#FAF8F5] [overflow-anchor:none]">
+                <section
+                  className="relative w-full h-[76vh] sm:h-[80vh] min-h-[460px] max-h-[820px] rounded-2xl sm:rounded-3xl overflow-hidden border border-brass/20 shadow-md bg-[#F4EFE6] select-none"
+                >
                 {/* Premium Floating Audience Slider (All · Men · Women · Kids) + Transparent Gender Categories Palette */}
                 <div
                   onTouchStart={e => e.stopPropagation()}
@@ -5784,14 +5800,18 @@ export default function App() {
                   })()}
                 </div>
 
-                {/* Subtle Background ORAYVE Brand Shadow Watermark */}
-                <div className="absolute inset-x-0 bottom-6 flex flex-col items-center justify-center pointer-events-none select-none z-20">
-                  <span className="serif text-3xl sm:text-5xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">ORAYVE</span>
+                {/* Category Name + ORAYVE Brand Shadow Watermark */}
+                <div className="absolute inset-x-0 bottom-3 sm:bottom-5 flex flex-col items-center justify-center gap-0.5 pointer-events-none select-none z-20">
+                  <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/35 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
+                    {getCategoryWatermark(curProd.cat)}
+                  </span>
+                  <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/25 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
+                    ORAYVE
+                  </span>
                 </div>
 
-                {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Auto RTL Slide · Swipe ONLY on Image · Click Opens All Products of That Type) */}
+                {/* Full-Bleed 4K Product Visual Stage (Auto RTL Slide · Swipe ONLY on Image · Click Opens All Products of That Type) */}
                 <div
-                  key={`${curProd.id}-${safeIdx}`}
                   onTouchStart={e => {
                     const t = e.touches?.[0];
                     if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
@@ -5813,20 +5833,21 @@ export default function App() {
                     setCurrentPage(1);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="lux-3d-stage lux-slide-rtl relative z-10 w-full h-full cursor-pointer"
+                  className="relative z-10 w-full h-full cursor-pointer"
                 >
                   <img
                     src={imgUrl(curVar)}
                     alt={curProd.title}
+                    decoding="async"
                     onError={e => { e.currentTarget.src = FB; }}
-                    className="w-full h-full object-cover animate-ken-burns"
+                    className="w-full h-full object-cover transition-opacity duration-500"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
 
                   {/* Horizontal Slide Controls (Left / Right) */}
                   <div
                     onClick={e => e.stopPropagation()}
-                    className="absolute inset-x-3 bottom-14 z-30 flex items-center justify-between pointer-events-none"
+                    className="absolute inset-x-3 sm:inset-x-6 bottom-16 sm:bottom-24 z-30 flex items-center justify-between pointer-events-none"
                   >
                     <button
                       type="button"
@@ -5860,10 +5881,11 @@ export default function App() {
                   </div>
                 </div>
               </section>
+              </div>
             );
           })()}
 
-          {/* MOBILE-ONLY FULL-BLEED 4K DIRECTIONAL 3D SCROLL FEED (Zero Text Info on Home · Tap Image for Details) */}
+          {/* FULL-BLEED 4K PRODUCT FEED WITH 80% HEIGHT, CLEAN SEPARATION & CATEGORY WATERMARK */}
           {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
             const genderPool = products.filter(p => {
               const g = p.targetGender || inferTargetGender(p.cat, p.title, 0);
@@ -5881,13 +5903,11 @@ export default function App() {
             const nonKids = feedList.filter(x => x.id !== kidsItem?.id);
             const orderedFeed = kidsItem ? [nonKids[0], nonKids[1], kidsItem, ...nonKids.slice(2)] : nonKids;
             const extraCards = orderedFeed.filter(Boolean).slice(1, 14);
-            const animClasses = ['lux-enter-right', 'lux-enter-left', 'lux-enter-top', 'lux-enter-bottom'];
 
             return (
-              <div className="w-full bg-[#FAF8F5] overflow-hidden">
-                {extraCards.map((fp, idx) => {
+              <div className="w-full px-2.5 sm:px-6 lg:px-10 pt-2 pb-8 space-y-5 sm:space-y-8 bg-[#FAF8F5] [overflow-anchor:none]">
+                {extraCards.map((fp) => {
                   const fv = getActiveVariant(fp);
-                  const animCls = animClasses[idx % animClasses.length];
                   return (
                     <div
                       key={`mob-feed-${fp.id}`}
@@ -5899,18 +5919,22 @@ export default function App() {
                         setCurrentPage(1);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className={`lux-3d-stage ${animCls} relative w-full h-[88dvh] sm:h-[92dvh] min-h-[520px] overflow-hidden bg-bone cursor-pointer`}
+                      className="group relative w-full h-[76vh] sm:h-[80vh] min-h-[440px] max-h-[820px] rounded-2xl sm:rounded-3xl overflow-hidden border border-brass/20 shadow-md bg-bone cursor-pointer"
                     >
                       <img
                         src={imgUrl(fv)}
                         alt={fp.title}
                         loading="lazy"
+                        decoding="async"
                         onError={e => { e.currentTarget.src = FB; }}
-                        className="w-full h-full object-cover animate-ken-burns"
+                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
                       />
-                      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent pointer-events-none" />
-                      <div className="pointer-events-none select-none absolute inset-x-0 bottom-5 text-center">
-                        <span className="serif text-2xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_14px_rgba(0,0,0,0.4)]">
+                      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
+                      <div className="pointer-events-none select-none absolute inset-x-0 bottom-4 sm:bottom-6 flex flex-col items-center justify-center gap-0.5 z-20">
+                        <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/35 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
+                          {getCategoryWatermark(fp.cat)}
+                        </span>
+                        <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/25 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
                           ORAYVE
                         </span>
                       </div>
