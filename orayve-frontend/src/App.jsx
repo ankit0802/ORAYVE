@@ -854,6 +854,9 @@ export default function App() {
   const [selectedGender, setSelectedGender] = useState('All'); // 'All' | 'Men' | 'Women' | 'Kids'
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileBrandSlide, setMobileBrandSlide] = useState(0);
+  const [mobileShowcaseIndex, setMobileShowcaseIndex] = useState(0);
+  const [mobileSectionFocused, setMobileSectionFocused] = useState(false);
+  const mobileTouchStartRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -5167,6 +5170,7 @@ export default function App() {
                 onClick={() => {
                   setSelectedCat('All Categories');
                   setSelectedGender('All');
+                  setMobileSectionFocused(false);
                   setSearchQuery('');
                   setOnlyWishlist(false);
                   setView('store');
@@ -5187,6 +5191,7 @@ export default function App() {
                 onClick={() => {
                   setSelectedCat('All Categories');
                   setSelectedGender('All');
+                  setMobileSectionFocused(false);
                   setSearchQuery('');
                   setOnlyWishlist(false);
                   setView('store');
@@ -5896,126 +5901,237 @@ export default function App() {
       {view === 'store' && (
         <main className="flex-1 w-full max-w-full overflow-x-hidden">
           
-          {/* Mobile-Only Whisper Bar + Nike/Zara Editorial Hero */}
-          <div className="sm:hidden bg-[#FAF8F5] text-ink border-b border-brass/15">
-            <div className="text-center py-1.5 px-3 text-[9px] tracking-[0.2em] uppercase text-ink/60 bg-[#F4EFE6] border-b border-brass/15 font-semibold">
-              Kanpur Leather Atelier · Complimentary Insured Shipping
-            </div>
+          {/* MOBILE-ONLY FULL-SCREEN 1-BY-1 3D LUXURY SHOWCASE (Nike / Zara / Studio Feel, Zero Clutter) */}
+          {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
+            // Curate 1-by-1 stream filtered by selectedGender, alternating categories for variety
+            const genderPool = products.filter(p => {
+              const g = p.targetGender || inferTargetGender(p.cat, p.title, 0);
+              return selectedGender === 'All' || g === selectedGender || g === 'Unisex';
+            });
+            const seenCats = new Set();
+            const showcaseList = [];
+            // First pass: 1 flagship piece per category
+            for (const p of genderPool) {
+              if (!seenCats.has(p.cat)) {
+                seenCats.add(p.cat);
+                showcaseList.push(p);
+              }
+            }
+            // Second pass: top up to 16 pieces
+            for (const p of genderPool) {
+              if (showcaseList.length >= 16) break;
+              if (!showcaseList.some(x => x.id === p.id)) showcaseList.push(p);
+            }
 
-            {/* Zara/H&M Minimalist Underlined Audience Tabs */}
-            <div className="flex items-center justify-around px-3 border-b border-ink/10 bg-white/80">
-              {[
-                { key: 'All', label: 'All' },
-                { key: 'Men', label: 'Men' },
-                { key: 'Women', label: 'Women' },
-                { key: 'Kids', label: 'Kids' }
-              ].map(tab => {
-                const active = selectedGender === tab.key;
-                return (
-                  <button
-                    key={`mob-g-${tab.key}`}
-                    type="button"
-                    onClick={() => {
-                      setSelectedGender(tab.key);
-                      setOnlyWishlist(false);
-                      setCurrentPage(1);
-                      if (tab.key !== 'All') {
-                        setTimeout(() => {
-                          searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 60);
-                      }
-                    }}
-                    className={`py-2.5 px-3 text-xs tracking-wider uppercase transition cursor-pointer border-b-2 ${
-                      active
-                        ? 'border-ink text-ink font-extrabold'
-                        : 'border-transparent text-ink/50 font-medium'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            const total = showcaseList.length || 1;
+            const safeIdx = ((mobileShowcaseIndex % total) + total) % total;
+            const curProd = showcaseList[safeIdx] || products[0];
+            if (!curProd) return null;
+            const curVar = getActiveVariant(curProd);
+            const curWish = wishlist.includes(curProd.id);
+            const curGender = curProd.targetGender || inferTargetGender(curProd.cat, curProd.title, 0);
 
-            {/* 3-Frame Animated Editorial Brand Showcase (Zara / Nike Look) */}
-            {(() => {
-              const slides = [
-                {
-                  eyebrow: '01 · KANPUR FULL-GRAIN',
-                  title: 'Small Details. Big Presence.',
-                  sub: 'Handcrafted Bifold Wallets & Cardholders',
-                  cat: 'Wallets',
-                  img: 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=900&q=85'
-                },
-                {
-                  eyebrow: '02 · ATELIER CARRY',
-                  title: 'Structured Everyday Totes.',
-                  sub: 'Supple Leather Handbags & Backpacks',
-                  cat: 'Handbags',
-                  img: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85'
-                },
-                {
-                  eyebrow: '03 · SOLID BRASS CRAFT',
-                  title: 'Signature Belts & Timepieces.',
-                  sub: 'Timeless Kanpur Leathercraftsmanship',
-                  cat: "Men's Belts",
-                  img: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=900&q=85'
-                }
-              ];
-              const s = slides[mobileBrandSlide % 3];
-              return (
-                <div className="px-3 py-3">
+            const stepShowcase = (delta) => {
+              setMobileShowcaseIndex(prev => ((prev + delta) % total + total) % total);
+            };
+
+            return (
+              <section
+                className="sm:hidden relative w-full h-[calc(100dvh-50px)] min-h-[560px] overflow-hidden bg-[#F4EFE6] select-none"
+                onTouchStart={e => {
+                  const t = e.touches?.[0];
+                  if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
+                }}
+                onTouchEnd={e => {
+                  const t = e.changedTouches?.[0];
+                  if (!t) return;
+                  const dx = t.clientX - mobileTouchStartRef.current.x;
+                  const dy = t.clientY - mobileTouchStartRef.current.y;
+                  if (Math.abs(dy) > 40 && Math.abs(dy) >= Math.abs(dx)) {
+                    stepShowcase(dy < 0 ? 1 : -1);
+                  } else if (Math.abs(dx) > 45) {
+                    stepShowcase(dx < 0 ? 1 : -1);
+                  }
+                }}
+              >
+                {/* Premium Floating Audience Slider (All · Men · Women · Kids) */}
+                <div className="absolute top-3 left-3 right-3 z-30 flex items-center justify-center">
+                  <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-white/88 backdrop-blur-xl border border-brass/25 shadow-lg">
+                    {[
+                      { key: 'All', label: 'All' },
+                      { key: 'Men', label: 'Men' },
+                      { key: 'Women', label: 'Women' },
+                      { key: 'Kids', label: 'Kids' }
+                    ].map(tab => {
+                      const active = selectedGender === tab.key;
+                      return (
+                        <button
+                          key={`mob3d-g-${tab.key}`}
+                          type="button"
+                          onClick={() => {
+                            setSelectedGender(tab.key);
+                            setMobileShowcaseIndex(0);
+                            setCurrentPage(1);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold tracking-wide transition-all duration-300 cursor-pointer ${
+                            active
+                              ? 'bg-ink text-bone shadow-sm scale-[1.03]'
+                              : 'text-ink/65 hover:text-ink'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Full-Screen 3D Product Visual Stage */}
+                <div
+                  key={`${curProd.id}-${safeIdx}`}
+                  className="lux-3d-stage animate-lux-3d-in relative w-full h-full flex flex-col justify-end"
+                >
+                  {/* Full-Bleed Animated 3D Product Image */}
                   <div
-                    onClick={() => {
-                      setOnlyWishlist(false);
-                      setSelectedCat(s.cat);
-                      setSearchQuery('');
-                      setCurrentPage(1);
-                      setTimeout(() => {
-                        searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }, 60);
-                    }}
-                    className="relative h-[265px] rounded-2xl overflow-hidden shadow-md border border-brass/25 cursor-pointer group"
+                    onClick={() => openProduct(curProd.id)}
+                    className="absolute inset-0 overflow-hidden cursor-pointer"
                   >
                     <img
-                      key={s.cat}
-                      src={s.img}
-                      alt={s.title}
-                      className="absolute inset-0 w-full h-full object-cover transition-all duration-700 scale-105"
+                      src={imgUrl(curVar)}
+                      alt={curProd.title}
+                      onError={e => { e.currentTarget.src = FB; }}
+                      className="w-full h-full object-cover animate-ken-burns"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-                    <div className="relative z-10 h-full flex flex-col justify-end p-4 text-white">
-                      <span className="text-[9px] font-bold tracking-[0.22em] uppercase text-gold">
-                        {s.eyebrow}
-                      </span>
-                      <h1 className="serif text-2xl font-medium leading-tight mt-0.5">
-                        {s.title}
-                      </h1>
-                      <p className="text-[11px] text-white/80 mt-0.5">{s.sub}</p>
-                      <div className="flex items-center justify-between mt-3">
-                        <span className="px-4 py-1.5 rounded-full bg-white text-ink text-[11px] font-bold tracking-wide">
-                          Shop {s.cat} →
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#1A1816]/85 via-[#1A1816]/20 to-black/25 pointer-events-none" />
+                  </div>
+
+                  {/* Top-Right Wishlist & Slide Counter */}
+                  <div className="absolute top-16 right-3 z-20 flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(curProd.id)}
+                      aria-label="Wishlist"
+                      className={`w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
+                        curWish
+                          ? 'bg-rose-500 border-rose-400 text-white'
+                          : 'bg-white/85 border-white/60 text-ink'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${curWish ? 'fill-white' : ''}`} />
+                    </button>
+                    <span className="px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white font-mono text-[10px] font-bold border border-white/20">
+                      {String(safeIdx + 1).padStart(2, '0')}/{String(total).padStart(2, '0')}
+                    </span>
+                  </div>
+
+                  {/* Right-Side 3D Step Controls (Prev / Next Product) */}
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => stepShowcase(-1)}
+                      aria-label="Previous product"
+                      className="w-9 h-9 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-lg active:scale-90 transition cursor-pointer text-sm font-bold"
+                    >
+                      ↑
+                    </button>
+                    <div className="flex flex-col gap-1 py-1">
+                      {showcaseList.slice(0, 6).map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          aria-label={`Product ${idx + 1}`}
+                          onClick={() => setMobileShowcaseIndex(idx)}
+                          className={`w-1.5 rounded-full transition-all cursor-pointer ${
+                            safeIdx % 6 === idx ? 'h-5 bg-white shadow-sm' : 'h-1.5 bg-white/45'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => stepShowcase(1)}
+                      aria-label="Next product"
+                      className="w-9 h-9 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-lg active:scale-90 transition cursor-pointer text-sm font-bold"
+                    >
+                      ↓
+                    </button>
+                  </div>
+
+                  {/* Bottom Floating 3D Atelier Product Sheet */}
+                  <div className="relative z-20 px-3 pb-16 pt-2">
+                    <div className="animate-lux-3d-float rounded-3xl bg-white/92 backdrop-blur-xl border border-brass/30 p-4 shadow-2xl space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brass truncate">
+                          {curGender} · {curProd.cat} · Kanpur Atelier
                         </span>
-                        <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                          {[0, 1, 2].map(idx => (
+                        <span className="px-2 py-0.5 rounded-full bg-bone text-ink text-[10px] font-bold border border-brass/25 shrink-0">
+                          -{curVar.d}%
+                        </span>
+                      </div>
+
+                      <div className="flex items-end justify-between gap-2">
+                        <div className="min-w-0">
+                          <h2 className="serif text-lg font-bold text-ink leading-snug truncate">
+                            {curProd.title}
+                          </h2>
+                          <p className="text-[11px] text-ink/65 truncate">{curProd.design} · {curVar.color}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="font-mono text-lg font-black text-ink block leading-none">{inr(curVar.price)}</span>
+                          <span className="font-mono text-[10px] text-ink/45 line-through">{inr(curVar.mrp)}</span>
+                        </div>
+                      </div>
+
+                      {/* Interactive Color Swatches */}
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5">
+                          {(curProd.v || []).map(vv => (
                             <button
-                              key={idx}
+                              key={vv.id}
                               type="button"
-                              aria-label={`Slide ${idx + 1}`}
-                              onClick={() => setMobileBrandSlide(idx)}
-                              className={`h-1 rounded-full transition-all cursor-pointer ${
-                                mobileBrandSlide === idx ? 'w-5 bg-white' : 'w-2 bg-white/40'
+                              onClick={() => setActiveVariants(prev => ({ ...prev, [curProd.id]: vv.id }))}
+                              title={vv.color}
+                              aria-label={vv.color}
+                              className={`w-5 h-5 rounded-full border-2 transition cursor-pointer ${
+                                curVar.id === vv.id ? 'border-ink scale-110 shadow-sm' : 'border-white/80 opacity-75'
                               }`}
+                              style={{ background: vv.hex }}
                             />
                           ))}
                         </div>
+                        <span className="text-[10px] text-ink/50 font-medium">Swipe ↑↓ or tap to explore</span>
+                      </div>
+
+                      {/* Primary Actions: Explore ONLY this Section OR Open Piece */}
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnlyWishlist(false);
+                            setSearchQuery('');
+                            setSelectedCat(curProd.cat);
+                            setMobileSectionFocused(true);
+                            setCurrentPage(1);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="py-2.5 px-3 rounded-xl bg-ink text-bone hover:bg-brass text-xs font-bold transition shadow-md flex items-center justify-center gap-1 cursor-pointer active:scale-95 truncate"
+                        >
+                          <span className="truncate">Explore {curProd.cat} →</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openProduct(curProd.id)}
+                          className="py-2.5 px-3 rounded-xl border border-brass/40 bg-bone hover:bg-white text-ink text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+                        >
+                          <span>View Piece</span>
+                        </button>
                       </div>
                     </div>
                   </div>
                 </div>
-              );
-            })()}
-          </div>
+              </section>
+            );
+          })()}
 
           {/* Desktop Running Ticker Marquee & Editorial Hero (Hidden on Mobile for Clean Zara/Nike Feel) */}
           <div className="hidden sm:block bg-gradient-to-b from-[#FBF9F5] via-[#F4EFE6] to-[#FAF8F5] text-ink border-b border-brass/20">
@@ -6353,8 +6469,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT & AURA CLUB */}
-          <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5">
+          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT & AURA CLUB (Desktop always, Mobile when browsing sections) */}
+          <div className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5`}>
             <div className="grid grid-cols-2 gap-2 sm:gap-4">
               
               {/* Card 1: The Private Vault & AI Stylist */}
@@ -6471,11 +6587,11 @@ export default function App() {
             </div>
           </div>
 
-          {/* Personalized "Suggested for You" Section (First on Home Page before Full Catalog) */}
+          {/* Personalized "Suggested for You" Section (First on Desktop Home; hidden on Mobile 3D Showcase) */}
           {!onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && recommendedProducts.length > 0 && (
             <section
               id="suggested-for-you-section"
-              className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-2"
+              className={`${mobileSectionFocused ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-2`}
             >
               <div className="rounded-2xl bg-gradient-to-br from-white via-bone/60 to-brass/10 border border-brass/30 p-3.5 sm:p-5 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-brass/20">
@@ -6563,12 +6679,67 @@ export default function App() {
             </section>
           )}
 
-          {/* Product Grid Header & Controls */}
+          {/* Product Grid Header & Controls (On Mobile: Focused Section View with Internal Section Switcher) */}
           <section
             id="search-results-section"
             ref={searchResultsRef}
-            className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 scroll-mt-32 sm:scroll-mt-24"
+            className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden sm:block'} w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 scroll-mt-32 sm:scroll-mt-24`}
           >
+            {/* Mobile-Only Internal Section Switcher (When landed in a focused section, lets user jump to any other section seamlessly) */}
+            <div className="sm:hidden mb-3 pb-3 border-b border-brass/20 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSectionFocused(false);
+                    setSelectedCat('All Categories');
+                    setOnlyWishlist(false);
+                    setSearchQuery('');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-ink text-bone text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                >
+                  <span>← 3D Showcase</span>
+                </button>
+                <div className="flex items-center gap-1">
+                  {['All', 'Men', 'Women', 'Kids'].map(g => (
+                    <button
+                      key={`mob-sec-g-${g}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedGender(g);
+                        setCurrentPage(1);
+                      }}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
+                        selectedGender === g ? 'bg-brass text-white' : 'bg-white border border-brass/25 text-ink/75'
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto ns pb-0.5">
+                {['All Categories', ...categories.map(c => c.name)].map(c => (
+                  <button
+                    key={`mob-sec-c-${c}`}
+                    type="button"
+                    onClick={() => {
+                      setOnlyWishlist(false);
+                      setSelectedCat(c);
+                      setCurrentPage(1);
+                    }}
+                    className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                      selectedCat === c
+                        ? 'bg-ink text-bone font-bold'
+                        : 'bg-white border border-brass/25 text-ink/80'
+                    }`}
+                  >
+                    {c === 'All Categories' ? 'All Sections' : c}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-ink/10">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
