@@ -852,6 +852,15 @@ export default function App() {
   // Storefront Filtering & Smart Search
   const [selectedCat, setSelectedCat] = useState('All Categories');
   const [selectedGender, setSelectedGender] = useState('All'); // 'All' | 'Men' | 'Women' | 'Kids'
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileBrandSlide, setMobileBrandSlide] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setMobileBrandSlide(prev => (prev + 1) % 3);
+    }, 3600);
+    return () => clearInterval(t);
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [activeSuggestIndex, setActiveSuggestIndex] = useState(-1);
@@ -5152,11 +5161,12 @@ export default function App() {
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
           <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
-            {/* Brand Logo & Stylish Home Button */}
+            {/* Brand Logo & Desktop Home Button */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 onClick={() => {
                   setSelectedCat('All Categories');
+                  setSelectedGender('All');
                   setSearchQuery('');
                   setOnlyWishlist(false);
                   setView('store');
@@ -5182,7 +5192,7 @@ export default function App() {
                   setView('store');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-2 sm:px-2.5 py-1 rounded-full bg-bone hover:bg-brass hover:text-white text-ink border border-brass/35 text-xs font-bold transition flex items-center gap-1 shadow-2xs shrink-0 cursor-pointer active:scale-95"
+                className="hidden sm:flex px-2.5 py-1 rounded-full bg-bone hover:bg-brass hover:text-white text-ink border border-brass/35 text-xs font-bold transition items-center gap-1 shadow-2xs shrink-0 cursor-pointer active:scale-95"
                 title="Go to Home"
               >
                 <svg className="w-3.5 h-3.5 text-brass" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -5192,16 +5202,26 @@ export default function App() {
               </button>
             </div>
 
-            {/* Mobile Clean Header Controls: Only Sign In/Register (when signed out) or Bag (when signed in) + 3-Dots Menu */}
-            <div className="sm:hidden flex items-center justify-end gap-2 ml-auto shrink-0">
+            {/* Mobile Clean Personal-Brand Header Controls: Search Icon + Sign In (or Bag) + 3-Dots */}
+            <div className="sm:hidden flex items-center justify-end gap-1.5 ml-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(prev => !prev)}
+                aria-label="Toggle Search"
+                className={`w-8 h-8 rounded-full border flex items-center justify-center transition cursor-pointer ${
+                  mobileSearchOpen ? 'bg-ink text-bone border-ink' : 'border-brass/30 bg-bone/70 text-ink'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+
               {!currentUser ? (
                 <button
                   type="button"
                   onClick={() => setAuthModal('login')}
-                  className="px-3 py-1.5 rounded-full bg-ink text-bone hover:bg-brass text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs active:scale-95 transition"
+                  className="px-3 py-1.5 rounded-full bg-ink text-bone text-[11px] font-semibold tracking-wide flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
                 >
-                  <User className="w-3 h-3 text-gold shrink-0" />
-                  <span>Sign in / Register</span>
+                  <span>Sign in</span>
                 </button>
               ) : (
                 <button
@@ -5210,11 +5230,11 @@ export default function App() {
                     setView('cart');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="px-2.5 py-1.5 rounded-full border border-brass/35 bg-bone text-ink text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  className="px-2.5 py-1.5 rounded-full border border-brass/30 bg-bone/70 text-ink text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
                   title="Shopping Bag"
                 >
                   <ShoppingBag className="w-3.5 h-3.5 text-brass" />
-                  <span>Bag ({cartSummary.count})</span>
+                  <span>{cartSummary.count}</span>
                 </button>
               )}
 
@@ -5408,7 +5428,7 @@ export default function App() {
                 }
                 executeSearch(searchQuery);
               }}
-              className="relative w-full sm:w-auto sm:flex-1 sm:max-w-md mt-0.5 sm:mt-0 z-40"
+              className={`${mobileSearchOpen ? 'block' : 'hidden sm:block'} relative w-full sm:w-auto sm:flex-1 sm:max-w-md mt-1 sm:mt-0 z-40`}
             >
               <div className="relative flex items-center w-full">
                 <input
@@ -5876,8 +5896,129 @@ export default function App() {
       {view === 'store' && (
         <main className="flex-1 w-full max-w-full overflow-x-hidden">
           
-          {/* Running Ticker Marquee with Coupons and Guarantees - Serene Light Champagne Theme */}
-          <div className="bg-gradient-to-b from-[#FBF9F5] via-[#F4EFE6] to-[#FAF8F5] text-ink border-b border-brass/20">
+          {/* Mobile-Only Whisper Bar + Nike/Zara Editorial Hero */}
+          <div className="sm:hidden bg-[#FAF8F5] text-ink border-b border-brass/15">
+            <div className="text-center py-1.5 px-3 text-[9px] tracking-[0.2em] uppercase text-ink/60 bg-[#F4EFE6] border-b border-brass/15 font-semibold">
+              Kanpur Leather Atelier · Complimentary Insured Shipping
+            </div>
+
+            {/* Zara/H&M Minimalist Underlined Audience Tabs */}
+            <div className="flex items-center justify-around px-3 border-b border-ink/10 bg-white/80">
+              {[
+                { key: 'All', label: 'All' },
+                { key: 'Men', label: 'Men' },
+                { key: 'Women', label: 'Women' },
+                { key: 'Kids', label: 'Kids' }
+              ].map(tab => {
+                const active = selectedGender === tab.key;
+                return (
+                  <button
+                    key={`mob-g-${tab.key}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGender(tab.key);
+                      setOnlyWishlist(false);
+                      setCurrentPage(1);
+                      if (tab.key !== 'All') {
+                        setTimeout(() => {
+                          searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 60);
+                      }
+                    }}
+                    className={`py-2.5 px-3 text-xs tracking-wider uppercase transition cursor-pointer border-b-2 ${
+                      active
+                        ? 'border-ink text-ink font-extrabold'
+                        : 'border-transparent text-ink/50 font-medium'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 3-Frame Animated Editorial Brand Showcase (Zara / Nike Look) */}
+            {(() => {
+              const slides = [
+                {
+                  eyebrow: '01 · KANPUR FULL-GRAIN',
+                  title: 'Small Details. Big Presence.',
+                  sub: 'Handcrafted Bifold Wallets & Cardholders',
+                  cat: 'Wallets',
+                  img: 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=900&q=85'
+                },
+                {
+                  eyebrow: '02 · ATELIER CARRY',
+                  title: 'Structured Everyday Totes.',
+                  sub: 'Supple Leather Handbags & Backpacks',
+                  cat: 'Handbags',
+                  img: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85'
+                },
+                {
+                  eyebrow: '03 · SOLID BRASS CRAFT',
+                  title: 'Signature Belts & Timepieces.',
+                  sub: 'Timeless Kanpur Leathercraftsmanship',
+                  cat: "Men's Belts",
+                  img: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=900&q=85'
+                }
+              ];
+              const s = slides[mobileBrandSlide % 3];
+              return (
+                <div className="px-3 py-3">
+                  <div
+                    onClick={() => {
+                      setOnlyWishlist(false);
+                      setSelectedCat(s.cat);
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                      setTimeout(() => {
+                        searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 60);
+                    }}
+                    className="relative h-[265px] rounded-2xl overflow-hidden shadow-md border border-brass/25 cursor-pointer group"
+                  >
+                    <img
+                      key={s.cat}
+                      src={s.img}
+                      alt={s.title}
+                      className="absolute inset-0 w-full h-full object-cover transition-all duration-700 scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                    <div className="relative z-10 h-full flex flex-col justify-end p-4 text-white">
+                      <span className="text-[9px] font-bold tracking-[0.22em] uppercase text-gold">
+                        {s.eyebrow}
+                      </span>
+                      <h1 className="serif text-2xl font-medium leading-tight mt-0.5">
+                        {s.title}
+                      </h1>
+                      <p className="text-[11px] text-white/80 mt-0.5">{s.sub}</p>
+                      <div className="flex items-center justify-between mt-3">
+                        <span className="px-4 py-1.5 rounded-full bg-white text-ink text-[11px] font-bold tracking-wide">
+                          Shop {s.cat} →
+                        </span>
+                        <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                          {[0, 1, 2].map(idx => (
+                            <button
+                              key={idx}
+                              type="button"
+                              aria-label={`Slide ${idx + 1}`}
+                              onClick={() => setMobileBrandSlide(idx)}
+                              className={`h-1 rounded-full transition-all cursor-pointer ${
+                                mobileBrandSlide === idx ? 'w-5 bg-white' : 'w-2 bg-white/40'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Desktop Running Ticker Marquee & Editorial Hero (Hidden on Mobile for Clean Zara/Nike Feel) */}
+          <div className="hidden sm:block bg-gradient-to-b from-[#FBF9F5] via-[#F4EFE6] to-[#FAF8F5] text-ink border-b border-brass/20">
             <div 
               className="mq bg-brass/10 border-b border-brass/20 py-1.5 transition-colors hover:bg-brass/15"
               title="Hover to pause · Mouse scroll or drag to slide · Click code to copy"
@@ -6734,7 +6875,7 @@ export default function App() {
                       {/* Product Image Box */}
                       <div
                         onClick={() => openProduct(p.id)}
-                        className="relative h-44 bg-ink cursor-pointer overflow-hidden"
+                        className="relative h-48 sm:h-44 bg-bone cursor-pointer overflow-hidden"
                       >
                         <div className={`w-full h-full transition duration-300 group-hover:scale-105 ${v.stock < 1 ? 'grayscale' : ''}`}>
                           <img
@@ -6753,25 +6894,25 @@ export default function App() {
                         )}
 
                         {/* Active Color Stripe */}
-                        <div className="absolute bottom-0 inset-x-0 h-1" style={{ background: v.hex }}></div>
+                        <div className="absolute bottom-0 inset-x-0 h-0.5 sm:h-1" style={{ background: v.hex }}></div>
 
-                        {/* Badges Left */}
-                        <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
-                          <span className="px-2 py-0.5 rounded bg-brass text-ink text-[10px] font-bold shadow">
-                            {v.d}% OFF
+                        {/* Badges Left (Minimal on mobile, full on desktop) */}
+                        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-1.5 pointer-events-none">
+                          <span className="px-1.5 sm:px-2 py-0.5 rounded-full sm:rounded bg-white/90 sm:bg-brass text-ink text-[9px] sm:text-[10px] font-bold shadow-xs">
+                            -{v.d}%
                           </span>
                           {p.coupon && (
-                            <span className="px-2 py-0.5 rounded bg-ink/85 text-gold text-[10px] font-semibold">
+                            <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-ink/85 text-gold text-[10px] font-semibold">
                               Coupon Eligible
                             </span>
                           )}
                         </div>
 
                         {/* Actions Right */}
-                        <div className="absolute top-3 right-3 flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
+                        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
                           <button
                             onClick={() => toggleWishlist(p.id)}
-                            className={`w-7 h-7 rounded-full bg-ink/80 backdrop-blur-xs text-bone flex items-center justify-center transition hover:scale-110 cursor-pointer ${isWish ? '!text-gold' : ''}`}
+                            className={`w-7 h-7 rounded-full bg-white/90 sm:bg-ink/80 backdrop-blur-xs text-ink sm:text-bone flex items-center justify-center transition hover:scale-110 cursor-pointer shadow-xs ${isWish ? '!text-rose-600 sm:!text-gold' : ''}`}
                             aria-label="Wishlist"
                           >
                             <Heart className={`w-3.5 h-3.5 ${isWish ? 'fill-gold text-gold' : ''}`} />
@@ -12779,7 +12920,7 @@ export default function App() {
       {view !== 'admin' && (
         <>
           {!chatbotOpen && !chatbotHidden && (
-            <div className="fixed bottom-16 left-3 sm:bottom-8 sm:left-5 z-40 flex items-center">
+            <div className="fixed bottom-4 left-3 sm:bottom-8 sm:left-5 z-40 flex items-center">
               <button
                 type="button"
                 onClick={() => setChatbotOpen(true)}
@@ -12811,7 +12952,7 @@ export default function App() {
                 setChatbotOpen(true);
               }}
               title="Bring back ORAYVE AI Concierge"
-              className="fixed bottom-16 left-0 sm:bottom-8 z-40 pl-2 pr-2.5 py-2 rounded-r-xl bg-ink/90 text-gold border border-l-0 border-brass/50 shadow-lg hover:bg-ink text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition"
+              className="fixed bottom-4 left-0 sm:bottom-8 z-40 pl-2 pr-2.5 py-2 rounded-r-xl bg-ink/90 text-gold border border-l-0 border-brass/50 shadow-lg hover:bg-ink text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>AI</span>
