@@ -5955,22 +5955,13 @@ export default function App() {
             return (
               <section
                 className="sm:hidden relative w-full h-[calc(100dvh-50px)] min-h-[560px] overflow-hidden bg-[#F4EFE6] select-none"
-                onTouchStart={e => {
-                  const t = e.touches?.[0];
-                  if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
-                }}
-                onTouchEnd={e => {
-                  const t = e.changedTouches?.[0];
-                  if (!t) return;
-                  const dx = t.clientX - mobileTouchStartRef.current.x;
-                  const dy = t.clientY - mobileTouchStartRef.current.y;
-                  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                    stepShowcase(dx < 0 ? 1 : -1);
-                  }
-                }}
               >
                 {/* Premium Floating Audience Slider (All · Men · Women · Kids) + Transparent Gender Categories Palette */}
-                <div className="absolute top-3 left-3 right-3 z-30 flex flex-col items-center gap-2">
+                <div
+                  onTouchStart={e => e.stopPropagation()}
+                  onTouchEnd={e => e.stopPropagation()}
+                  className="absolute top-3 left-3 right-3 z-30 flex flex-col items-center gap-2"
+                >
                   <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-white/88 backdrop-blur-xl border border-brass/25 shadow-lg">
                     {[
                       { key: 'All', label: 'All' },
@@ -6054,9 +6045,22 @@ export default function App() {
                   <span className="serif text-3xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">ORAYVE</span>
                 </div>
 
-                {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Auto RTL Slide · Click Opens All Products of That Type) */}
+                {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Auto RTL Slide · Swipe ONLY on Image · Click Opens All Products of That Type) */}
                 <div
                   key={`${curProd.id}-${safeIdx}`}
+                  onTouchStart={e => {
+                    const t = e.touches?.[0];
+                    if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
+                  }}
+                  onTouchEnd={e => {
+                    const t = e.changedTouches?.[0];
+                    if (!t) return;
+                    const dx = t.clientX - mobileTouchStartRef.current.x;
+                    const dy = t.clientY - mobileTouchStartRef.current.y;
+                    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                      stepShowcase(dx < 0 ? 1 : -1);
+                    }
+                  }}
                   onClick={() => {
                     setOnlyWishlist(false);
                     setSearchQuery('');
