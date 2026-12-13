@@ -116,7 +116,8 @@ const CAT_DATA = [
   ['Ties', '62151000', 'TIE', 799, 'Silk Tie', ['Classic 8cm', 'Slim 6cm', 'Knitted', 'Jacquard Paisley'], 'F', '1589756823695-278bc923f962 1598033129183-c4f50c736f10 1507679799987-c73779587ccf'],
   ['Socks', '61159500', 'SCK', 399, 'Socks', ['Ribbed Dress', 'No-Show', 'Argyle', 'Cushioned'], 'F', '1586350977771-b3b0abd50c82 1582966772680-860e372bb558'],
   ['Ladies Wrist Watches', '91021100', 'LWT', 2899, 'Ladies Watch', ['Petite Mesh', 'Rectangular Tank', 'Bangle Dress', 'Minimalist Leather'], 'G', '1524805444758-089113d48a6d 1508685096489-7aacd43bd3b1 1539874754764-5a96559165b0'],
-  ['Gents Wrist Watches', '91021100', 'GWT', 3499, 'Gents Watch', ['Chronograph', 'Automatic Diver', 'Dress Leather', 'Field Mechanical'], 'F', '1523275335684-37898b6baf30 1522312346375-d1a52e2b99b3 1614164185128-e4ec99c436d7 1587836374828-4dbafa94cf0e']
+  ['Gents Wrist Watches', '91021100', 'GWT', 3499, 'Gents Watch', ['Chronograph', 'Automatic Diver', 'Dress Leather', 'Field Mechanical'], 'F', '1523275335684-37898b6baf30 1522312346375-d1a52e2b99b3 1614164185128-e4ec99c436d7 1587836374828-4dbafa94cf0e'],
+  ['Kids Collection', '42029200', 'KID', 799, 'Junior Essential', ['Junior Backpack', 'Mini Classic Watch', 'Heritage Kids Sneaker', 'Combed Cotton Pack'], 'F', '1519238263530-99bdd11df2ea 1503919545889-aef636e10ad4 1514090458221-65bb69cf63e6 1542291026-7eec264c27ff']
 ];
 
 export const COUNTRY_CODES = [
@@ -609,7 +610,7 @@ function CustomSelect({
 function imgUrl(v) {
   if (!v || !v.photo) return FB;
   if (/^(http|data:)/.test(v.photo)) return v.photo;
-  return 'https://images.unsplash.com/photo-' + v.photo + '?auto=format&fit=crop&w=600&q=80';
+  return 'https://images.unsplash.com/photo-' + v.photo + '?auto=format&fit=crop&w=1600&q=90';
 }
 
 function calcEta(days) {
@@ -857,6 +858,7 @@ export default function App() {
   const [mobileShowcaseIndex, setMobileShowcaseIndex] = useState(0);
   const [mobileSectionFocused, setMobileSectionFocused] = useState(false);
   const mobileTouchStartRef = useRef({ x: 0, y: 0 });
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -5211,7 +5213,15 @@ export default function App() {
             <div className="sm:hidden flex items-center justify-end gap-1.5 ml-auto shrink-0">
               <button
                 type="button"
-                onClick={() => setMobileSearchOpen(prev => !prev)}
+                onClick={() => {
+                  const next = !mobileSearchOpen;
+                  setMobileSearchOpen(next);
+                  if (next) {
+                    if (searchInputRef.current) searchInputRef.current.focus();
+                    requestAnimationFrame(() => searchInputRef.current?.focus());
+                    setTimeout(() => searchInputRef.current?.focus(), 60);
+                  }
+                }}
                 aria-label="Toggle Search"
                 className={`w-8 h-8 rounded-full border flex items-center justify-center transition cursor-pointer ${
                   mobileSearchOpen ? 'bg-ink text-bone border-ink' : 'border-brass/30 bg-bone/70 text-ink'
@@ -5433,11 +5443,12 @@ export default function App() {
                 }
                 executeSearch(searchQuery);
               }}
-              className={`${mobileSearchOpen ? 'block' : 'hidden sm:block'} relative w-full sm:w-auto sm:flex-1 sm:max-w-md mt-1 sm:mt-0 z-40`}
+              className={`${mobileSearchOpen ? 'h-auto opacity-100 mt-1 overflow-visible pointer-events-auto' : 'h-0 opacity-0 overflow-hidden pointer-events-none sm:h-auto sm:opacity-100 sm:overflow-visible sm:pointer-events-auto sm:mt-0'} relative w-full sm:w-auto sm:flex-1 sm:max-w-md z-40 transition-all duration-150`}
             >
               <div className="relative flex items-center w-full">
                 <input
                   id="q"
+                  ref={searchInputRef}
                   type="text"
                   autoComplete="off"
                   value={searchQuery}
@@ -6064,22 +6075,13 @@ export default function App() {
                         <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brass truncate">
                           {curGender} · {curProd.cat} · Kanpur Atelier
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-bone text-ink text-[10px] font-bold border border-brass/25 shrink-0">
-                          -{curVar.d}%
-                        </span>
                       </div>
 
-                      <div className="flex items-end justify-between gap-2">
-                        <div className="min-w-0">
-                          <h2 className="serif text-lg font-bold text-ink leading-snug truncate">
-                            {curProd.title}
-                          </h2>
-                          <p className="text-[11px] text-ink/65 truncate">{curProd.design} · {curVar.color}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span className="font-mono text-lg font-black text-ink block leading-none">{inr(curVar.price)}</span>
-                          <span className="font-mono text-[10px] text-ink/45 line-through">{inr(curVar.mrp)}</span>
-                        </div>
+                      <div className="min-w-0">
+                        <h2 className="serif text-lg font-bold text-ink leading-snug truncate">
+                          {curProd.title}
+                        </h2>
+                        <p className="text-[11px] text-ink/65 truncate">{curProd.design} · {curVar.color}</p>
                       </div>
 
                       {/* Interactive Color Swatches */}
@@ -6099,7 +6101,7 @@ export default function App() {
                             />
                           ))}
                         </div>
-                        <span className="text-[10px] text-ink/50 font-medium">Swipe ↑↓ or tap to explore</span>
+                        <span className="text-[10px] text-ink/50 font-medium">Scroll ↓ or swipe for more</span>
                       </div>
 
                       {/* Primary Actions: Explore ONLY this Section OR Open Piece */}
@@ -6130,6 +6132,114 @@ export default function App() {
                   </div>
                 </div>
               </section>
+            );
+          })()}
+
+          {/* MOBILE-ONLY DIRECTIONAL 3D SCROLL-REVEAL FEED (From Right, Left, Top, Bottom · No Price Bar on Image) */}
+          {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
+            const genderPool = products.filter(p => {
+              const g = p.targetGender || inferTargetGender(p.cat, p.title, 0);
+              return selectedGender === 'All' || g === selectedGender || g === 'Unisex';
+            });
+            const seenCats = new Set();
+            const feedList = [];
+            for (const p of genderPool) {
+              if (!seenCats.has(p.cat)) {
+                seenCats.add(p.cat);
+                feedList.push(p);
+              }
+            }
+            const extraCards = feedList.slice(1, 9);
+            const animClasses = ['lux-enter-right', 'lux-enter-left', 'lux-enter-top', 'lux-enter-bottom'];
+
+            return (
+              <div className="sm:hidden px-3 py-5 space-y-6 bg-[#FAF8F5]">
+                <div className="text-center space-y-1">
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-brass">
+                    Kanpur Atelier Curations
+                  </span>
+                  <h3 className="serif text-xl font-bold text-ink">
+                    {selectedGender === 'All' ? 'Signature Collections' : selectedGender === 'Kids' ? 'Kids Collection' : `${selectedGender}'s Collection`}
+                  </h3>
+                </div>
+
+                {extraCards.map((fp, idx) => {
+                  const fv = getActiveVariant(fp);
+                  const fWish = wishlist.includes(fp.id);
+                  const fGender = fp.targetGender || inferTargetGender(fp.cat, fp.title, idx);
+                  const animCls = animClasses[idx % animClasses.length];
+                  return (
+                    <div
+                      key={`mob-feed-${fp.id}`}
+                      className={`lux-3d-stage ${animCls} rounded-3xl overflow-hidden bg-white border border-brass/25 shadow-xl`}
+                    >
+                      {/* Pure 4K Editorial Image (No Price Bar or Discount Clutter on Top of Image) */}
+                      <div
+                        onClick={() => openProduct(fp.id)}
+                        className="relative h-[380px] overflow-hidden bg-bone cursor-pointer"
+                      >
+                        <img
+                          src={imgUrl(fv)}
+                          alt={fp.title}
+                          loading="lazy"
+                          onError={e => { e.currentTarget.src = FB; }}
+                          className="w-full h-full object-cover animate-ken-burns"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent pointer-events-none" />
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); toggleWishlist(fp.id); }}
+                          aria-label="Wishlist"
+                          className={`absolute top-3 right-3 w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center shadow-md cursor-pointer ${
+                            fWish ? 'bg-rose-500 border-rose-400 text-white' : 'bg-white/85 border-white/60 text-ink'
+                          }`}
+                        >
+                          <Heart className={`w-4 h-4 ${fWish ? 'fill-white' : ''}`} />
+                        </button>
+                        <div className="absolute bottom-4 left-4 right-4 text-white">
+                          <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-gold block">
+                            {fGender} · {fp.cat}
+                          </span>
+                          <h4 className="serif text-xl font-bold leading-snug mt-0.5">{fp.title}</h4>
+                          <p className="text-[11px] text-white/80 mt-0.5">{fp.design} · {fv.color}</p>
+                        </div>
+                      </div>
+
+                      {/* Clean Action Bar Below Image */}
+                      <div className="p-3.5 bg-[#FAF8F5] flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {(fp.v || []).map(vv => (
+                            <button
+                              key={vv.id}
+                              type="button"
+                              onClick={() => setActiveVariants(prev => ({ ...prev, [fp.id]: vv.id }))}
+                              title={vv.color}
+                              className={`w-4 h-4 rounded-full border-2 cursor-pointer ${
+                                fv.id === vv.id ? 'border-ink scale-110' : 'border-white opacity-70'
+                              }`}
+                              style={{ background: vv.hex }}
+                            />
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnlyWishlist(false);
+                            setSearchQuery('');
+                            setSelectedCat(fp.cat);
+                            setMobileSectionFocused(true);
+                            setCurrentPage(1);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="px-4 py-2 rounded-full bg-ink text-bone text-xs font-bold hover:bg-brass transition cursor-pointer active:scale-95"
+                        >
+                          Explore {fp.cat} →
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             );
           })()}
 
@@ -13300,17 +13410,18 @@ export default function App() {
             </div>
 
             <div>
-              <p className="font-bold uppercase tracking-wider text-gold mb-3">Shop</p>
+              <p className="font-bold uppercase tracking-wider text-brass mb-3">Shop</p>
               <div className="space-y-2">
                 {categories.slice(0, 6).map(c => (
                   <button
                     key={c.name}
                     onClick={() => {
                       setSelectedCat(c.name);
+                      setMobileSectionFocused(true);
                       setView('store');
                       window.scrollTo({ top: 0, behavior: 'instant' });
                     }}
-                    className="block text-left text-bone/75 hover:text-gold transition cursor-pointer"
+                    className="block text-left text-ink/75 hover:text-brass transition cursor-pointer"
                   >
                     {c.name}
                   </button>
@@ -13318,10 +13429,11 @@ export default function App() {
                 <button
                   onClick={() => {
                     setSelectedCat('All Categories');
+                    setMobileSectionFocused(true);
                     setView('store');
                     window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
-                  className="block text-left text-gold font-semibold cursor-pointer"
+                  className="block text-left text-brass font-semibold cursor-pointer"
                 >
                   View all →
                 </button>
@@ -13329,9 +13441,9 @@ export default function App() {
             </div>
 
             <div>
-              <p className="font-bold uppercase tracking-wider text-gold mb-3">Customer care</p>
+              <p className="font-bold uppercase tracking-wider text-brass mb-3">Customer care</p>
               <div className="space-y-2">
-                <button onClick={() => setView('orders')} className="block text-left text-bone/75 hover:text-gold">
+                <button onClick={() => setView('orders')} className="block text-left text-ink/75 hover:text-brass cursor-pointer">
                   My orders
                 </button>
                 <button
@@ -13344,21 +13456,21 @@ export default function App() {
                       searchResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }, 60);
                   }}
-                  className="block text-left text-bone/75 hover:text-gold"
+                  className="block text-left text-ink/75 hover:text-brass cursor-pointer"
                 >
                   Wishlist
                 </button>
                 <button
                   onClick={() => setShowFeedbackModal(true)}
-                  className="flex items-center gap-1.5 text-left text-gold font-semibold hover:underline cursor-pointer"
+                  className="flex items-center gap-1.5 text-left text-brass font-semibold hover:underline cursor-pointer"
                 >
-                  <AuraMark className="w-3 h-3 text-gold" /> <span>Rate Website &amp; Feedback</span>
+                  <AuraMark className="w-3 h-3 text-brass" /> <span>Rate Website &amp; Feedback</span>
                 </button>
                 {['shipping', 'returns', 'payments', 'faq', 'contact'].map(k => (
                   <button
                     key={k}
                     onClick={() => setInfoTopic(k)}
-                    className="block text-left text-bone/75 hover:text-gold"
+                    className="block text-left text-ink/75 hover:text-brass cursor-pointer"
                   >
                     {TOPICS.find(t => t[0] === k)?.[1]}
                   </button>
@@ -13367,29 +13479,29 @@ export default function App() {
             </div>
 
             <div>
-              <p className="font-bold uppercase tracking-wider text-gold mb-3">Company</p>
+              <p className="font-bold uppercase tracking-wider text-brass mb-3">Company</p>
               <div className="space-y-2">
                 {['about', 'privacy', 'terms'].map(k => (
                   <button
                     key={k}
                     onClick={() => setInfoTopic(k)}
-                    className="block text-left text-bone/75 hover:text-gold"
+                    className="block text-left text-ink/75 hover:text-brass cursor-pointer"
                   >
                     {TOPICS.find(t => t[0] === k)?.[1]}
                   </button>
                 ))}
                 <button
                   onClick={() => setShowFeedbackModal(true)}
-                  className="flex items-center gap-1.5 text-left text-gold font-semibold hover:underline cursor-pointer"
+                  className="flex items-center gap-1.5 text-left text-brass font-semibold hover:underline cursor-pointer"
                 >
-                  <AuraMark className="w-3 h-3 text-gold" /> <span>Atelier Guestbook</span>
+                  <AuraMark className="w-3 h-3 text-brass" /> <span>Atelier Guestbook</span>
                 </button>
                 <button
                   onClick={() => {
                     if (currentUser) setView('orders');
                     else setAuthModal('login');
                   }}
-                  className="block text-left text-bone/75 hover:text-gold"
+                  className="block text-left text-ink/75 hover:text-brass cursor-pointer"
                 >
                   {currentUser ? 'My account' : 'Sign in / Register'}
                 </button>
@@ -13399,22 +13511,22 @@ export default function App() {
 
           {/* ORAYVE LIVE FOOTFALL BEACON & GUESTBOOK FEEDBACK TRIGGER */}
           <div className="max-w-[1400px] mx-auto px-4 pb-6">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white/5 border border-brass/30 backdrop-blur-xs shadow-lg">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white/85 border border-brass/30 shadow-sm">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 sm:gap-3 text-xs">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold shadow-xs">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[11px] font-bold shadow-2xs">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                   </span>
                   <span>LIVE ATELIER COUNTER</span>
                 </div>
-                <span className="text-bone/85 text-xs sm:text-sm font-medium">
-                  <strong className="text-gold font-bold font-mono text-sm sm:text-base">{(visitorCount.total || 1).toLocaleString('en-IN')}</strong> Patrons &amp; Global Visitors
+                <span className="text-ink/80 text-xs sm:text-sm font-medium">
+                  <strong className="text-brass font-bold font-mono text-sm sm:text-base">{(visitorCount.total || 1).toLocaleString('en-IN')}</strong> Patrons &amp; Global Visitors
                 </span>
-                <AuraMark className="hidden sm:inline-block w-3 h-3 text-bone/30" />
-                <span className="text-emerald-300/90 text-xs sm:text-sm font-medium flex items-center gap-1.5 font-mono">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  <strong className="font-bold text-emerald-300">{visitorCount.live || 1}</strong> Currently Browsing Live
+                <AuraMark className="hidden sm:inline-block w-3 h-3 text-brass/40" />
+                <span className="text-emerald-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 font-mono">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <strong className="font-bold text-emerald-700">{visitorCount.live || 1}</strong> Currently Browsing Live
                 </span>
               </div>
 
@@ -13425,7 +13537,7 @@ export default function App() {
                   setShowFeedbackModal(true);
                   setFeedbackSuccess(false);
                 }}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-brass via-amber-500 to-gold text-ink text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass text-xs font-bold active:scale-95 transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <PenLine className="w-3.5 h-3.5" />
                 <span>Rate Website &amp; Share Feedback</span>
@@ -13433,11 +13545,11 @@ export default function App() {
             </div>
           </div>
 
-          <div className="border-t border-white/10 py-4 text-center text-[11px] text-bone/60">
+          <div className="border-t border-ink/10 py-4 text-center text-[11px] text-ink/60">
             © {new Date().getFullYear()} Orayve. All rights reserved. ·{' '}
             <button
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="hover:text-gold font-semibold"
+              className="hover:text-brass font-semibold cursor-pointer"
             >
               Back to top ↑
             </button>
@@ -15895,23 +16007,23 @@ export default function App() {
               </button>
             </div>
 
-            {/* Wallet Balance Hero Card */}
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-stone-900 via-neutral-900 to-amber-950/90 text-bone shadow-md border border-brass/40 relative overflow-hidden">
-              <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-36 h-36 bg-amber-500/10 rounded-full blur-xl pointer-events-none"></div>
+            {/* Wallet Balance Hero Card (Light Relaxing Champagne Theme) */}
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EADBC4] text-ink shadow-sm border border-brass/35 relative overflow-hidden">
+              <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-36 h-36 bg-amber-400/15 rounded-full blur-xl pointer-events-none"></div>
               <div className="flex justify-between items-start relative z-10">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-gold/80 font-bold">Total Available Points</p>
+                  <p className="text-[11px] uppercase tracking-wider text-brass font-bold">Total Available Points</p>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="serif text-3xl sm:text-4xl font-extrabold text-gold">
+                    <span className="serif text-3xl sm:text-4xl font-extrabold text-ink">
                       {walletPoints.toLocaleString('en-IN')}
                     </span>
-                    <span className="text-sm font-semibold text-bone/80">Aura Pts</span>
+                    <span className="text-sm font-semibold text-ink/75">Aura Pts</span>
                   </div>
-                  <p className="text-xs text-bone/70 mt-1">
-                    Passbook Value: <b className="text-bone">{inr(walletPoints)}</b> (Fixed 1 Pt = ₹1)
+                  <p className="text-xs text-ink/70 mt-1">
+                    Passbook Value: <b className="text-ink">{inr(walletPoints)}</b> (Fixed 1 Pt = ₹1)
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-gold/20 text-gold border border-gold/40 text-[10px] font-extrabold uppercase tracking-wider">
+                <span className="px-2.5 py-1 rounded-full bg-white text-brass border border-brass/35 text-[10px] font-extrabold uppercase tracking-wider shadow-2xs">
                   Instant Refund Active
                 </span>
               </div>
@@ -16602,24 +16714,24 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowAiStylist(false); }}
         >
-          <div className="bg-[#14121E] text-bone rounded-3xl max-w-3xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-gold/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
+          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-3xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
             {/* Header */}
-            <div className="flex items-start justify-between pb-4 border-b border-white/10">
+            <div className="flex items-start justify-between pb-4 border-b border-ink/10">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/40">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/15 text-brass text-[10px] font-black uppercase tracking-widest border border-brass/30">
                   <Sparkles className="w-3 h-3" /> The Orayve Concierge · AI Luxury Stylist
                 </div>
-                <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
+                <h2 className="serif text-xl sm:text-2xl font-bold text-ink">
                   Curated Ensemble Matching &amp; Trio Bundles
                 </h2>
-                <p className="text-xs text-bone/70 max-w-lg">
+                <p className="text-xs text-ink/70 max-w-lg">
                   Select your occasion or type your bespoke aesthetic. Our atelier AI pairs 3 complementary accessories across collections with an instant 15% Curated Look Privilege.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAiStylist(false)}
-                className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold transition shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -16627,7 +16739,7 @@ export default function App() {
 
             {/* Occasion Chips */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-gold uppercase tracking-wider block">
+              <label className="text-xs font-bold text-brass uppercase tracking-wider block">
                 1. Select Occasion or Aesthetic
               </label>
               <div className="flex flex-wrap gap-2">
@@ -16649,8 +16761,8 @@ export default function App() {
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                         stylistOccasion === occ.id
-                          ? 'bg-gold text-ink shadow-md font-extrabold'
-                          : 'bg-white/10 text-bone hover:bg-white/15 border border-white/10'
+                          ? 'bg-ink text-bone shadow-sm font-extrabold'
+                          : 'bg-white text-ink hover:bg-bone border border-brass/30'
                       }`}
                     >
                       <OccIcon className="w-3.5 h-3.5" />
@@ -16663,23 +16775,23 @@ export default function App() {
 
             {/* Prompt Input */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-bone/80 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-ink/75 uppercase tracking-wider block">
                 2. Bespoke Styling Notes or Outfit Palette (Optional)
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={stylistPrompt}
                   onChange={e => setStylistPrompt(e.target.value)}
                   placeholder="e.g., Midnight blue velvet tuxedo with champagne silk accents..."
-                  className="flex-1 bg-white/5 border border-white/20 rounded-xl px-4 py-2.5 text-xs text-bone placeholder-bone/40 focus:outline-none focus:border-gold"
+                  className="flex-1 min-w-0 bg-white border border-brass/35 rounded-xl px-4 py-2.5 text-xs text-ink placeholder-ink/40 focus:outline-none focus:border-brass"
                   onKeyDown={e => { if (e.key === 'Enter') fetchStylistRecommendation(stylistOccasion, stylistPrompt); }}
                 />
                 <button
                   type="button"
                   disabled={isStylistLoading}
                   onClick={() => fetchStylistRecommendation(stylistOccasion, stylistPrompt)}
-                  className="px-5 py-2.5 rounded-xl bg-gold text-ink font-bold text-xs uppercase tracking-wider hover:brightness-110 transition shrink-0 cursor-pointer flex items-center gap-1.5 shadow-md"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-ink text-bone font-bold text-xs uppercase tracking-wider hover:bg-brass transition shrink-0 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   {isStylistLoading ? 'Curating...' : <><Sparkles className="w-3.5 h-3.5" /> Curate Look</>}
                 </button>
@@ -16688,18 +16800,18 @@ export default function App() {
 
             {/* Curated Look Results */}
             {stylistBundle && (
-              <div className="bg-white/5 border border-gold/30 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="bg-white border border-brass/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
                 {/* Concierge Styling Note */}
-                <div className="p-3 rounded-xl bg-purple-950/40 border border-purple-500/30 text-xs text-purple-200 leading-relaxed italic flex items-start gap-2.5">
-                  <span className="text-base text-gold not-italic">“</span>
+                <div className="p-3 rounded-xl bg-bone/80 border border-brass/25 text-xs text-ink/85 leading-relaxed italic flex items-start gap-2.5">
+                  <span className="text-base text-brass not-italic">“</span>
                   <span>{stylistBundle.stylingNote}</span>
                 </div>
 
                 {/* 3 Accessory Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                   {stylistBundle.items.map((item, idx) => (
-                    <div key={idx} className="bg-[#181624] border border-white/10 rounded-xl p-2.5 sm:p-3 flex sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0 justify-between sm:space-y-2 shadow-sm">
-                      <div className="w-16 h-16 sm:w-full sm:aspect-square shrink-0 rounded-lg bg-neutral-900 overflow-hidden relative">
+                    <div key={idx} className="bg-[#FAF8F5] border border-brass/25 rounded-xl p-2.5 sm:p-3 flex sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0 justify-between sm:space-y-2 shadow-2xs">
+                      <div className="w-16 h-16 sm:w-full sm:aspect-square shrink-0 rounded-lg bg-bone overflow-hidden relative">
                         <img src={imgUrl(item)} alt={item.title} className="w-full h-full object-cover" />
                         <span className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 bg-ink/80 text-gold text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded backdrop-blur-xs">
                           {item.cat}
@@ -17227,67 +17339,67 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowVipModal(false); }}
         >
-          <div className="bg-gradient-to-b from-[#14121E] via-[#1D192B] to-[#120F1C] text-bone rounded-3xl max-w-xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border border-gold/50 my-auto animate-in zoom-in-95 duration-150 space-y-5 sm:space-y-6">
+          <div className="bg-gradient-to-b from-[#FAF8F5] via-[#F4EFE6] to-[#FFFFFF] text-ink rounded-3xl max-w-xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border border-brass/40 my-auto animate-in zoom-in-95 duration-150 space-y-5 sm:space-y-6">
             {/* Header */}
-            <div className="flex items-start justify-between pb-3 border-b border-white/10">
+            <div className="flex items-start justify-between pb-3 border-b border-ink/10">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-black uppercase tracking-widest border border-gold/40">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/15 text-brass text-[10px] font-black uppercase tracking-widest border border-brass/30">
                   <Crown className="w-3 h-3" /> Aura Prestige VIP Club
                 </div>
-                <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
+                <h2 className="serif text-xl sm:text-2xl font-bold text-ink">
                   Your Atelier Prestige Status
                 </h2>
-                <p className="text-xs text-bone/70">
+                <p className="text-xs text-ink/70">
                   Tiered privilege program based on your lifetime atelier patronage.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowVipModal(false)}
-                className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold transition shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Current Tier Badge & Spend Tracker */}
-            <div className="p-5 rounded-2xl bg-white/5 border border-gold/30 space-y-3">
+            <div className="p-5 rounded-2xl bg-white border border-brass/30 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-bone/50 uppercase tracking-wider block font-bold">Current Tier</span>
+                  <span className="text-[10px] text-ink/55 uppercase tracking-wider block font-bold">Current Tier</span>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-gold flex items-center">
-                      {vipData?.tier === 'OBSIDIAN' ? <Crown className="w-5 h-5" /> : vipData?.tier === 'GOLD' ? <Star className="w-5 h-5 fill-gold" /> : <AuraMark className="w-5 h-5" />}
+                    <span className="text-brass flex items-center">
+                      {vipData?.tier === 'OBSIDIAN' ? <Crown className="w-5 h-5" /> : vipData?.tier === 'GOLD' ? <Star className="w-5 h-5 fill-brass" /> : <AuraMark className="w-5 h-5" />}
                     </span>
-                    <b className="serif text-lg text-gold font-bold">
+                    <b className="serif text-lg text-ink font-bold">
                       {vipData?.tier ? `${vipData.tier} PATRON` : 'SILVER MEMBER'}
                     </b>
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-bone/50 uppercase tracking-wider block font-bold">Cashback Rate</span>
-                  <b className="text-emerald-400 text-sm font-extrabold">{vipData?.tierDiscountPct || 5}% Aura Points</b>
+                  <span className="text-[10px] text-ink/55 uppercase tracking-wider block font-bold">Cashback Rate</span>
+                  <b className="text-emerald-700 text-sm font-extrabold">{vipData?.tierDiscountPct || 5}% Aura Points</b>
                 </div>
               </div>
 
               {/* Progress Bar to Next Tier */}
               <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between text-xs text-bone/80">
+                <div className="flex justify-between text-xs text-ink/80">
                   <span>Lifetime Spend: <b>{inr(vipData?.lifetimeSpent || 0)}</b></span>
                   <span>Target: <b>{inr(vipData?.nextTierThreshold || 4000)}</b></span>
                 </div>
-                <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden border border-white/10">
+                <div className="h-2 w-full bg-bone rounded-full overflow-hidden border border-brass/25">
                   <div
-                    className="h-full bg-gradient-to-r from-brass via-gold to-purple-400 rounded-full transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-brass via-amber-500 to-gold rounded-full transition-all duration-500"
                     style={{ width: `${vipData?.progressPct || 25}%` }}
                   />
                 </div>
                 {vipData?.tier === 'OBSIDIAN' ? (
-                  <p className="text-[11px] text-purple-300 font-bold inline-flex items-center gap-1.5">
-                    <Crown className="w-3.5 h-3.5 text-purple-300" /> Maximum Tier Reached! You enjoy full unlimited Obsidian VIP privileges.
+                  <p className="text-[11px] text-brass font-bold inline-flex items-center gap-1.5">
+                    <Crown className="w-3.5 h-3.5 text-brass" /> Maximum Tier Reached! You enjoy full unlimited Obsidian VIP privileges.
                   </p>
                 ) : (
-                  <p className="text-[11px] text-gold/80 font-medium">
+                  <p className="text-[11px] text-brass font-medium">
                     Spend <b>{inr(vipData?.amountNeededForNext ?? 4000)}</b> more to unlock <b>{vipData?.nextTier || 'GOLD'} Tier</b> privileges!
                   </p>
                 )}
@@ -17296,7 +17408,7 @@ export default function App() {
 
             {/* Tier Perks Checklist */}
             <div className="space-y-2">
-              <span className="text-xs font-bold text-gold uppercase tracking-wider block">
+              <span className="text-xs font-bold text-brass uppercase tracking-wider block">
                 Your Active VIP Privileges
               </span>
               <div className="space-y-1.5">
@@ -17305,8 +17417,8 @@ export default function App() {
                   '₹500 Welcome Bonus Credits in Aura Wallet',
                   'Early access to seasonal sales (12 hours ahead)'
                 ]).map((perk, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-xs text-bone/90 p-2 rounded-xl bg-white/5 border border-white/5">
-                    <Check className="w-3.5 h-3.5 text-gold shrink-0" />
+                  <div key={idx} className="flex items-center gap-2.5 text-xs text-ink/85 p-2.5 rounded-xl bg-white border border-brass/25 shadow-2xs">
+                    <Check className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>{perk}</span>
                   </div>
                 ))}
@@ -17314,7 +17426,7 @@ export default function App() {
             </div>
 
             {/* Bottom Actions */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-2 border-t border-white/10">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-2 border-t border-ink/10">
               <button
                 type="button"
                 onClick={() => {
@@ -17344,24 +17456,24 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowVaultCollection(false); }}
         >
-          <div className="bg-[#0F0D17] text-bone rounded-3xl max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-purple-500/50 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
+          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
             {/* Header */}
-            <div className="flex items-start justify-between pb-4 border-b border-white/10">
+            <div className="flex items-start justify-between pb-4 border-b border-ink/10">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-black uppercase tracking-widest border border-purple-400/30">
-                  <VaultCrest className="w-3.5 h-3.5 text-purple-300" /> The Private Vault · Atelier Master Drops
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/15 text-brass text-[10px] font-black uppercase tracking-widest border border-brass/30">
+                  <VaultCrest className="w-3.5 h-3.5 text-brass" /> The Private Vault · Atelier Master Drops
                 </div>
-                <h2 className="serif text-xl sm:text-2xl font-bold text-bone">
+                <h2 className="serif text-xl sm:text-2xl font-bold text-ink">
                   Ultra-Limited Handcrafted Masterpieces
                 </h2>
-                <p className="text-xs text-bone/70 max-w-xl">
+                <p className="text-xs text-ink/70 max-w-xl">
                   Each accessory is crafted in limited editions of 12 pieces worldwide with numbered cryptographic certificate seals.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowVaultCollection(false)}
-                className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center text-bone/60 hover:text-bone hover:bg-white/10 font-bold transition shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold transition shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -17369,29 +17481,29 @@ export default function App() {
 
             {/* Vault Products Grid */}
             {isVaultLoading ? (
-              <div className="py-20 text-center text-xs text-bone/60">Unlocking Private Vault...</div>
+              <div className="py-20 text-center text-xs text-ink/60">Unlocking Private Vault...</div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-h-[58vh] overflow-y-auto p-1">
                 {(vaultProducts.length ? vaultProducts : products.slice(0, 8)).map((p, idx) => {
                   const v = p.v?.[0] || {};
                   return (
-                    <div key={p.id} className="bg-[#171424] border border-purple-500/30 rounded-2xl p-3 flex flex-col justify-between space-y-2.5 shadow-lg relative group">
-                      <div className="aspect-square w-full rounded-xl bg-neutral-900 overflow-hidden relative">
+                    <div key={p.id} className="bg-white border border-brass/30 rounded-2xl p-3 flex flex-col justify-between space-y-2.5 shadow-sm relative group">
+                      <div className="aspect-square w-full rounded-xl bg-bone overflow-hidden relative">
                         <img src={imgUrl(v.photo ? v : (p.v && p.v[0]) ? p.v[0] : p)} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                        <span className="absolute top-2 left-2 bg-black/80 text-purple-300 text-[9px] font-black px-1.5 py-0.5 rounded border border-purple-400/30">
+                        <span className="absolute top-2 left-2 bg-white/90 text-ink text-[9px] font-black px-1.5 py-0.5 rounded border border-brass/30">
                           {p.editionNumber || `No. 0${idx + 1} of 12`}
                         </span>
-                        <span className="absolute bottom-2 right-2 bg-rose-950/80 text-rose-300 text-[9px] font-bold px-1.5 py-0.5 rounded border border-rose-500/30">
+                        <span className="absolute bottom-2 right-2 bg-rose-50 text-rose-700 text-[9px] font-bold px-1.5 py-0.5 rounded border border-rose-200">
                           {p.piecesRemaining || (2 + (idx % 3))} Left
                         </span>
                       </div>
 
                       <div className="space-y-1">
-                        <span className="text-[10px] text-gold/80 block uppercase tracking-wider font-semibold">{p.cat}</span>
-                        <h4 className="font-bold text-xs text-bone line-clamp-1">{p.title}</h4>
+                        <span className="text-[10px] text-brass block uppercase tracking-wider font-semibold">{p.cat}</span>
+                        <h4 className="font-bold text-xs text-ink line-clamp-1">{p.title}</h4>
                         <div className="flex items-center gap-1.5">
-                          <b className="text-xs text-gold">{inr(p.price || v.price || 2499)}</b>
-                          <span className="text-[10px] text-bone/40 line-through">{inr(p.mrp || v.mrp || 3499)}</span>
+                          <b className="text-xs text-ink">{inr(p.price || v.price || 2499)}</b>
+                          <span className="text-[10px] text-ink/40 line-through">{inr(p.mrp || v.mrp || 3499)}</span>
                         </div>
                       </div>
 
