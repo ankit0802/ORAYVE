@@ -1228,13 +1228,7 @@ export default function App() {
   // AI Atelier Concierge Chatbot & Consumer Sentiment State
   const hasRecordedInitialVisitRef = useRef(false);
   const [chatbotOpen, setChatbotOpen] = useState(false);
-  const [chatbotHidden, setChatbotHidden] = useState(() => {
-    try {
-      return localStorage.getItem('orv_chatbot_hidden') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [chatbotHidden, setChatbotHidden] = useState(true);
   const [chatbotInput, setChatbotInput] = useState('');
   const [isChatbotThinking, setIsChatbotThinking] = useState(false);
   const [chatbotMessages, setChatbotMessages] = useState([
@@ -5166,8 +5160,11 @@ export default function App() {
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
           <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
-            {/* Brand Logo & Desktop Home Button */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Brand Tagline (Left of Orayve) + Brand Logo & Desktop Home Button */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
+              <span className="text-[8px] sm:text-[10px] text-ink/45 font-medium tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] leading-tight max-w-[68px] sm:max-w-none">
+                Small details Big Presence
+              </span>
               <button
                 onClick={() => {
                   setSelectedCat('All Categories');
@@ -5181,7 +5178,7 @@ export default function App() {
                 className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer"
                 title="Orayve Atelier"
               >
-                <svg width="26" height="26" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
+                <svg width="24" height="24" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
                   <circle cx="25" cy="32" r="16" stroke="#A67F4E" strokeWidth="3.2" />
                   <circle cx="39" cy="32" r="16" stroke="#2C2A29" strokeWidth="3.2" />
                 </svg>
@@ -5958,9 +5955,7 @@ export default function App() {
                   if (!t) return;
                   const dx = t.clientX - mobileTouchStartRef.current.x;
                   const dy = t.clientY - mobileTouchStartRef.current.y;
-                  if (Math.abs(dy) > 40 && Math.abs(dy) >= Math.abs(dx)) {
-                    stepShowcase(dy < 0 ? 1 : -1);
-                  } else if (Math.abs(dx) > 45) {
+                  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
                     stepShowcase(dx < 0 ? 1 : -1);
                   }
                 }}
@@ -6016,28 +6011,28 @@ export default function App() {
                   />
                   <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
 
-                  {/* Right-Side 3D Step Controls (Prev / Next Product) */}
+                  {/* Horizontal Slide Controls (Left / Right) */}
                   <div
                     onClick={e => e.stopPropagation()}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-1.5"
+                    className="absolute inset-x-3 bottom-14 z-30 flex items-center justify-between pointer-events-none"
                   >
                     <button
                       type="button"
                       onClick={() => stepShowcase(-1)}
                       aria-label="Previous product"
-                      className="w-8 h-8 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
+                      className="pointer-events-auto w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-sm font-bold"
                     >
-                      ↑
+                      ‹
                     </button>
-                    <div className="flex flex-col gap-1 py-0.5">
+                    <div className="pointer-events-auto flex items-center gap-1.5 bg-black/25 backdrop-blur-sm px-2.5 py-1 rounded-full">
                       {showcaseList.slice(0, 6).map((_, idx) => (
                         <button
                           key={idx}
                           type="button"
                           aria-label={`Product ${idx + 1}`}
                           onClick={() => setMobileShowcaseIndex(idx)}
-                          className={`w-1.5 rounded-full transition-all cursor-pointer ${
-                            safeIdx % 6 === idx ? 'h-4 bg-white shadow-sm' : 'h-1.5 bg-white/50'
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            safeIdx % 6 === idx ? 'w-5 bg-white shadow-sm' : 'w-1.5 bg-white/50'
                           }`}
                         />
                       ))}
@@ -6046,9 +6041,9 @@ export default function App() {
                       type="button"
                       onClick={() => stepShowcase(1)}
                       aria-label="Next product"
-                      className="w-8 h-8 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
+                      className="pointer-events-auto w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-white/50 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-sm font-bold"
                     >
-                      ↓
+                      ›
                     </button>
                   </div>
                 </div>
@@ -13122,9 +13117,12 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setChatbotOpen(false)}
+                  onClick={() => {
+                    setChatbotOpen(false);
+                    setChatbotHidden(true);
+                  }}
                   className="w-7 h-7 rounded-full border border-white/20 flex items-center justify-center text-bone/70 hover:text-bone hover:bg-white/10 transition cursor-pointer shrink-0"
-                  title="Close chat"
+                  title="Minimize chat"
                 >
                   <X className="w-4 h-4" />
                 </button>
