@@ -1530,17 +1530,50 @@ export default function App() {
 
   useEffect(() => {
     if (!currentUser?.mobile) return;
-    fetchUserWallet(currentUser.mobile);
+    const cleanMob = String(currentUser.mobile).replace(/[^0-9]/g, '').slice(-10);
+    if (!cleanMob) return;
+
+    fetchUserWallet(cleanMob);
     fetchUserVipStatus(currentUser.mobile);
+
+    // Real-time Server-Sent Events stream for instant Admin Credit/Debit popup without refreshing
+    let es = null;
+    try {
+      if (typeof EventSource !== 'undefined') {
+        es = new EventSource(`/api/wallet/stream?mobile=${encodeURIComponent(cleanMob)}`);
+        es.addEventListener('wallet_update', (ev) => {
+          try {
+            const payload = JSON.parse(ev.data || '{}');
+            if (payload.balancePoints !== undefined) {
+              setWalletPoints(Number(payload.balancePoints));
+            }
+            if (payload.transaction) {
+              const tx = payload.transaction;
+              setWalletTransactions(prev => [tx, ...prev.filter(x => x.id !== tx.id)]);
+              setWalletAlertTxs(prev => (prev.some(x => x.id === tx.id) ? prev : [tx, ...prev]));
+            }
+          } catch {}
+        });
+      }
+    } catch {}
+
+    // Resilient 10s background poll fallback
+    const walletPoll = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchUserWallet(cleanMob);
+      }
+    }, 10000);
 
     const onWakeSync = () => {
       if (document.visibilityState === 'visible') {
-        fetchUserWallet(currentUser.mobile);
+        fetchUserWallet(cleanMob);
       }
     };
     window.addEventListener('focus', onWakeSync);
     document.addEventListener('visibilitychange', onWakeSync);
     return () => {
+      if (es) es.close();
+      clearInterval(walletPoll);
       window.removeEventListener('focus', onWakeSync);
       document.removeEventListener('visibilitychange', onWakeSync);
     };

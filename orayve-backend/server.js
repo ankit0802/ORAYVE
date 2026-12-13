@@ -4729,6 +4729,48 @@ app.get('/api/admin/users', async (req, res) => {
   res.json({ success: true, data: mapped });
 });
 
+// Real-Time SSE Clients for Instant User Aura Wallet Updates
+const WALLET_SSE_CLIENTS = new Map();
+
+function pushWalletSseUpdate(cleanMob, payload) {
+  const clients = WALLET_SSE_CLIENTS.get(cleanMob);
+  if (!clients || clients.size === 0) return;
+  const msg = `event: wallet_update\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const clientRes of clients) {
+    try {
+      clientRes.write(msg);
+    } catch {}
+  }
+}
+
+app.get('/api/wallet/stream', (req, res) => {
+  const cleanMob = String(req.query.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  if (!cleanMob) return res.status(400).end();
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+  res.write(':connected\n\n');
+
+  if (!WALLET_SSE_CLIENTS.has(cleanMob)) WALLET_SSE_CLIENTS.set(cleanMob, new Set());
+  WALLET_SSE_CLIENTS.get(cleanMob).add(res);
+
+  const keepalive = setInterval(() => {
+    try { res.write(':ping\n\n'); } catch {}
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(keepalive);
+    const set = WALLET_SSE_CLIENTS.get(cleanMob);
+    if (set) {
+      set.delete(res);
+      if (set.size === 0) WALLET_SSE_CLIENTS.delete(cleanMob);
+    }
+  });
+});
+
 // Admin Aura Wallet Points Adjustment API
 app.post('/api/admin/wallets/adjust', guardSuperAdminWrite, async (req, res) => {
   const { mobile, points, type, description } = req.body;
@@ -4791,10 +4833,13 @@ app.post('/api/admin/wallets/adjust', guardSuperAdminWrite, async (req, res) => 
   };
   MEMORY_WALLET_TXS.set(cleanMob, [newTx, ...existingMemTxs]);
 
+  // Push instant real-time update to any live connected user browser
+  pushWalletSseUpdate(cleanMob, { balancePoints: newBalance, transaction: newTx });
+
   res.json({
     success: true,
     message: `Wallet successfully ${isCredit ? 'credited' : 'adjusted'} by ${Math.abs(delta)} points. New balance: ${newBalance} Pts`,
-    data: { mobile: cleanMob, points: newBalance }
+    data: { mobile: cleanMob, points: newBalance, transaction: newTx }
   });
 });
 
