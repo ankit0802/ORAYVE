@@ -1329,6 +1329,15 @@ export default function App() {
     }
   }, [chatbotMessages, chatbotOpen, isChatbotThinking]);
 
+  // Auto-advance Mobile Home Showcase carousel from right to left (only when on Mobile Home)
+  useEffect(() => {
+    if (view !== 'store' || mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') return;
+    const timer = setInterval(() => {
+      setMobileShowcaseIndex(prev => prev + 1);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, [view, mobileSectionFocused, onlyWishlist, searchQuery, selectedCat]);
+
   const fetchAdminChatbotStats = async () => {
     try {
       const res = await fetch(`/api/admin/chatbot/analytics?_t=${Date.now()}`, { cache: 'no-store' });
@@ -5160,9 +5169,9 @@ export default function App() {
           /* CUSTOMER STOREFRONT HEADER                                        */
           /* ================================================================= */
           <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 py-2 flex flex-wrap items-center gap-2 sm:gap-3 justify-between">
-            {/* Brand Tagline (Left of Orayve) + Brand Logo & Desktop Home Button */}
+            {/* Brand Tagline (Single Line Left of Orayve) + Brand Logo & Desktop Home Button */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
-              <span className="text-[8px] sm:text-[10px] text-ink/45 font-medium tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] leading-tight max-w-[68px] sm:max-w-none">
+              <span className="text-[8px] sm:text-[10px] text-ink/45 font-medium tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)] whitespace-nowrap shrink-0">
                 Small details Big Presence
               </span>
               <button
@@ -5175,10 +5184,10 @@ export default function App() {
                   setView('store');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="serif text-lg sm:text-xl tracking-wide flex items-center gap-1.5 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer"
+                className="serif text-base sm:text-xl tracking-wide flex items-center gap-1 sm:gap-2 hover:opacity-90 shrink-0 cursor-pointer"
                 title="Orayve Atelier"
               >
-                <svg width="24" height="24" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
+                <svg width="20" height="20" className="sm:w-[30px] sm:h-[30px]" viewBox="0 0 64 64" fill="none">
                   <circle cx="25" cy="32" r="16" stroke="#A67F4E" strokeWidth="3.2" />
                   <circle cx="39" cy="32" r="16" stroke="#2C2A29" strokeWidth="3.2" />
                 </svg>
@@ -5997,11 +6006,18 @@ export default function App() {
                   <span className="serif text-3xl font-black tracking-[0.35em] text-white/25 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">ORAYVE</span>
                 </div>
 
-                {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Zero Text/Info Over Image) */}
+                {/* Full-Bleed Edge-to-Edge 4K Product Visual Stage (Auto RTL Slide · Click Opens All Products of That Type) */}
                 <div
                   key={`${curProd.id}-${safeIdx}`}
-                  onClick={() => openProduct(curProd.id)}
-                  className="lux-3d-stage animate-lux-3d-in relative z-10 w-full h-full cursor-pointer"
+                  onClick={() => {
+                    setOnlyWishlist(false);
+                    setSearchQuery('');
+                    setSelectedCat(curProd.cat);
+                    setMobileSectionFocused(true);
+                    setCurrentPage(1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="lux-3d-stage lux-slide-rtl relative z-10 w-full h-full cursor-pointer"
                 >
                   <img
                     src={imgUrl(curVar)}
@@ -6079,7 +6095,14 @@ export default function App() {
                   return (
                     <div
                       key={`mob-feed-${fp.id}`}
-                      onClick={() => openProduct(fp.id)}
+                      onClick={() => {
+                        setOnlyWishlist(false);
+                        setSearchQuery('');
+                        setSelectedCat(fp.cat);
+                        setMobileSectionFocused(true);
+                        setCurrentPage(1);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
                       className={`lux-3d-stage ${animCls} relative w-full h-[88dvh] min-h-[520px] overflow-hidden bg-bone cursor-pointer`}
                     >
                       <img
