@@ -4,6 +4,8 @@
 /* Set default 90% presentation scale across rem typography & spacing while keeping full-bleed viewport width */
 html {
   font-size: 90%;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 @theme {
@@ -76,29 +78,33 @@ html {
 }
 
 @keyframes luxEnterRight {
-  0% { opacity: 0; transform: perspective(1200px) translateX(65px) rotateY(-12deg) scale(0.94); }
+  0% { opacity: 0; transform: perspective(1200px) translateX(80px) rotateY(-18deg) scale(0.9); }
+  70% { opacity: 1; transform: perspective(1200px) translateX(-4px) rotateY(2deg) scale(1.015); }
   100% { opacity: 1; transform: perspective(1200px) translateX(0) rotateY(0deg) scale(1); }
 }
 
 @keyframes luxEnterLeft {
-  0% { opacity: 0; transform: perspective(1200px) translateX(-65px) rotateY(12deg) scale(0.94); }
+  0% { opacity: 0; transform: perspective(1200px) translateX(-80px) rotateY(18deg) scale(0.9); }
+  70% { opacity: 1; transform: perspective(1200px) translateX(4px) rotateY(-2deg) scale(1.015); }
   100% { opacity: 1; transform: perspective(1200px) translateX(0) rotateY(0deg) scale(1); }
 }
 
 @keyframes luxEnterTop {
-  0% { opacity: 0; transform: perspective(1200px) translateY(-55px) rotateX(12deg) scale(0.94); }
+  0% { opacity: 0; transform: perspective(1200px) translateY(-70px) rotateX(16deg) scale(0.9); }
+  70% { opacity: 1; transform: perspective(1200px) translateY(4px) rotateX(-2deg) scale(1.015); }
   100% { opacity: 1; transform: perspective(1200px) translateY(0) rotateX(0deg) scale(1); }
 }
 
 @keyframes luxEnterBottom {
-  0% { opacity: 0; transform: perspective(1200px) translateY(65px) rotateX(-12deg) scale(0.94); }
+  0% { opacity: 0; transform: perspective(1200px) translateY(80px) rotateX(-16deg) scale(0.9); }
+  70% { opacity: 1; transform: perspective(1200px) translateY(-4px) rotateX(2deg) scale(1.015); }
   100% { opacity: 1; transform: perspective(1200px) translateY(0) rotateX(0deg) scale(1); }
 }
 
-.lux-enter-right { animation: luxEnterRight 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.lux-enter-left { animation: luxEnterLeft 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.lux-enter-top { animation: luxEnterTop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.lux-enter-bottom { animation: luxEnterBottom 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.lux-enter-right { animation: luxEnterRight 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform, opacity; }
+.lux-enter-left { animation: luxEnterLeft 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform, opacity; }
+.lux-enter-top { animation: luxEnterTop 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform, opacity; }
+.lux-enter-bottom { animation: luxEnterBottom 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform, opacity; }
 
 /* ========================================================================== */
 /* Standard Luxury Form Controls & Text Box System                             */

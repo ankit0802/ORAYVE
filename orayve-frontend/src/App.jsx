@@ -5997,32 +5997,37 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Full-Screen 3D Product Visual Stage */}
+                {/* Background ORAYVE Brand Shadow Watermark */}
+                <div className="absolute inset-x-0 top-20 flex flex-col items-center justify-center pointer-events-none select-none z-0 opacity-60">
+                  <span className="serif text-5xl font-black tracking-[0.28em] text-ink/[0.06] drop-shadow-sm">ORAYVE</span>
+                  <span className="text-[10px] font-bold tracking-[0.45em] text-brass/25 uppercase mt-1">Kanpur Atelier</span>
+                </div>
+
+                {/* Full-Screen 3D Product Visual Stage (Pure 4K Image, Zero Labels Over Image) */}
                 <div
                   key={`${curProd.id}-${safeIdx}`}
-                  className="lux-3d-stage animate-lux-3d-in relative w-full h-full flex flex-col justify-end"
+                  className="lux-3d-stage animate-lux-3d-in relative z-10 w-full h-full flex flex-col justify-between pt-14 pb-16 px-3"
                 >
-                  {/* Full-Bleed Animated 3D Product Image */}
-                  <div
-                    onClick={() => openProduct(curProd.id)}
-                    className="absolute inset-0 overflow-hidden cursor-pointer"
-                  >
-                    <img
-                      src={imgUrl(curVar)}
-                      alt={curProd.title}
-                      onError={e => { e.currentTarget.src = FB; }}
-                      className="w-full h-full object-cover animate-ken-burns"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#1A1816]/85 via-[#1A1816]/20 to-black/25 pointer-events-none" />
-                  </div>
+                  {/* Pure 4K Editorial Product Image Frame */}
+                  <div className="relative flex-1 min-h-0 rounded-3xl overflow-hidden shadow-2xl border border-brass/25 bg-bone">
+                    <div
+                      onClick={() => openProduct(curProd.id)}
+                      className="w-full h-full cursor-pointer"
+                    >
+                      <img
+                        src={imgUrl(curVar)}
+                        alt={curProd.title}
+                        onError={e => { e.currentTarget.src = FB; }}
+                        className="w-full h-full object-cover animate-ken-burns"
+                      />
+                    </div>
 
-                  {/* Top-Right Wishlist & Slide Counter */}
-                  <div className="absolute top-16 right-3 z-20 flex flex-col items-center gap-2">
+                    {/* Minimal Wishlist Heart Icon Only */}
                     <button
                       type="button"
                       onClick={() => toggleWishlist(curProd.id)}
                       aria-label="Wishlist"
-                      className={`w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
+                      className={`absolute top-3 right-3 z-20 w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
                         curWish
                           ? 'bg-rose-500 border-rose-400 text-white'
                           : 'bg-white/85 border-white/60 text-ink'
@@ -6030,47 +6035,44 @@ export default function App() {
                     >
                       <Heart className={`w-4 h-4 ${curWish ? 'fill-white' : ''}`} />
                     </button>
-                    <span className="px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white font-mono text-[10px] font-bold border border-white/20">
-                      {String(safeIdx + 1).padStart(2, '0')}/{String(total).padStart(2, '0')}
-                    </span>
-                  </div>
 
-                  {/* Right-Side 3D Step Controls (Prev / Next Product) */}
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => stepShowcase(-1)}
-                      aria-label="Previous product"
-                      className="w-9 h-9 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-lg active:scale-90 transition cursor-pointer text-sm font-bold"
-                    >
-                      ↑
-                    </button>
-                    <div className="flex flex-col gap-1 py-1">
-                      {showcaseList.slice(0, 6).map((_, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          aria-label={`Product ${idx + 1}`}
-                          onClick={() => setMobileShowcaseIndex(idx)}
-                          className={`w-1.5 rounded-full transition-all cursor-pointer ${
-                            safeIdx % 6 === idx ? 'h-5 bg-white shadow-sm' : 'h-1.5 bg-white/45'
-                          }`}
-                        />
-                      ))}
+                    {/* Right-Side 3D Step Controls (Prev / Next Product) */}
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => stepShowcase(-1)}
+                        aria-label="Previous product"
+                        className="w-8 h-8 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
+                      >
+                        ↑
+                      </button>
+                      <div className="flex flex-col gap-1 py-0.5">
+                        {showcaseList.slice(0, 6).map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            aria-label={`Product ${idx + 1}`}
+                            onClick={() => setMobileShowcaseIndex(idx)}
+                            className={`w-1.5 rounded-full transition-all cursor-pointer ${
+                              safeIdx % 6 === idx ? 'h-4 bg-white shadow-sm' : 'h-1.5 bg-white/50'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => stepShowcase(1)}
+                        aria-label="Next product"
+                        className="w-8 h-8 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-md active:scale-90 transition cursor-pointer text-xs font-bold"
+                      >
+                        ↓
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => stepShowcase(1)}
-                      aria-label="Next product"
-                      className="w-9 h-9 rounded-full bg-white/85 backdrop-blur-md border border-brass/30 text-ink flex items-center justify-center shadow-lg active:scale-90 transition cursor-pointer text-sm font-bold"
-                    >
-                      ↓
-                    </button>
                   </div>
 
-                  {/* Bottom Floating 3D Atelier Product Sheet */}
-                  <div className="relative z-20 px-3 pb-16 pt-2">
-                    <div className="animate-lux-3d-float rounded-3xl bg-white/92 backdrop-blur-xl border border-brass/30 p-4 shadow-2xl space-y-2.5">
+                  {/* Clean 3D Atelier Info Card Below Image */}
+                  <div className="pt-2.5 shrink-0">
+                    <div className="animate-lux-3d-float rounded-3xl bg-white/95 backdrop-blur-xl border border-brass/30 p-3.5 shadow-xl space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brass truncate">
                           {curGender} · {curProd.cat} · Kanpur Atelier
@@ -6149,12 +6151,20 @@ export default function App() {
                 feedList.push(p);
               }
             }
-            const extraCards = feedList.slice(1, 9);
+            const kidsItem = feedList.find(x => x.cat === 'Kids Collection' || x.targetGender === 'Kids');
+            const nonKids = feedList.filter(x => x.id !== kidsItem?.id);
+            const orderedFeed = kidsItem ? [nonKids[0], nonKids[1], kidsItem, ...nonKids.slice(2)] : nonKids;
+            const extraCards = orderedFeed.filter(Boolean).slice(1, 12);
             const animClasses = ['lux-enter-right', 'lux-enter-left', 'lux-enter-top', 'lux-enter-bottom'];
 
             return (
-              <div className="sm:hidden px-3 py-5 space-y-6 bg-[#FAF8F5]">
-                <div className="text-center space-y-1">
+              <div className="sm:hidden relative px-3 py-6 space-y-7 bg-[#FAF8F5] overflow-hidden">
+                {/* Ambient ORAYVE Brand Watermark Shadow in Background */}
+                <div className="pointer-events-none select-none text-center opacity-50 -mb-3">
+                  <span className="serif text-4xl font-black tracking-[0.3em] text-ink/[0.06] block">ORAYVE</span>
+                </div>
+
+                <div className="text-center space-y-1 relative z-10">
                   <span className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-brass">
                     Kanpur Atelier Curations
                   </span>
@@ -6171,12 +6181,12 @@ export default function App() {
                   return (
                     <div
                       key={`mob-feed-${fp.id}`}
-                      className={`lux-3d-stage ${animCls} rounded-3xl overflow-hidden bg-white border border-brass/25 shadow-xl`}
+                      className={`lux-3d-stage ${animCls} relative rounded-3xl overflow-hidden bg-white border border-brass/25 shadow-xl`}
                     >
-                      {/* Pure 4K Editorial Image (No Price Bar or Discount Clutter on Top of Image) */}
+                      {/* Pure 4K Editorial Image (Zero Text Labels Over Image) */}
                       <div
                         onClick={() => openProduct(fp.id)}
-                        className="relative h-[380px] overflow-hidden bg-bone cursor-pointer"
+                        className="relative h-[330px] overflow-hidden bg-bone cursor-pointer"
                       >
                         <img
                           src={imgUrl(fv)}
@@ -6185,7 +6195,6 @@ export default function App() {
                           onError={e => { e.currentTarget.src = FB; }}
                           className="w-full h-full object-cover animate-ken-burns"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent pointer-events-none" />
                         <button
                           type="button"
                           onClick={e => { e.stopPropagation(); toggleWishlist(fp.id); }}
@@ -6196,45 +6205,50 @@ export default function App() {
                         >
                           <Heart className={`w-4 h-4 ${fWish ? 'fill-white' : ''}`} />
                         </button>
-                        <div className="absolute bottom-4 left-4 right-4 text-white">
-                          <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-gold block">
-                            {fGender} · {fp.cat}
-                          </span>
-                          <h4 className="serif text-xl font-bold leading-snug mt-0.5">{fp.title}</h4>
-                          <p className="text-[11px] text-white/80 mt-0.5">{fp.design} · {fv.color}</p>
-                        </div>
                       </div>
 
-                      {/* Clean Action Bar Below Image */}
-                      <div className="p-3.5 bg-[#FAF8F5] flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          {(fp.v || []).map(vv => (
-                            <button
-                              key={vv.id}
-                              type="button"
-                              onClick={() => setActiveVariants(prev => ({ ...prev, [fp.id]: vv.id }))}
-                              title={vv.color}
-                              className={`w-4 h-4 rounded-full border-2 cursor-pointer ${
-                                fv.id === vv.id ? 'border-ink scale-110' : 'border-white opacity-70'
-                              }`}
-                              style={{ background: vv.hex }}
-                            />
-                          ))}
+                      {/* Clean Details & Action Bar Below Image */}
+                      <div className="p-4 bg-[#FAF8F5] space-y-2.5 border-t border-brass/15">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-brass">
+                            {fGender} · {fp.cat}
+                          </span>
+                          <span className="text-[10px] font-serif tracking-widest text-ink/30 font-bold">ORAYVE</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOnlyWishlist(false);
-                            setSearchQuery('');
-                            setSelectedCat(fp.cat);
-                            setMobileSectionFocused(true);
-                            setCurrentPage(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="px-4 py-2 rounded-full bg-ink text-bone text-xs font-bold hover:bg-brass transition cursor-pointer active:scale-95"
-                        >
-                          Explore {fp.cat} →
-                        </button>
+                        <div>
+                          <h4 className="serif text-lg font-bold text-ink leading-snug">{fp.title}</h4>
+                          <p className="text-[11px] text-ink/60 mt-0.5">{fp.design} · {fv.color}</p>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <div className="flex items-center gap-1.5">
+                            {(fp.v || []).map(vv => (
+                              <button
+                                key={vv.id}
+                                type="button"
+                                onClick={() => setActiveVariants(prev => ({ ...prev, [fp.id]: vv.id }))}
+                                title={vv.color}
+                                className={`w-4 h-4 rounded-full border-2 cursor-pointer ${
+                                  fv.id === vv.id ? 'border-ink scale-110' : 'border-white opacity-70'
+                                }`}
+                                style={{ background: vv.hex }}
+                              />
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOnlyWishlist(false);
+                              setSearchQuery('');
+                              setSelectedCat(fp.cat);
+                              setMobileSectionFocused(true);
+                              setCurrentPage(1);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="px-4 py-2 rounded-full bg-ink text-bone text-xs font-bold hover:bg-brass transition cursor-pointer active:scale-95"
+                          >
+                            Explore {fp.cat} →
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
