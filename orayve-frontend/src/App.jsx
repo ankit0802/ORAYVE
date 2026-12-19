@@ -6058,43 +6058,424 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Full-Bleed 80% Height Lookbook Images (Vertical Space Only · Zero Left/Right Margins) */}
-                <div className="w-full px-0 space-y-4 sm:space-y-6">
-                  {extraCards.map((fp) => {
-                    const fv = getActiveVariant(fp);
+                {/* CREATIVE EDITORIAL BANDS BELOW SHOP BY CATEGORY */}
+                <div className="w-full space-y-6 sm:space-y-10 pb-6">
+
+                  {/* BAND 1: THE KANPUR ATELIER — Split Editorial Story & Craftsmanship */}
+                  {(() => {
+                    const storyProd = orderedFeed.find(x => /bag|wallet/i.test(x?.cat || '')) || orderedFeed[0];
+                    const storyVar = storyProd ? getActiveVariant(storyProd) : null;
                     return (
-                      <div
-                        key={`mob-feed-${fp.id}`}
-                        onClick={() => {
-                          setOnlyWishlist(false);
-                          setSearchQuery('');
-                          setSelectedCat(fp.cat);
-                          setMobileSectionFocused(true);
-                          setCurrentPage(1);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="group relative w-full h-[76vh] sm:h-[80vh] min-h-[440px] max-h-[820px] rounded-none overflow-hidden bg-bone cursor-pointer"
-                      >
-                        <img
-                          src={imgUrl(fv)}
-                          alt={fp.title}
-                          loading="lazy"
-                          decoding="async"
-                          onError={e => { e.currentTarget.src = FB; }}
-                          className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-[1.03]"
-                        />
-                        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
-                        <div className="pointer-events-none select-none absolute inset-x-0 bottom-4 sm:bottom-6 flex flex-col items-center justify-center gap-0.5 z-20">
-                          <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/40 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
-                            {getCategoryWatermark(fp.cat)}
+                      <section className="w-full grid grid-cols-1 lg:grid-cols-12 bg-white border-y border-brass/20 overflow-hidden">
+                        <div
+                          onClick={() => {
+                            if (storyProd) {
+                              setOnlyWishlist(false);
+                              setSearchQuery('');
+                              setSelectedCat(storyProd.cat);
+                              setMobileSectionFocused(true);
+                              setCurrentPage(1);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }
+                          }}
+                          className="lg:col-span-7 relative h-[46vh] sm:h-[58vh] min-h-[300px] overflow-hidden bg-bone cursor-pointer group"
+                        >
+                          <img
+                            src={storyVar ? imgUrl(storyVar) : 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1400&q=85'}
+                            alt="Kanpur Full-Grain Leathercraft"
+                            loading="lazy"
+                            decoding="async"
+                            onError={e => { e.currentTarget.src = FB; }}
+                            className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                          <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-black tracking-[0.2em] uppercase text-ink border border-brass/30 shadow-sm">
+                            Handcrafted in Kanpur
                           </span>
-                          <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/30 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
-                            ORAYVE
-                          </span>
+                          <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white pointer-events-none">
+                            <div>
+                              <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-gold">Artisan Heritage</p>
+                              <p className="serif text-xl sm:text-2xl font-bold drop-shadow">Full-Grain Atelier Pieces</p>
+                            </div>
+                            <span className="text-xs font-bold tracking-wider uppercase bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/30">
+                              View Craft →
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="lg:col-span-5 p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EDE2CF] flex flex-col justify-between gap-6">
+                          <div className="space-y-3">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 border border-brass/30 text-brass text-[10px] font-black tracking-[0.2em] uppercase">
+                              <Sparkles className="w-3 h-3" />
+                              <span>The Orayve Philosophy</span>
+                            </span>
+                            <h2 className="serif text-2xl sm:text-3xl lg:text-4xl font-bold text-ink leading-tight">
+                              Small Details. Big Presence.
+                            </h2>
+                            <p className="text-xs sm:text-sm text-ink/75 leading-relaxed">
+                              Every Orayve piece is precision-curated from world-renowned Kanpur tanneries—finished with solid brass hardware, hand-burnished edges, and an individual authenticity warranty card.
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 py-3 border-y border-brass/20 text-center">
+                            <div>
+                              <p className="serif text-base sm:text-lg font-bold text-ink">100%</p>
+                              <p className="text-[10px] text-ink/65 font-semibold uppercase tracking-wider">Full-Grain</p>
+                            </div>
+                            <div className="border-x border-brass/20">
+                              <p className="serif text-base sm:text-lg font-bold text-ink">7-Day</p>
+                              <p className="text-[10px] text-ink/65 font-semibold uppercase tracking-wider">Easy Return</p>
+                            </div>
+                            <div>
+                              <p className="serif text-base sm:text-lg font-bold text-ink">Unique</p>
+                              <p className="text-[10px] text-ink/65 font-semibold uppercase tracking-wider">Warranty ID</p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOnlyWishlist(false);
+                                setSearchQuery('');
+                                setSelectedCat('All Categories');
+                                setSelectedGender('All');
+                                setMobileSectionFocused(true);
+                                setCurrentPage(1);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="flex-1 min-w-[160px] py-3 px-5 rounded-full bg-ink text-bone hover:bg-brass text-xs font-bold tracking-[0.14em] uppercase transition cursor-pointer shadow-sm active:scale-95"
+                            >
+                              Explore All Leathercraft →
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowVaultCollection(true);
+                                fetchVaultCollection();
+                              }}
+                              className="py-3 px-5 rounded-full bg-white/90 hover:bg-white text-ink border border-brass/40 text-xs font-bold tracking-[0.14em] uppercase transition cursor-pointer shadow-2xs active:scale-95"
+                            >
+                              The Private Vault
+                            </button>
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+                  {/* BAND 2: CURATED BY OCCASION — 3-Column Editorial Lookbook Edits */}
+                  {(() => {
+                    const execProd = orderedFeed.find(x => /belt|wallet|gents/i.test(x?.cat || '')) || orderedFeed[0];
+                    const eveningProd = orderedFeed.find(x => /handbag|ladies|chain|ring/i.test(x?.cat || '')) || orderedFeed[1] || orderedFeed[0];
+                    const travelProd = orderedFeed.find(x => /backpack|shoe|kid|sandal/i.test(x?.cat || '')) || orderedFeed[2] || orderedFeed[0];
+
+                    const occasionEdits = [
+                      {
+                        tag: '01 · BOARDROOM',
+                        title: 'The Executive Edit',
+                        sub: 'Sharp leather belts, slim bifolds & precision dress watches',
+                        cat: execProd?.cat || 'Wallets',
+                        gender: 'Men',
+                        img: execProd ? imgUrl(getActiveVariant(execProd)) : FB
+                      },
+                      {
+                        tag: '02 · SOIREE',
+                        title: 'Evening & Heritage',
+                        sub: 'Structured handbags, sculpted chains & minimalist timepieces',
+                        cat: eveningProd?.cat || 'Handbags',
+                        gender: 'Women',
+                        img: eveningProd ? imgUrl(getActiveVariant(eveningProd)) : FB
+                      },
+                      {
+                        tag: '03 · ESCAPE',
+                        title: 'Weekend & Travel',
+                        sub: 'Weekender duffels, handcrafted footwear & everyday essentials',
+                        cat: travelProd?.cat || 'Bags & Backpacks',
+                        gender: 'All',
+                        img: travelProd ? imgUrl(getActiveVariant(travelProd)) : FB
+                      }
+                    ];
+
+                    return (
+                      <section className="w-full">
+                        <div className="w-full px-3 sm:px-6 lg:px-10 flex items-end justify-between mb-3 sm:mb-4">
+                          <div>
+                            <span className="block text-[10px] sm:text-xs font-light tracking-[0.26em] text-ink/60 uppercase">
+                              CURATED BY
+                            </span>
+                            <h2 className="text-base sm:text-xl font-black tracking-[0.12em] text-ink uppercase inline-block border-b-2 border-brass pb-0.5">
+                              OCCASION
+                            </h2>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAiStylist(true);
+                              if (!stylistBundle) fetchStylistRecommendation('black-tie');
+                            }}
+                            className="text-[11px] sm:text-xs font-bold tracking-[0.14em] uppercase text-brass hover:text-ink underline underline-offset-4 cursor-pointer transition"
+                          >
+                            AI STYLIST PICKS →
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 px-0">
+                          {occasionEdits.map((ed) => (
+                            <div
+                              key={ed.tag}
+                              onClick={() => {
+                                setOnlyWishlist(false);
+                                setSearchQuery('');
+                                setSelectedGender(ed.gender);
+                                setSelectedCat(ed.cat);
+                                setMobileSectionFocused(true);
+                                setCurrentPage(1);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="group relative h-[54vh] sm:h-[62vh] min-h-[340px] max-h-[600px] overflow-hidden bg-bone cursor-pointer"
+                            >
+                              <img
+                                src={ed.img}
+                                alt={ed.title}
+                                loading="lazy"
+                                decoding="async"
+                                onError={e => { e.currentTarget.src = FB; }}
+                                className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
+                              <div className="absolute inset-x-4 sm:inset-x-6 bottom-5 sm:bottom-7 text-white z-10 space-y-1.5">
+                                <span className="inline-block text-[10px] font-black tracking-[0.25em] text-gold uppercase">
+                                  {ed.tag}
+                                </span>
+                                <h3 className="serif text-xl sm:text-2xl font-bold drop-shadow">
+                                  {ed.title}
+                                </h3>
+                                <p className="text-[11px] sm:text-xs text-white/80 line-clamp-1">
+                                  {ed.sub}
+                                </p>
+                                <span className="inline-flex items-center gap-1 pt-1 text-[11px] font-bold tracking-[0.16em] uppercase text-white border-b border-white/60 pb-0.5 group-hover:border-gold group-hover:text-gold transition">
+                                  Shop the Edit →
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+                  {/* BAND 3: DISCOVER YOUR SIGNATURE — Interactive AI Stylist & Aura Club */}
+                  <section className="w-full px-3 sm:px-6 lg:px-10">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
+                      <div className="rounded-2xl border border-brass/30 bg-gradient-to-br from-white via-[#FBF8F2] to-[#F3E9D8] p-5 sm:p-7 flex flex-col justify-between gap-4 shadow-xs">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ink text-gold text-[10px] font-black tracking-[0.18em] uppercase">
+                              <Sparkles className="w-3 h-3" />
+                              <span>AI Luxury Stylist</span>
+                            </span>
+                            <span className="text-[10px] font-black text-brass tracking-widest uppercase">15% OFF BUNDLES</span>
+                          </div>
+                          <h3 className="serif text-xl sm:text-2xl font-bold text-ink">
+                            Curate Your Signature Look
+                          </h3>
+                          <p className="text-xs text-ink/70">
+                            Pick an occasion below and let our Atelier Stylist pair matching leather, watch &amp; footwear pieces instantly.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { key: 'black-tie', label: 'Black Tie' },
+                            { key: 'boardroom', label: 'Boardroom' },
+                            { key: 'weekend', label: 'Weekend Getaway' }
+                          ].map(occ => (
+                            <button
+                              key={occ.key}
+                              type="button"
+                              onClick={() => {
+                                setShowAiStylist(true);
+                                fetchStylistRecommendation(occ.key);
+                              }}
+                              className="px-4 py-2 rounded-full bg-white hover:bg-ink hover:text-bone text-ink border border-brass/35 text-xs font-bold transition cursor-pointer shadow-2xs active:scale-95"
+                            >
+                              {occ.label} →
+                            </button>
+                          ))}
                         </div>
                       </div>
+
+                      <div className="rounded-2xl border border-brass/30 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EADBC4] p-5 sm:p-7 flex flex-col justify-between gap-4 shadow-xs">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 text-brass text-[10px] font-black tracking-[0.18em] uppercase border border-brass/30">
+                              <AuraMark className="w-3 h-3 text-brass" />
+                              <span>Aura Club &amp; Vault</span>
+                            </span>
+                            <span className="text-[10px] font-mono font-bold text-brass">1 PT = ₹1</span>
+                          </div>
+                          <h3 className="serif text-xl sm:text-2xl font-bold text-ink">
+                            {currentUser
+                              ? `${walletPoints.toLocaleString('en-IN')} Aura Points Ready`
+                              : 'Unlock Aura Rewards & Numbered Drops'}
+                          </h3>
+                          <p className="text-xs text-ink/70">
+                            Earn instant credits on orders &amp; returns, or explore numbered limited-run mastercrafts in The Private Vault.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (currentUser) setShowWalletPassbook(true);
+                              else setAuthModal('login');
+                            }}
+                            className="px-4 py-2 rounded-full bg-ink text-bone hover:bg-brass text-xs font-bold transition cursor-pointer shadow-xs active:scale-95"
+                          >
+                            {currentUser ? 'Open Aura Passbook →' : 'Sign in for Aura Club →'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowVaultCollection(true);
+                              fetchVaultCollection();
+                            }}
+                            className="px-4 py-2 rounded-full bg-white/90 hover:bg-white text-ink border border-brass/35 text-xs font-bold transition cursor-pointer shadow-2xs active:scale-95"
+                          >
+                            Private Vault Drops
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* BAND 4: SPOTLIGHT LOOKBOOK — Asymmetric Editorial Grid */}
+                  {extraCards.length > 0 && (() => {
+                    const spotMain = extraCards[0];
+                    const spotSide1 = extraCards[1] || extraCards[0];
+                    const spotSide2 = extraCards[2] || extraCards[0];
+                    const spotWide = extraCards[3] || extraCards[0];
+                    const openLook = (fp) => {
+                      if (!fp) return;
+                      setOnlyWishlist(false);
+                      setSearchQuery('');
+                      setSelectedCat(fp.cat);
+                      setMobileSectionFocused(true);
+                      setCurrentPage(1);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    };
+                    return (
+                      <section className="w-full">
+                        <div className="w-full px-3 sm:px-6 lg:px-10 flex items-end justify-between mb-3 sm:mb-4">
+                          <div>
+                            <span className="block text-[10px] sm:text-xs font-light tracking-[0.26em] text-ink/60 uppercase">
+                              ATELIER
+                            </span>
+                            <h2 className="text-base sm:text-xl font-black tracking-[0.12em] text-ink uppercase inline-block border-b-2 border-brass pb-0.5">
+                              SPOTLIGHT LOOKBOOK
+                            </h2>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOnlyWishlist(false);
+                              setSearchQuery('');
+                              setSelectedCat('All Categories');
+                              setMobileSectionFocused(true);
+                              setCurrentPage(1);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="text-[11px] sm:text-xs font-bold tracking-[0.14em] uppercase text-ink hover:text-brass underline underline-offset-4 cursor-pointer transition"
+                          >
+                            VIEW ALL {products.length} PIECES →
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 px-0">
+                          {spotMain && (
+                            <div
+                              onClick={() => openLook(spotMain)}
+                              className="group relative sm:col-span-7 h-[52vh] sm:h-[68vh] min-h-[320px] overflow-hidden bg-bone cursor-pointer"
+                            >
+                              <img
+                                src={imgUrl(getActiveVariant(spotMain))}
+                                alt={spotMain.title}
+                                loading="lazy"
+                                decoding="async"
+                                onError={e => { e.currentTarget.src = FB; }}
+                                className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
+                                <div>
+                                  <span className="serif text-2xl sm:text-4xl font-black tracking-[0.22em] text-white/90 uppercase block">
+                                    {getCategoryWatermark(spotMain.cat)}
+                                  </span>
+                                  <span className="text-[10px] font-bold tracking-[0.35em] text-white/70 uppercase">ORAYVE</span>
+                                </div>
+                                <span className="px-3.5 py-1.5 rounded-full bg-white/90 text-ink text-[11px] font-bold uppercase tracking-wider shadow-sm">
+                                  Explore →
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-2 sm:gap-3">
+                            {[spotSide1, spotSide2].filter(Boolean).map((sp, i) => (
+                              <div
+                                key={`spot-side-${sp.id}-${i}`}
+                                onClick={() => openLook(sp)}
+                                className="group relative h-[32vh] sm:h-[33.2vh] min-h-[200px] overflow-hidden bg-bone cursor-pointer"
+                              >
+                                <img
+                                  src={imgUrl(getActiveVariant(sp))}
+                                  alt={sp.title}
+                                  loading="lazy"
+                                  decoding="async"
+                                  onError={e => { e.currentTarget.src = FB; }}
+                                  className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                                <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between text-white">
+                                  <span className="serif text-base sm:text-2xl font-black tracking-[0.2em] uppercase">
+                                    {getCategoryWatermark(sp.cat)}
+                                  </span>
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-gold">Shop →</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {spotWide && (
+                            <div
+                              onClick={() => openLook(spotWide)}
+                              className="group relative sm:col-span-12 h-[48vh] sm:h-[58vh] min-h-[300px] overflow-hidden bg-bone cursor-pointer"
+                            >
+                              <img
+                                src={imgUrl(getActiveVariant(spotWide))}
+                                alt={spotWide.title}
+                                loading="lazy"
+                                decoding="async"
+                                onError={e => { e.currentTarget.src = FB; }}
+                                className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-[1.03]"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
+                              <div className="pointer-events-none select-none absolute inset-x-0 bottom-5 flex flex-col items-center justify-center gap-0.5 z-20">
+                                <span className="serif text-2xl sm:text-5xl font-black tracking-[0.28em] text-white/45 drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] uppercase">
+                                  {getCategoryWatermark(spotWide.cat)}
+                                </span>
+                                <span className="serif text-[10px] sm:text-xs font-bold tracking-[0.42em] text-white/30 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] uppercase">
+                                  ORAYVE
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </section>
                     );
-                  })}
+                  })()}
                 </div>
               </div>
             );
