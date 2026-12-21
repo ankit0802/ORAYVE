@@ -780,12 +780,29 @@ app.post('/api/auth/register', async (req, res) => {
   const em = email.trim();
   const pass = password.trim();
 
-  // Password validation (min 6 characters)
-  if (pass.length < 6) {
-    return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long' });
+  const isStrongPasswordBackend = (pw = '') =>
+    pw.length >= 12 &&
+    /[A-Z]/.test(pw) &&
+    /[a-z]/.test(pw) &&
+    /\d/.test(pw) &&
+    /[^A-Za-z0-9\s]/.test(pw) &&
+    !/\s/.test(pw);
+
+  // Strong 12-character password policy validation
+  if (!isStrongPasswordBackend(pass)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Password must be at least 12 characters with 1 uppercase, 1 lowercase, 1 number, 1 special character, and no spaces.'
+    });
   }
   if (confirmPassword && pass !== confirmPassword.trim()) {
     return res.status(400).json({ success: false, message: 'Password and Confirm Password do not match' });
+  }
+
+  // Mobile digits validation
+  const mobileDigits = m.replace(/[^0-9]/g, '');
+  if (mobileDigits.length < 10) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit mobile number' });
   }
 
   // Strict email format validation
@@ -891,12 +908,22 @@ app.post('/api/auth/reset-password', async (req, res) => {
   const last10 = digits.slice(-10);
   const pass = (newPassword || '').trim();
 
-  if (!digits || !otp || !pass) {
-    return res.status(400).json({ success: false, message: 'Mobile number, OTP, and new password are required' });
+  if (!digits || digits.length < 10 || !otp || !pass) {
+    return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number, OTP, and new password are required' });
   }
 
-  if (pass.length < 6) {
-    return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long' });
+  const isStrongResetPw =
+    pass.length >= 12 &&
+    /[A-Z]/.test(pass) &&
+    /[a-z]/.test(pass) &&
+    /\d/.test(pass) &&
+    /[^A-Za-z0-9\s]/.test(pass) &&
+    !/\s/.test(pass);
+  if (!isStrongResetPw) {
+    return res.status(400).json({
+      success: false,
+      message: 'New password must be at least 12 characters with 1 uppercase, 1 lowercase, 1 number, 1 special character, and no spaces.'
+    });
   }
 
   if (confirmPassword && pass !== confirmPassword.trim()) {

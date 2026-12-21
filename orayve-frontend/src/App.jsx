@@ -640,6 +640,65 @@ function checkPincodeRule(pin) {
 }
 
 // ============================================================================
+// STRICT INPUT VALIDATION & 12-CHAR PASSWORD POLICY HELPERS
+// ============================================================================
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const sanitizeDigits = (val, maxLen = 10) => String(val || '').replace(/\D/g, '').slice(0, maxLen);
+const checkPasswordPolicy = (pw = '') => ({
+  minLen: pw.length >= 12,
+  upper: /[A-Z]/.test(pw),
+  lower: /[a-z]/.test(pw),
+  digit: /\d/.test(pw),
+  special: /[^A-Za-z0-9\s]/.test(pw),
+  noSpaces: !/\s/.test(pw)
+});
+const isStrongPassword = (pw = '') => {
+  const r = checkPasswordPolicy(pw);
+  return r.minLen && r.upper && r.lower && r.digit && r.special && r.noSpaces;
+};
+const PASSWORD_POLICY_MSG = 'Password must be at least 12 characters with 1 uppercase, 1 lowercase, 1 number, 1 special character, and no spaces.';
+
+function PasswordPolicyInfo({ password = '' }) {
+  const [pinned, setPinned] = useState(false);
+  const r = checkPasswordPolicy(password);
+  const items = [
+    { ok: r.minLen, label: 'At least 12 characters' },
+    { ok: r.upper, label: 'At least 1 uppercase letter (A–Z)' },
+    { ok: r.lower, label: 'At least 1 lowercase letter (a–z)' },
+    { ok: r.digit, label: 'At least 1 number (0–9)' },
+    { ok: r.special, label: 'At least 1 special character (!@#$%^&*)' },
+    { ok: r.noSpaces, label: 'No spaces allowed' }
+  ];
+  return (
+    <span className="relative inline-flex items-center group ml-1.5 align-middle">
+      <button
+        type="button"
+        onClick={() => setPinned(p => !p)}
+        onBlur={() => setPinned(false)}
+        aria-label="Password policy details"
+        title="Hover or click for password policy"
+        className="w-4 h-4 rounded-full bg-brass/15 hover:bg-brass text-brass hover:text-white border border-brass/50 text-[10px] font-serif font-bold italic inline-flex items-center justify-center cursor-pointer transition"
+      >
+        i
+      </button>
+      <div
+        className={`${pinned ? 'block' : 'hidden group-hover:block group-focus-within:block'} absolute left-1/2 -translate-x-1/2 sm:left-0 sm:translate-x-0 bottom-full mb-2 w-64 p-3 rounded-xl bg-white text-ink border border-brass/40 shadow-2xl z-50 text-[11px] leading-snug pointer-events-none`}
+      >
+        <p className="font-bold text-ink mb-1.5 border-b border-ink/10 pb-1">Password Policy (Min. 12 chars)</p>
+        <ul className="space-y-1">
+          {items.map((it, idx) => (
+            <li key={idx} className={`flex items-center gap-1.5 font-medium ${password ? (it.ok ? 'text-emerald-700' : 'text-rose-600') : 'text-ink/75'}`}>
+              <span className="font-bold">{password ? (it.ok ? '✓' : '✗') : '•'}</span>
+              <span>{it.label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </span>
+  );
+}
+
+// ============================================================================
 // INDIAN STATES & UNION TERRITORIES
 // ============================================================================
 const INDIAN_STATES = [
@@ -7892,7 +7951,7 @@ export default function App() {
                   >
                     <input
                       value={pincodeInput}
-                      onChange={e => setPincodeInput(e.target.value)}
+                      onChange={e => setPincodeInput(sanitizeDigits(e.target.value, 6))}
                       maxLength={6}
                       inputMode="numeric"
                       placeholder="Enter 6-digit delivery pincode..."
@@ -8692,10 +8751,11 @@ export default function App() {
                         const state = (fd.get('state') || '').trim();
                         const pin = (fd.get('pin') || '').trim();
 
-                        if (!name) return showToast('Please enter recipient name', true);
-                        if (!phone || phone.replace(/\D/g, '').length < 10) return showToast('Please enter a valid 10-digit mobile number', true);
-                        if (!street) return showToast('Please enter street or locality', true);
-                        if (!city) return showToast('Please enter city', true);
+                        if (!name || name.length < 2 || !/[a-zA-Z]/.test(name)) return showToast('Please enter a valid recipient name', true);
+                        const cleanPhone = phone.replace(/\D/g, '');
+                        if (cleanPhone.length !== 10) return showToast('Please enter a valid 10-digit mobile number', true);
+                        if (!street || street.length < 3) return showToast('Please enter street or locality', true);
+                        if (!city || !/[a-zA-Z]/.test(city)) return showToast('Please enter a valid city or district', true);
                         if (!pin || pin.replace(/\D/g, '').length !== 6) return showToast('Please enter a valid 6-digit pincode', true);
 
                         const fullStreet = flat ? `${flat}, ${street}` : street;
@@ -8786,7 +8846,9 @@ export default function App() {
                               type="tel"
                               required
                               name="phone"
+                              inputMode="numeric"
                               defaultValue={currentUser?.mobile ? currentUser.mobile.replace(/\D/g, '').slice(-10) : ''}
+                              onInput={e => { e.target.value = sanitizeDigits(e.target.value, 10); }}
                               maxLength={10}
                               placeholder="9876543210"
                               pattern="[0-9]{10}"
@@ -8857,7 +8919,7 @@ export default function App() {
                             required
                             name="city"
                             value={addrCity}
-                            onChange={e => setAddrCity(e.target.value)}
+                            onChange={e => setAddrCity(e.target.value.replace(/[^a-zA-Z\s.\-']/g, ''))}
                             placeholder="e.g. Bengaluru"
                             className="w-full text-xs font-medium"
                           />
@@ -10082,6 +10144,7 @@ export default function App() {
                       <div>
                         <label className="block text-xs font-bold text-ink/80 mb-1">
                           Password <span className="text-rose-600">*</span>
+                          <PasswordPolicyInfo password={staffRegPassword} />
                         </label>
                         <input
                           type="password"
@@ -13955,8 +14018,9 @@ export default function App() {
                           required
                           type="tel"
                           inputMode="numeric"
+                          maxLength={selectedCountry.code === '+91' ? 10 : 15}
                           value={authMobileInput}
-                          onChange={e => setAuthMobileInput(e.target.value)}
+                          onChange={e => setAuthMobileInput(sanitizeDigits(e.target.value, selectedCountry.code === '+91' ? 10 : 15))}
                           placeholder="Registered 10-digit mobile"
                           className="flex-1 text-xs font-medium tracking-wide"
                         />
@@ -14058,7 +14122,8 @@ export default function App() {
                     <div>
                       <label className="block text-[11px] font-bold text-ink/80 mb-1">
                         New Password <span className="text-rose-600">*</span>
-                        <span className="text-[10px] text-ink/50 font-normal ml-1.5">(min. 6 characters)</span>
+                        <span className="text-[10px] text-ink/50 font-normal ml-1.5">(min. 12 characters)</span>
+                        <PasswordPolicyInfo password={forgotNewPassInput} />
                       </label>
                       <div className="relative">
                         <input
@@ -14113,8 +14178,8 @@ export default function App() {
                       type="button"
                       disabled={isResettingPassword}
                       onClick={async () => {
-                        if (!forgotNewPassInput || forgotNewPassInput.length < 6) {
-                          return showToast('Password must be at least 6 characters long', true);
+                        if (!isStrongPassword(forgotNewPassInput)) {
+                          return showToast(PASSWORD_POLICY_MSG, true);
                         }
                         if (forgotNewPassInput !== forgotConfirmPassInput) {
                           return showToast('New password and Confirm password do not match', true);
@@ -14180,6 +14245,9 @@ export default function App() {
                   const cleanDigits = rawMobile.replace(/\D/g, '');
 
                   if (!cleanDigits) return showToast('Please enter your mobile number', true);
+                  if (selectedCountry.code === '+91' ? cleanDigits.length !== 10 : cleanDigits.length < 7) {
+                    return showToast(selectedCountry.code === '+91' ? 'Please enter a valid 10-digit mobile number' : 'Please enter a valid mobile number', true);
+                  }
                   const fullMobile = rawMobile.startsWith('+') ? rawMobile : `${selectedCountry.code}${cleanDigits}`;
 
                   setIsAuthSubmitting(true);
@@ -14240,18 +14308,15 @@ export default function App() {
                       const confirmPass = (authConfirmPassInput || fd.get('confirmPassword') || '').trim();
                       const otp = (fd.get('otp') || '').trim();
 
-                      if (!name) return showToast('Please enter your full name', true);
+                      if (!name || name.length < 2 || !/[a-zA-Z]/.test(name)) return showToast('Please enter a valid full name', true);
                       if (!age || isNaN(age) || age < 10 || age > 120) return showToast('Please enter a valid age (10–120)', true);
                       if (!gender) return showToast('Please select your gender', true);
-                      if (!email) return showToast('Please enter your email', true);
-                      if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters long', true);
-                      if (pass !== confirmPass) return showToast('Password and Confirm Password do not match', true);
-                      if (!otp) return showToast('Please enter the 6-digit OTP sent to your phone', true);
-
-                      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-                      if (!emailRegex.test(email)) {
+                      if (!email || !EMAIL_REGEX.test(email)) {
                         return showToast('Please enter a valid email address (e.g. name@domain.com)', true);
                       }
+                      if (!isStrongPassword(pass)) return showToast(PASSWORD_POLICY_MSG, true);
+                      if (pass !== confirmPass) return showToast('Password and Confirm Password do not match', true);
+                      if (!otp || otp.replace(/\D/g, '').length !== 6) return showToast('Please enter the 6-digit OTP sent to your phone', true);
 
                       try {
                         const res = await fetch('/api/auth/register', {
@@ -14377,9 +14442,11 @@ export default function App() {
                           required 
                           name="age" 
                           type="number" 
+                          inputMode="numeric"
                           min="10" 
                           max="120" 
                           defaultValue={25}
+                          onInput={e => { e.target.value = sanitizeDigits(e.target.value, 3); }}
                           className="w-full text-xs font-medium text-center" 
                         />
                       </div>
@@ -14465,8 +14532,9 @@ export default function App() {
                         name="mobile"
                         type="tel"
                         inputMode="numeric"
+                        maxLength={selectedCountry.code === '+91' ? 10 : 15}
                         value={authMobileInput}
-                        onChange={e => setAuthMobileInput(e.target.value)}
+                        onChange={e => setAuthMobileInput(sanitizeDigits(e.target.value, selectedCountry.code === '+91' ? 10 : 15))}
                         placeholder={selectedCountry.placeholder || "Enter mobile number *"}
                         className="flex-1 text-xs font-medium tracking-wide"
                       />
@@ -14523,7 +14591,8 @@ export default function App() {
                     <div>
                       <label className="block text-[11px] font-bold text-ink/80 mb-1">
                         Create Password <span className="text-rose-600">*</span>
-                        <span className="text-[10px] text-ink/50 font-normal ml-1.5">(min. 6 characters)</span>
+                        <span className="text-[10px] text-ink/50 font-normal ml-1.5">(min. 12 characters)</span>
+                        <PasswordPolicyInfo password={authPasswordInput} />
                       </label>
                       <div className="relative">
                         <input
@@ -14587,7 +14656,9 @@ export default function App() {
                         <input
                           required
                           name="otp"
+                          inputMode="numeric"
                           maxLength={6}
+                          onInput={e => { e.target.value = sanitizeDigits(e.target.value, 6); }}
                           placeholder="6-digit OTP"
                           className="flex-1 text-xs font-mono tracking-widest text-center font-bold"
                         />
