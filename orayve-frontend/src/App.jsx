@@ -1406,14 +1406,14 @@ export default function App() {
     return c.toUpperCase();
   };
 
-  // Auto-advance Home Showcase carousel in a circular loop (pauses immediately on touch/mouse interaction, resumes on release)
+  // Auto-advance Home Showcase carousel in a circular loop (1.40x faster, pauses on touch/drag, resumes on release)
   useEffect(() => {
     if (view !== 'store' || mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories' || isShowcasePaused) return;
     const timer = setInterval(() => {
-      if (typeof window !== 'undefined' && window.scrollY > 100) return;
+      if (typeof window !== 'undefined' && window.scrollY > 120) return;
       setShowcaseTransitionOn(true);
       setMobileShowcaseIndex(prev => prev + 1);
-    }, 5400);
+    }, 3800);
     return () => clearInterval(timer);
   }, [view, mobileSectionFocused, onlyWishlist, searchQuery, selectedCat, isShowcasePaused]);
 
@@ -5853,7 +5853,6 @@ export default function App() {
                     setIsShowcasePaused(false);
                   }}
                   onTouchCancel={() => setIsShowcasePaused(false)}
-                  onMouseEnter={() => setIsShowcasePaused(true)}
                   onMouseLeave={() => {
                     mouseDragStartRef.current.active = false;
                     setIsShowcasePaused(false);
@@ -5872,6 +5871,7 @@ export default function App() {
                       }
                     }
                     mouseDragStartRef.current.active = false;
+                    setIsShowcasePaused(false);
                   }}
                   className="relative w-full h-[76vh] sm:h-[80vh] min-h-[460px] max-h-[820px] rounded-none overflow-hidden bg-[#F4EFE6] select-none"
                 >
@@ -5977,7 +5977,7 @@ export default function App() {
                     }
                   }}
                   className={`relative z-10 flex w-full h-full will-change-transform ${
-                    showcaseTransitionOn ? 'transition-transform duration-[2000ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : 'transition-none'
+                    showcaseTransitionOn ? 'transition-transform duration-[1400ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : 'transition-none'
                   }`}
                 >
                   {extendedSlides.map((slideProd, sIdx) => {
