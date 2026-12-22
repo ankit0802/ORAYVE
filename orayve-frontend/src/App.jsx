@@ -914,7 +914,11 @@ export default function App() {
   const [selectedGender, setSelectedGender] = useState('All'); // 'All' | 'Men' | 'Women' | 'Kids'
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileBrandSlide, setMobileBrandSlide] = useState(0);
-  const [mobileShowcaseIndex, setMobileShowcaseIndex] = useState(0);
+  const [mobileShowcaseIndex, setMobileShowcaseIndex] = useState(1);
+  const [showcaseTransitionOn, setShowcaseTransitionOn] = useState(true);
+  const [isShowcasePaused, setIsShowcasePaused] = useState(false);
+  const showcaseDraggedRef = useRef(false);
+  const mouseDragStartRef = useRef({ x: 0, y: 0, active: false });
   const [mobileSectionFocused, setMobileSectionFocused] = useState(false);
   const mobileTouchStartRef = useRef({ x: 0, y: 0 });
   const searchInputRef = useRef(null);
@@ -1402,15 +1406,16 @@ export default function App() {
     return c.toUpperCase();
   };
 
-  // Auto-advance Home Showcase carousel from right to left (only when at top of Home so scrolling stays butter-smooth)
+  // Auto-advance Home Showcase carousel in a circular loop (pauses immediately on touch/mouse interaction, resumes on release)
   useEffect(() => {
-    if (view !== 'store' || mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') return;
+    if (view !== 'store' || mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories' || isShowcasePaused) return;
     const timer = setInterval(() => {
       if (typeof window !== 'undefined' && window.scrollY > 100) return;
+      setShowcaseTransitionOn(true);
       setMobileShowcaseIndex(prev => prev + 1);
     }, 5400);
     return () => clearInterval(timer);
-  }, [view, mobileSectionFocused, onlyWishlist, searchQuery, selectedCat]);
+  }, [view, mobileSectionFocused, onlyWishlist, searchQuery, selectedCat, isShowcasePaused]);
 
   const fetchAdminChatbotStats = async () => {
     try {
@@ -5811,7 +5816,9 @@ export default function App() {
             }
 
             const total = showcaseList.length || 1;
-            const safeIdx = ((mobileShowcaseIndex % total) + total) % total;
+            const extendedSlides = total > 1 ? [showcaseList[total - 1], ...showcaseList, showcaseList[0]] : showcaseList;
+            const trackIdx = total > 1 ? Math.max(0, Math.min(total + 1, mobileShowcaseIndex)) : 0;
+            const safeIdx = total > 1 ? ((trackIdx - 1) % total + total) % total : 0;
             const curProd = showcaseList[safeIdx] || products[0];
             if (!curProd) return null;
             const curVar = getActiveVariant(curProd);
@@ -5819,24 +5826,52 @@ export default function App() {
             const curGender = curProd.targetGender || inferTargetGender(curProd.cat, curProd.title, 0);
 
             const stepShowcase = (delta) => {
-              setMobileShowcaseIndex(prev => ((prev + delta) % total + total) % total);
+              setShowcaseTransitionOn(true);
+              setMobileShowcaseIndex(prev => {
+                if (total <= 1) return 0;
+                return Math.max(0, Math.min(total + 1, prev + delta));
+              });
             };
 
             return (
               <div className="w-full px-0 pt-0 pb-4 sm:pb-6 bg-[#FAF8F5] [overflow-anchor:none]">
                 <section
                   onTouchStart={e => {
+                    setIsShowcasePaused(true);
                     const t = e.touches?.[0];
                     if (t) mobileTouchStartRef.current = { x: t.clientX, y: t.clientY };
                   }}
                   onTouchEnd={e => {
                     const t = e.changedTouches?.[0];
-                    if (!t) return;
-                    const dx = t.clientX - mobileTouchStartRef.current.x;
-                    const dy = t.clientY - mobileTouchStartRef.current.y;
-                    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                      stepShowcase(dx < 0 ? 1 : -1);
+                    if (t) {
+                      const dx = t.clientX - mobileTouchStartRef.current.x;
+                      const dy = t.clientY - mobileTouchStartRef.current.y;
+                      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                        stepShowcase(dx < 0 ? 1 : -1);
+                      }
                     }
+                    setIsShowcasePaused(false);
+                  }}
+                  onTouchCancel={() => setIsShowcasePaused(false)}
+                  onMouseEnter={() => setIsShowcasePaused(true)}
+                  onMouseLeave={() => {
+                    mouseDragStartRef.current.active = false;
+                    setIsShowcasePaused(false);
+                  }}
+                  onMouseDown={e => {
+                    setIsShowcasePaused(true);
+                    mouseDragStartRef.current = { x: e.clientX, y: e.clientY, active: true };
+                    showcaseDraggedRef.current = false;
+                  }}
+                  onMouseUp={e => {
+                    if (mouseDragStartRef.current.active) {
+                      const dx = e.clientX - mouseDragStartRef.current.x;
+                      if (Math.abs(dx) > 45) {
+                        showcaseDraggedRef.current = true;
+                        stepShowcase(dx < 0 ? 1 : -1);
+                      }
+                    }
+                    mouseDragStartRef.current.active = false;
                   }}
                   className="relative w-full h-[76vh] sm:h-[80vh] min-h-[460px] max-h-[820px] rounded-none overflow-hidden bg-[#F4EFE6] select-none"
                 >
@@ -5860,8 +5895,10 @@ export default function App() {
                           type="button"
                           onClick={() => {
                             setSelectedGender(tab.key);
-                            setMobileShowcaseIndex(0);
+                            setShowcaseTransitionOn(false);
+                            setMobileShowcaseIndex(1);
                             setCurrentPage(1);
+                            requestAnimationFrame(() => setShowcaseTransitionOn(true));
                           }}
                           className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold tracking-wide transition-all duration-300 cursor-pointer ${
                             active
@@ -5924,17 +5961,35 @@ export default function App() {
                   })()}
                 </div>
 
-                {/* Full-Bleed 4K Product Visual Track (Slow Smooth Horizontal Glide · Swipe ONLY on Image · Click Opens Category) */}
+                {/* Full-Bleed 4K Product Visual Track (True Circular Clone-Slide Loop · Pauses on Touch/Mouse · Click Opens Category) */}
                 <div
-                  style={{ transform: `translate3d(-${safeIdx * 100}%, 0, 0)` }}
-                  className="relative z-10 flex w-full h-full transition-transform duration-[2000ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                  style={{ transform: `translate3d(-${trackIdx * 100}%, 0, 0)` }}
+                  onTransitionEnd={e => {
+                    if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
+                    if (total > 1 && trackIdx === total + 1) {
+                      setShowcaseTransitionOn(false);
+                      setMobileShowcaseIndex(1);
+                      requestAnimationFrame(() => requestAnimationFrame(() => setShowcaseTransitionOn(true)));
+                    } else if (total > 1 && trackIdx === 0) {
+                      setShowcaseTransitionOn(false);
+                      setMobileShowcaseIndex(total);
+                      requestAnimationFrame(() => requestAnimationFrame(() => setShowcaseTransitionOn(true)));
+                    }
+                  }}
+                  className={`relative z-10 flex w-full h-full will-change-transform ${
+                    showcaseTransitionOn ? 'transition-transform duration-[2000ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : 'transition-none'
+                  }`}
                 >
-                  {showcaseList.map((slideProd, sIdx) => {
+                  {extendedSlides.map((slideProd, sIdx) => {
                     const slideVar = getActiveVariant(slideProd);
                     return (
                       <div
                         key={`hero-slide-${slideProd.id}-${sIdx}`}
                         onClick={() => {
+                          if (showcaseDraggedRef.current) {
+                            showcaseDraggedRef.current = false;
+                            return;
+                          }
                           setOnlyWishlist(false);
                           setSearchQuery('');
                           setSelectedCat(slideProd.cat);
@@ -5984,7 +6039,10 @@ export default function App() {
                         key={idx}
                         type="button"
                         aria-label={`Product ${idx + 1}`}
-                        onClick={() => setMobileShowcaseIndex(idx)}
+                        onClick={() => {
+                          setShowcaseTransitionOn(true);
+                          setMobileShowcaseIndex(total > 1 ? idx + 1 : 0);
+                        }}
                         className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
                           safeIdx % 6 === idx ? 'w-5 bg-white shadow-sm' : 'w-1.5 bg-white/50'
                         }`}
