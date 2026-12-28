@@ -8,6 +8,10 @@ services:
     buildCommand: npm install
     startCommand: node server.js
     envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SITE_URL
+        value: https://orayve.in
       - key: NEON_DATABASE_URL
         sync: false
       - key: JWT_SECRET
