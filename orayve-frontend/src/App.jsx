@@ -4613,6 +4613,93 @@ export default function App() {
     handleShare(pid);
   };
 
+  const renderAvailableCouponsDrawer = () => {
+    const activeCoupons = coupons.filter(c => c.on);
+    return (
+      <div className="mt-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (!showAvailableCoupons) refreshLiveCoupons();
+            setShowAvailableCoupons(prev => !prev);
+          }}
+          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brass hover:text-ink transition cursor-pointer"
+        >
+          <Ticket className="w-3 h-3" />
+          <span>{showAvailableCoupons ? 'Hide Available Coupons' : `View All Available Coupons (${activeCoupons.length})`}</span>
+          {showAvailableCoupons ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        </button>
+
+        {showAvailableCoupons && (
+          <div className="mt-2 p-2.5 rounded-xl bg-bone/70 border border-brass/30 space-y-2 max-h-56 overflow-y-auto">
+            {activeCoupons.length === 0 ? (
+              <p className="text-[11px] text-ink/60 text-center py-2">No active coupons available right now.</p>
+            ) : (
+              activeCoupons.map(cp => {
+                const isApplied = appliedCoupon === cp.code;
+                const isEligible = cartSummary.sub >= (cp.min || 0);
+                const discDesc = cp.type === 'P'
+                  ? `${cp.val}% OFF${cp.max && cp.max < 1000000 ? ` (up to ${inr(cp.max)})` : ''}`
+                  : `${inr(cp.val)} FLAT OFF`;
+                return (
+                  <div
+                    key={cp.code}
+                    className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-[11px] transition ${
+                      isApplied
+                        ? 'bg-emerald-50 border-emerald-300'
+                        : 'bg-white border-ink/10 hover:border-brass/50'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-extrabold text-[11px] px-1.5 py-0.5 rounded bg-ink text-gold">
+                          {cp.code}
+                        </span>
+                        <span className="font-bold text-ink truncate">{discDesc}</span>
+                      </div>
+                      <p className="text-[10px] text-ink/60 mt-0.5">
+                        Min. order: <b>{inr(cp.min || 0)}</b>
+                        {!isEligible && (
+                          <span className="text-amber-700 font-semibold ml-1">
+                            · Add {inr((cp.min || 0) - cartSummary.sub)} more
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    {isApplied ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedCoupon('');
+                          setCouponInput('');
+                          showToast(`Removed coupon ${cp.code}`);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[10px] hover:bg-rose-100 hover:text-rose-800 transition shrink-0 cursor-pointer"
+                      >
+                        Applied · Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCouponInput(cp.code);
+                          applyCouponCode(cp.code);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-brass text-ink font-bold text-[10px] hover:bg-ink hover:text-gold transition shrink-0 cursor-pointer"
+                      >
+                        Apply
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const applyCouponCode = (codeToApply) => {
     const code = (codeToApply || couponInput).trim().toUpperCase();
     const cp = coupons.find(c => String(c.code || '').toUpperCase() === code && c.on);
@@ -8573,92 +8660,7 @@ export default function App() {
                   </div>
 
                   {/* View All Available Coupons Toggle & Drawer */}
-                  {(() => {
-                    const activeCoupons = coupons.filter(c => c.on);
-                    return (
-                      <div className="mt-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!showAvailableCoupons) refreshLiveCoupons();
-                            setShowAvailableCoupons(prev => !prev);
-                          }}
-                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brass hover:text-ink transition cursor-pointer"
-                        >
-                          <Ticket className="w-3 h-3" />
-                          <span>{showAvailableCoupons ? 'Hide Available Coupons' : `View All Available Coupons (${activeCoupons.length})`}</span>
-                          {showAvailableCoupons ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                        </button>
-
-                        {showAvailableCoupons && (
-                          <div className="mt-2 p-2.5 rounded-xl bg-bone/70 border border-brass/30 space-y-2 max-h-56 overflow-y-auto">
-                            {activeCoupons.length === 0 ? (
-                              <p className="text-[11px] text-ink/60 text-center py-2">No active coupons available right now.</p>
-                            ) : (
-                              activeCoupons.map(cp => {
-                                const isApplied = appliedCoupon === cp.code;
-                                const isEligible = cartSummary.sub >= (cp.min || 0);
-                                const discDesc = cp.type === 'P'
-                                  ? `${cp.val}% OFF${cp.max && cp.max < 1000000 ? ` (up to ${inr(cp.max)})` : ''}`
-                                  : `${inr(cp.val)} FLAT OFF`;
-                                return (
-                                  <div
-                                    key={cp.code}
-                                    className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-[11px] transition ${
-                                      isApplied
-                                        ? 'bg-emerald-50 border-emerald-300'
-                                        : 'bg-white border-ink/10 hover:border-brass/50'
-                                    }`}
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="font-mono font-extrabold text-[11px] px-1.5 py-0.5 rounded bg-ink text-gold">
-                                          {cp.code}
-                                        </span>
-                                        <span className="font-bold text-ink truncate">{discDesc}</span>
-                                      </div>
-                                      <p className="text-[10px] text-ink/60 mt-0.5">
-                                        Min. order: <b>{inr(cp.min || 0)}</b>
-                                        {!isEligible && (
-                                          <span className="text-amber-700 font-semibold ml-1">
-                                            · Add {inr((cp.min || 0) - cartSummary.sub)} more
-                                          </span>
-                                        )}
-                                      </p>
-                                    </div>
-                                    {isApplied ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setAppliedCoupon('');
-                                          setCouponInput('');
-                                          showToast(`Removed coupon ${cp.code}`);
-                                        }}
-                                        className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[10px] hover:bg-rose-100 hover:text-rose-800 transition shrink-0 cursor-pointer"
-                                      >
-                                        Applied · Remove
-                                      </button>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setCouponInput(cp.code);
-                                          applyCouponCode(cp.code);
-                                        }}
-                                        className="px-2.5 py-1 rounded-lg bg-brass text-ink font-bold text-[10px] hover:bg-ink hover:text-gold transition shrink-0 cursor-pointer"
-                                      >
-                                        Apply
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                  {renderAvailableCouponsDrawer()}
                 </div>
 
                 <div className="border-t border-ink/10 pt-3 space-y-2 w-full min-w-0">
@@ -9235,6 +9237,7 @@ export default function App() {
                       </button>
                     </div>
                   )}
+                  {!appliedCoupon && renderAvailableCouponsDrawer()}
                   {effectiveAuraDiscount > 0 && (
                     <div className="flex justify-between text-amber-800 font-extrabold bg-amber-50 p-1.5 rounded-lg border border-amber-200">
                       <span className="flex items-center gap-1">
