@@ -840,38 +840,21 @@ export default function App() {
     return DEFAULT_COUPONS;
   });
 
-  // User & Sessions
-  const [users, setUsers] = useState(() => {
-    try {
-      const local = localStorage.getItem('orv_users');
-      if (local) return JSON.parse(local);
-    } catch {}
-    return [];
-  });
+  // User & Sessions (kept in React state; never cached as raw PII lists in localStorage)
+  const [users, setUsers] = useState([]);
 
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const local = localStorage.getItem('orv_user');
-      if (local) return JSON.parse(local);
+      const tok = localStorage.getItem('orv_auth_token');
+      if (local && tok) return JSON.parse(local);
     } catch {}
     return null;
   });
 
-  const [addresses, setAddresses] = useState(() => {
-    try {
-      const local = localStorage.getItem('orv_addrs');
-      if (local) return JSON.parse(local);
-    } catch {}
-    return [];
-  });
+  const [addresses, setAddresses] = useState([]);
 
-  const [orders, setOrders] = useState(() => {
-    try {
-      const local = localStorage.getItem('orv_orders');
-      if (local) return JSON.parse(local);
-    } catch {}
-    return [];
-  });
+  const [orders, setOrders] = useState([]);
 
   // Shopping State
   const [cart, setCart] = useState(() => {

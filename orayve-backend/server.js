@@ -22,7 +22,10 @@ const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? crypto.randomBytes(32).t
 if (IS_PROD && !process.env.JWT_SECRET) {
   console.warn('[SECURITY] WARNING: JWT_SECRET env var is not set in production; using ephemeral runtime key.');
 }
-const SUPER_ADMIN_PASS = process.env.SUPER_ADMIN_PASS || 'Aura@2210';
+const SUPER_ADMIN_PASS = process.env.SUPER_ADMIN_PASS || (IS_PROD ? crypto.randomBytes(24).toString('hex') : 'Aura@2210');
+if (IS_PROD && !process.env.SUPER_ADMIN_PASS) {
+  console.warn('[SECURITY] WARNING: SUPER_ADMIN_PASS env var is not set in production; generated ephemeral random admin secret.');
+}
 
 let ADMIN_USERS = [
   {
@@ -70,34 +73,34 @@ loadAdminUsersFromDb();
 // ============================================================================
 // REAL SERVER-SIDE JWT AUTHENTICATION, RBAC & OWNERSHIP GUARDS
 // ============================================================================
-function extractJwtToken(req) {
+function extractJwtToken(req, allowQueryToken = false) {
   const authHeader = req.headers['authorization'] || '';
   if (typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')) {
     return authHeader.slice(7).trim();
   }
-  if (req.query && typeof req.query.token === 'string' && req.query.token.trim()) {
+  if (allowQueryToken && req.query && typeof req.query.token === 'string' && req.query.token.trim()) {
     return req.query.token.trim();
   }
   return '';
 }
 
 function getOptionalUser(req) {
-  const token = extractJwtToken(req);
+  const token = extractJwtToken(req, false);
   if (!token) return null;
   try {
-    return jwt.verify(token, JWT_SECRET);
+    return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
     return null;
   }
 }
 
 const requireAuth = (req, res, next) => {
-  const token = extractJwtToken(req);
+  const token = extractJwtToken(req, false);
   if (!token) {
     return res.status(401).json({ success: false, message: 'Authentication required. Please sign in.' });
   }
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     req.user = decoded;
     return next();
   } catch {
@@ -105,15 +108,29 @@ const requireAuth = (req, res, next) => {
   }
 };
 
+const requireStreamAuth = (req, res, next) => {
+  const token = extractJwtToken(req, true);
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Authentication required. Please sign in.' });
+  }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    req.user = decoded;
+    return next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'Session expired or invalid token.' });
+  }
+};
+
 const isAdminRole = (role) => role === 'SUPER_ADMIN' || role === 'VIEWER_ADMIN' || role === 'ADMIN';
 
 const requireAdmin = (req, res, next) => {
-  const token = extractJwtToken(req);
+  const token = extractJwtToken(req, false);
   if (!token) {
     return res.status(401).json({ success: false, message: 'Admin authentication required.' });
   }
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     if (!isAdminRole(decoded.role)) {
       return res.status(403).json({ success: false, message: 'Access Denied: Admin privileges required.' });
     }
@@ -125,12 +142,12 @@ const requireAdmin = (req, res, next) => {
 };
 
 const guardSuperAdminWrite = (req, res, next) => {
-  const token = extractJwtToken(req);
+  const token = extractJwtToken(req, false);
   if (!token) {
     return res.status(401).json({ success: false, message: 'Super Admin authentication required.' });
   }
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     if (decoded.role !== 'SUPER_ADMIN') {
       return res.status(403).json({
         success: false,
@@ -653,13 +670,15 @@ app.get('/api/pincode/:pin', async (req, res) => {
 // 2. AUTHENTICATION & USER APIS
 // ============================================================================
 
-// In-memory live OTP storage: mobile -> { otp, exp, attempts }
+// In-memory live OTP storage: last10-digit mobile -> { otp, exp, attempts }
 const LIVE_OTPS = new Map();
+const normalizeOtpKey = (mobile) => String(mobile || '').replace(/[^0-9]/g, '').slice(-10);
 
 function verifyOtpHelper(mobile, userOtp, consume = true) {
   if (!userOtp) return false;
   const trimmed = String(userOtp).trim();
-  const clean = (mobile || '').replace(/\s+/g, '');
+  const clean = normalizeOtpKey(mobile);
+  if (!clean) return false;
   const entry = LIVE_OTPS.get(clean);
   if (!entry) return false;
   if (Date.now() > entry.exp) {
@@ -678,6 +697,14 @@ function verifyOtpHelper(mobile, userOtp, consume = true) {
   if (entry.attempts >= 5) LIVE_OTPS.delete(clean);
   return false;
 }
+
+const certVerifyLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many warranty verification requests. Please try again later.' }
+});
 
 const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -767,8 +794,14 @@ app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
     }
   }
 
+  if (LIVE_OTPS.size > 5000) {
+    const now = Date.now();
+    for (const [k, v] of LIVE_OTPS.entries()) {
+      if (now > v.exp) LIVE_OTPS.delete(k);
+    }
+  }
   const liveOtp = String(crypto.randomInt(100000, 1000000));
-  LIVE_OTPS.set(cleanMobile, { otp: liveOtp, exp: Date.now() + 5 * 60 * 1000, attempts: 0 });
+  LIVE_OTPS.set(last10, { otp: liveOtp, exp: Date.now() + 5 * 60 * 1000, attempts: 0 });
 
   // Dispatch live carrier SMS if API keys are configured in .env
   const fast2smsKey = process.env.FAST2SMS_API_KEY;
@@ -1004,7 +1037,7 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
 });
 
 // POST /api/auth/forgot-password/verify-otp (Step 1 validation)
-app.post('/api/auth/forgot-password/verify-otp', async (req, res) => {
+app.post('/api/auth/forgot-password/verify-otp', authLimiter, async (req, res) => {
   const { mobile, otp } = req.body;
   const m = (mobile || '').trim();
   const o = (otp || '').trim();
@@ -1352,13 +1385,19 @@ function numberToWordsServer(num) {
 }
 
 // POST /api/checkout/place-order
-app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
-  const { mobile, addr, items, pay, coupon, auraPoints, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
-  if (!items || !items.length || !addr) {
-    return res.status(400).json({ success: false, message: 'Cart items and address required' });
+app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, res) => {
+  const { addr, items, pay, coupon, auraPoints, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
+  const mobile = isAdminRole(req.user.role) && req.body.mobile ? req.body.mobile : req.user.mobile;
+  if (!mobile) {
+    return res.status(401).json({ success: false, message: 'Authenticated user mobile required' });
   }
-  if (razorpayPaymentId || razorpayOrderId || razorpaySignature) {
-    if (!verifyRazorpaySignature(razorpayOrderId || '', razorpayPaymentId || '', razorpaySignature || '')) {
+  if (!Array.isArray(items) || items.length === 0 || items.length > 50 || !addr) {
+    return res.status(400).json({ success: false, message: 'Valid cart items (1-50) and address required' });
+  }
+  const hasAnyRazorpayField = Boolean(razorpayPaymentId || razorpayOrderId || razorpaySignature);
+  const requireGatewayProof = IS_PROD && Boolean(process.env.RAZORPAY_KEY_SECRET) && String(pay || '').toUpperCase() !== 'COD';
+  if (hasAnyRazorpayField || requireGatewayProof) {
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature || !verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature)) {
       return res.status(400).json({ success: false, message: 'Payment signature verification failed.' });
     }
   }
@@ -1372,7 +1411,7 @@ app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
     const prod = PRODUCTS.find(p => p.id === item.pid);
     if (!prod) continue;
     const variant = prod.v.find(v => v.id === item.vid) || prod.v[0];
-    const qty = Math.max(1, parseInt(item.qty || item.q || 1));
+    const qty = Math.min(20, Math.max(1, parseInt(item.qty || item.q || 1) || 1));
 
     // Verify stock
     if (variant.stock < qty) {
@@ -1393,6 +1432,10 @@ app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
       pid: prod.id,
       vid: variant.id
     });
+  }
+
+  if (processedItems.length === 0) {
+    return res.status(400).json({ success: false, message: 'No valid products in cart.' });
   }
 
   // Coupon discount computation (check PostgreSQL first, fallback to in-memory COUPONS)
@@ -1446,9 +1489,9 @@ app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
 
   if (requestedAura > 0) {
     let userWalletBalance = 0;
-    if (pool && mobile) {
+    const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
+    if (pool && cleanMob) {
       try {
-        const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
         const wQ = await pool.query('SELECT balance_points FROM public.user_wallets WHERE user_mobile = $1', [cleanMob]);
         if (wQ.rows.length) {
           userWalletBalance = Math.max(0, parseInt(wQ.rows[0].balance_points) || 0);
@@ -1456,6 +1499,9 @@ app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
       } catch (e) {
         console.warn('[DB] Error checking wallet for checkout:', e.message);
       }
+    } else if (!pool && cleanMob) {
+      const memUser = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+      userWalletBalance = Math.max(0, parseInt(memUser?.points ?? 500) || 0);
     }
 
     const maxFromWallet = Math.floor(userWalletBalance * 0.80);
@@ -1469,6 +1515,22 @@ app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
   const randNum = crypto.randomInt(100000, 1000000);
   const orderId = `ORD-${year}-${randNum}`;
   const invNumber = `INV-${year}-${randNum}`;
+
+  // Deduct Aura points atomically BEFORE decrementing stock or creating the order
+  if (actualAuraPoints > 0) {
+    const debited = await debitWallet(mobile, actualAuraPoints, orderId, `Aura Points redemption for Order #${orderId}`);
+    if (!debited) {
+      return res.status(409).json({ success: false, message: 'Insufficient Aura Points balance or concurrent redemption conflict.' });
+    }
+    ADMIN_NOTIFICATIONS.unshift({
+      id: `notif_${Date.now()}`,
+      title: '✦ Aura Points Redeemed',
+      message: `Customer ${mobile} redeemed ${actualAuraPoints} Aura Points (-₹${actualAuraPoints}) on Order #${orderId}. Net Paid: ₹${finalTotal}.`,
+      type: 'WALLET',
+      date: 'Just now',
+      unread: true
+    });
+  }
 
   // Decrement stock and increment sold counter in memory AND Neon PostgreSQL
   for (const item of processedItems) {
@@ -1493,19 +1555,6 @@ app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
         WHERE title = $2;
       `, [item.qty, item.title]).catch(e => console.error('[DB] Sold count update error:', e.message));
     }
-  }
-
-  // Deduct Aura points from user's live wallet if applied
-  if (actualAuraPoints > 0) {
-    await debitWallet(mobile, actualAuraPoints, orderId, `Aura Points redemption for Order #${orderId}`);
-    ADMIN_NOTIFICATIONS.unshift({
-      id: `notif_${Date.now()}`,
-      title: '✦ Aura Points Redeemed',
-      message: `Customer ${mobile} redeemed ${actualAuraPoints} Aura Points (-₹${actualAuraPoints}) on Order #${orderId}. Net Paid: ₹${finalTotal}.`,
-      type: 'WALLET',
-      date: 'Just now',
-      unread: true
-    });
   }
 
   const gstBreakdown = computeServerGstDetails({
@@ -1829,19 +1878,42 @@ app.get('/api/orders', requireAuth, async (req, res) => {
   res.json({ success: true, data: list });
 });
 
-// GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice — Owner or Admin only)
-app.get('/api/orders/:id/invoice', requireAuth, (req, res) => {
-  const order = ORDERS.find(o => o.id === req.params.id || o.inv === req.params.id);
+// GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice — Owner or Admin only, with DB fallback)
+app.get('/api/orders/:id/invoice', requireAuth, async (req, res) => {
+  let order = ORDERS.find(o => o.id === req.params.id || o.inv === req.params.id);
+  if (!order && pool) {
+    try {
+      const q = await pool.query(`
+        SELECT order_id, order_number as id, invoice_number as inv, user_mobile as mobile,
+               shipping_address_snapshot as addr, subtotal_amount as sub, discount_amount as disc,
+               aura_points_redeemed as "auraPoints", final_amount as total, payment_method as pay,
+               order_status as status, coupon_code as coupon, created_at as at
+        FROM public.orders
+        WHERE order_number = $1 OR invoice_number = $1
+        LIMIT 1;
+      `, [req.params.id]);
+      if (q.rows.length > 0) {
+        const r = q.rows[0];
+        let parsedAddr = r.addr;
+        try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
+        const itQ = await pool.query('SELECT product_title as title, color_name as color, sku, hsn_code as hsn, unit_price as price, quantity as qty FROM public.order_items WHERE order_id = $1;', [r.order_id]);
+        order = { ...r, addr: parsedAddr || {}, items: itQ.rows || [] };
+      }
+    } catch (e) {
+      console.error('[DB] Invoice fallback error:', e.message);
+    }
+  }
   if (!order) {
     return res.status(404).json({ success: false, message: 'Invoice / Order not found' });
   }
   if (!orderBelongsToUser(order, req.user)) {
     return res.status(403).json({ success: false, message: 'Access denied: you do not own this invoice' });
   }
+  const cleanPdfStr = (v, max = 80) => String(v ?? '').replace(/[\r\n\x00-\x1F\x7F]/g, ' ').trim().slice(0, max);
   const doc = new PDFDocument({ margin: 35, size: 'A4' });
 
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename=ORAYVE_GST_INVOICE_${order ? order.id : 'SAMPLE'}.pdf`);
+  res.setHeader('Content-Disposition', `attachment; filename=ORAYVE_GST_INVOICE_${cleanPdfStr(order.id, 40).replace(/[^A-Za-z0-9_-]/g, '')}.pdf`);
   doc.pipe(res);
 
   const gst = computeServerGstDetails(order);
@@ -1854,15 +1926,15 @@ app.get('/api/orders/:id/invoice', requireAuth, (req, res) => {
     .text('GSTIN: 29AABCO1234M1Z5 · State: Karnataka (Code: 29)');
 
   // Right Header Meta
-  const invNumber = order ? (order.inv || order.id) : 'INV-2026-902143';
-  const ordNumber = order ? order.id : 'ORD-2026-881230';
-  const ordDate = order ? order.at : new Date().toLocaleDateString('en-IN');
-  const recipient = order && order.addr ? (order.addr.name || 'Valued Customer') : 'Valued Customer';
-  const streetStr = order && order.addr ? (order.addr.street || order.addr.address || '') : '';
-  const cityStr = order && order.addr ? (order.addr.city || 'Bengaluru') : 'Bengaluru';
-  const stateStr = order && order.addr ? (order.addr.state || 'Karnataka') : 'Karnataka';
-  const pinStr = order && order.addr ? (order.addr.pin || order.addr.pincode || '560001') : '560001';
-  const phoneStr = order && order.addr ? (order.addr.phone || order.addr.mobile || order.mobile || '') : '';
+  const invNumber = cleanPdfStr(order.inv || order.id, 40);
+  const ordNumber = cleanPdfStr(order.id, 40);
+  const ordDate = cleanPdfStr(order.at || new Date().toLocaleDateString('en-IN'), 40);
+  const recipient = cleanPdfStr(order.addr?.name || 'Valued Customer', 60);
+  const streetStr = cleanPdfStr(order.addr?.street || order.addr?.address || '', 120);
+  const cityStr = cleanPdfStr(order.addr?.city || 'Bengaluru', 50);
+  const stateStr = cleanPdfStr(order.addr?.state || 'Karnataka', 50);
+  const pinStr = cleanPdfStr(order.addr?.pin || order.addr?.pincode || '560001', 12);
+  const phoneStr = cleanPdfStr(order.addr?.phone || order.addr?.mobile || order.mobile || '', 20);
 
   doc.fontSize(10).font('Helvetica-Bold').fillColor('#1C1B29').text('TAX INVOICE', 350, 35, { align: 'right', width: 210 });
   doc.fontSize(7.5).font('Helvetica').fillColor('#555555');
@@ -2380,13 +2452,14 @@ app.get('/api/analytics/visitors', async (req, res) => {
     recentSessions = allSess.slice(0, 25);
   }
 
+  const isAdminCaller = isAdminRole(getOptionalUser(req)?.role);
   res.json({
     success: true,
     data: {
       totalVisits,
       uniqueVisitors,
       liveActiveCount,
-      recentSessions
+      recentSessions: isAdminCaller ? recentSessions : []
     }
   });
 });
@@ -2420,9 +2493,12 @@ app.post('/api/feedback', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Rating must be between 1 and 5 stars.' });
     }
 
-    if (wordCount > 10000) {
-      return res.status(400).json({ success: false, message: 'Feedback exceeds the maximum 10,000 words limit.' });
+    const safeText = String(feedbackText || '').slice(0, 15000);
+    const computedWordCount = safeText.trim() ? safeText.trim().split(/\s+/).length : 0;
+    if (computedWordCount > 2500) {
+      return res.status(400).json({ success: false, message: 'Feedback exceeds the maximum 2,500 words limit.' });
     }
+    const safeMedia = Array.isArray(mediaAttachments) ? mediaAttachments.slice(0, 5) : [];
 
     const feedbackId = 'fb_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
 
@@ -2442,9 +2518,9 @@ app.post('/api/feedback', async (req, res) => {
         numRating,
         category,
         JSON.stringify(Array.isArray(feedbackPoints) ? feedbackPoints : []),
-        feedbackText ? feedbackText.trim() : '',
-        wordCount || (feedbackText ? feedbackText.trim().split(/\s+/).filter(Boolean).length : 0),
-        JSON.stringify(Array.isArray(mediaAttachments) ? mediaAttachments : []),
+        safeText.trim(),
+        computedWordCount,
+        JSON.stringify(safeMedia),
         JSON.stringify(deviceInfo || {})
       ]);
     }
@@ -2872,14 +2948,17 @@ function buildPersonalizedRecommendations(profile, limit = 10) {
 
 // POST /api/analytics/track (Track search, product_view, category_view, wishlist_add/remove, order)
 app.post('/api/analytics/track', async (req, res) => {
-  const prof = await recordUserBehaviorEvent(req.body || {});
+  const authed = getOptionalUser(req);
+  const safeBody = { ...(req.body || {}), userMobile: authed?.mobile || null };
+  const prof = await recordUserBehaviorEvent(safeBody);
   res.json({ success: true, data: { totalEvents: prof.total_events || 0 } });
 });
 
 // GET /api/recommendations (Personalized "Suggested for You" products)
 app.get('/api/recommendations', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  const cleanMob = req.query.mobile ? String(req.query.mobile).replace(/[^0-9]/g, '').slice(-10) : '';
+  const authed = getOptionalUser(req);
+  const cleanMob = authed?.mobile ? String(authed.mobile).replace(/[^0-9]/g, '').slice(-10) : '';
   const sessionId = req.query.sessionId ? String(req.query.sessionId).slice(0, 120) : '';
   const limit = Math.min(20, Math.max(4, parseInt(req.query.limit) || 10));
 
@@ -2952,7 +3031,7 @@ function detectConsumerSentiment(text = '') {
 
 app.post('/api/chatbot/ask', async (req, res) => {
   const { message = '', sessionId = '', userName = null, deviceType = 'Desktop' } = req.body;
-  const raw = String(message || '').trim();
+  const raw = String(message || '').trim().slice(0, 500);
   if (!raw) {
     return res.status(400).json({ success: false, message: 'Message is required' });
   }
@@ -3408,10 +3487,10 @@ app.get('/api/admin/analytics', async (req, res) => {
 
 // Helper to credit points to User's Aura Wallet
 async function creditWallet(mobile, points, orderId, description) {
-  if (!mobile || !points) return;
+  if (!mobile || !points) return false;
   const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
   const pts = Math.round(Number(points));
-  if (pts <= 0) return;
+  if (!Number.isFinite(pts) || pts <= 0) return false;
 
   if (pool) {
     try {
@@ -3426,9 +3505,27 @@ async function creditWallet(mobile, points, orderId, description) {
         INSERT INTO public.wallet_transactions (user_mobile, type, points, amount, order_id, description, status)
         VALUES ($1, 'CREDIT', $2, $3, $4, $5, 'SUCCESS');
       `, [cleanMob, pts, pts, orderId || null, description || 'Aura Points Credited']);
+      return true;
     } catch (e) {
       console.error('[DB] creditWallet error:', e.message);
+      return false;
     }
+  } else {
+    const u = USERS.find(x => String(x.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+    if (u) u.points = (Number(u.points ?? 500) || 0) + pts;
+    const prevTxs = MEMORY_WALLET_TXS.get(cleanMob) || [];
+    prevTxs.unshift({
+      id: 'tx_cr_' + Date.now(),
+      type: 'CREDIT',
+      points: pts,
+      amount: pts,
+      orderId: orderId || null,
+      description: description || 'Aura Points Credited',
+      status: 'SUCCESS',
+      date: new Date().toLocaleDateString('en-IN')
+    });
+    MEMORY_WALLET_TXS.set(cleanMob, prevTxs.slice(0, 100));
+    return true;
   }
 }
 
@@ -3463,7 +3560,26 @@ async function debitWallet(mobile, points, orderId, description) {
       return true;
     } catch (e) {
       console.error('[DB] debitWallet error:', e.message);
+      return false;
     }
+  } else {
+    const u = USERS.find(x => String(x.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+    const curBal = u ? Number(u.points ?? 500) : 500;
+    if (curBal < pts) return false;
+    if (u) u.points = curBal - pts;
+    const prevTxs = MEMORY_WALLET_TXS.get(cleanMob) || [];
+    prevTxs.unshift({
+      id: 'tx_db_' + Date.now(),
+      type: 'DEBIT',
+      points: pts,
+      amount: pts,
+      orderId: orderId || null,
+      description: description || 'Aura Points Redeemed',
+      status: 'SUCCESS',
+      date: new Date().toLocaleDateString('en-IN')
+    });
+    MEMORY_WALLET_TXS.set(cleanMob, prevTxs.slice(0, 100));
+    return true;
   }
 }
 
@@ -3659,10 +3775,17 @@ app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
     return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
   }
 
-  if (parseInt(order.status) === 12) {
+  const curStatus = parseInt(order.status);
+  if (curStatus === 12) {
     return res.status(400).json({ 
       success: false, 
       message: 'This order is marked as Completed. Returns and replacements cannot be requested after order completion.' 
+    });
+  }
+  if (curStatus !== 3 && curStatus !== 11) {
+    return res.status(409).json({
+      success: false,
+      message: 'Only delivered orders are eligible for a return or replacement request.'
     });
   }
 
@@ -3724,7 +3847,7 @@ app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
 });
 
 // POST /api/orders/:id/simulate-time (Fast-forward simulation for local dev testing only)
-app.post('/api/orders/:id/simulate-time', async (req, res) => {
+app.post('/api/orders/:id/simulate-time', requireAdmin, async (req, res) => {
   if (IS_PROD) {
     return res.status(403).json({ success: false, message: 'Simulation endpoint is disabled in production.' });
   }
@@ -3948,6 +4071,10 @@ app.get('/api/certificates/:orderId', requireAuth, async (req, res) => {
       `, [orderId]);
 
       if (q.rows.length > 0) {
+        const ownerMismatch = q.rows.some(row => !orderBelongsToUser({ user_mobile: row.userMobile }, req.user));
+        if (ownerMismatch) {
+          return res.status(403).json({ success: false, message: 'Access denied: you do not own these certificates' });
+        }
         const enriched = q.rows.map(row => {
           const prod = PRODUCTS.find(p => p.id === row.productId || p.title === row.productName);
           return {
@@ -3960,6 +4087,10 @@ app.get('/api/certificates/:orderId', requireAuth, async (req, res) => {
     } catch (e) {
       console.error('[DB] Error fetching certificates:', e.message);
     }
+  }
+
+  if (!memOrder) {
+    return res.status(404).json({ success: false, message: 'Order or certificates not found' });
   }
 
   // Fallback: check order items and generate certificate entries linked to each product's unique warrantyCode
@@ -4000,7 +4131,7 @@ app.get('/api/certificates/:orderId', requireAuth, async (req, res) => {
 });
 
 // GET /api/certificates/verify/:serial
-app.get('/api/certificates/verify/:serial', async (req, res) => {
+app.get('/api/certificates/verify/:serial', certVerifyLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const code = String(req.params.serial || '').trim().toUpperCase();
   if (!code) {
@@ -4131,13 +4262,23 @@ app.get('/api/certificates/verify/:serial', async (req, res) => {
 // POST /api/certificates/claim-warranty
 app.post('/api/certificates/claim-warranty', requireAuth, async (req, res) => {
   const { serialNumber, claimReason, description } = req.body;
-  const contactMobile = req.user.mobile || req.body.contactMobile;
+  const contactMobile = req.user.mobile || '';
   if (!serialNumber) {
     return res.status(400).json({ success: false, message: 'Serial number required' });
   }
 
   if (pool) {
     try {
+      const certQ = await pool.query(
+        'SELECT user_mobile FROM public.authenticity_certificates WHERE serial_number = $1 OR serial_number = $2 LIMIT 1;',
+        [serialNumber, serialNumber.toUpperCase()]
+      );
+      if (certQ.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Certificate serial number not found' });
+      }
+      if (!orderBelongsToUser({ user_mobile: certQ.rows[0].user_mobile }, req.user)) {
+        return res.status(403).json({ success: false, message: 'Access denied: you do not own this warranty certificate' });
+      }
       await pool.query(`
         UPDATE public.authenticity_certificates 
         SET status = 'WARRANTY_CLAIMED'
@@ -4177,7 +4318,7 @@ app.get('/api/orders/:orderId/transit', requireAuth, async (req, res) => {
   if (pool) {
     try {
       const q = await pool.query(`
-        SELECT order_number as id, order_status as status, shipping_address_snapshot as addr,
+        SELECT order_number as id, user_mobile as mobile, order_status as status, shipping_address_snapshot as addr,
                tracking_awb as "trackingAwb", courier_partner as "courierPartner", transit_hub as "transitHub",
                delivered_at as "deliveredAt", completed_at as "completedAt"
         FROM public.orders
@@ -4186,11 +4327,15 @@ app.get('/api/orders/:orderId/transit', requireAuth, async (req, res) => {
       `, [orderId]);
       if (q.rows.length > 0) {
         const r = q.rows[0];
+        if (!orderBelongsToUser(r, req.user)) {
+          return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
+        }
         let parsedAddr = r.addr;
         try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
         order = {
           ...(order || {}),
           id: r.id,
+          mobile: r.mobile,
           status: parseInt(r.status) || 0,
           addr: parsedAddr || order?.addr || { city: 'Bengaluru', pincode: '560001' },
           trackingAwb: r.trackingAwb || order?.trackingAwb,
@@ -4206,14 +4351,7 @@ app.get('/api/orders/:orderId/transit', requireAuth, async (req, res) => {
   }
 
   if (!order) {
-    order = {
-      id: orderId,
-      status: 0,
-      trackingAwb: `BD-2026-${(orderId || '').replace(/\D/g, '') || '323081'}-LX`,
-      courierPartner: 'Blue Dart Luxury Express',
-      transitHub: 'BOM Air Cargo Gateway',
-      addr: { city: 'Bengaluru', pincode: '560001' }
-    };
+    return res.status(404).json({ success: false, message: 'Order not found' });
   }
 
   const status = parseInt(order.status) || 0;
@@ -4293,11 +4431,21 @@ app.post('/api/orders/:orderId/doorstep-swap', requireAuth, async (req, res) => 
   const { swapSku, swapTitle, swapColor, swapPrice, reason, originalSku } = req.body;
 
   let order = ORDERS.find(o => o.id === orderId);
+  if (!order && pool) {
+    try {
+      const q = await pool.query('SELECT order_number as id, user_mobile as mobile, order_status as status FROM public.orders WHERE order_number = $1;', [orderId]);
+      if (q.rows.length) order = q.rows[0];
+    } catch (e) {}
+  }
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
   if (!orderBelongsToUser(order, req.user)) {
     return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
+  }
+  const curSwapStatus = parseInt(order.status);
+  if (curSwapStatus !== 3 && curSwapStatus !== 11) {
+    return res.status(409).json({ success: false, message: 'Only delivered orders are eligible for doorstep replacement swap.' });
   }
 
   const swapInfo = {
@@ -4754,19 +4902,22 @@ app.get('/api/catalog/products/:id/reviews', async (req, res) => {
   res.json({ success: true, data: list });
 });
 
-// POST /api/catalog/products/:id/reviews (Strict Verified Buyer check!)
-app.post('/api/catalog/products/:id/reviews', async (req, res) => {
+// POST /api/catalog/products/:id/reviews (Authenticated Strict Verified Buyer of THIS product)
+app.post('/api/catalog/products/:id/reviews', requireAuth, async (req, res) => {
   const pid = req.params.id;
-  const { name, mobile, rate, title, text, photos, pTitle } = req.body;
+  const { name, rate, title, text, photos, pTitle } = req.body;
+  const mobile = req.user.mobile || '';
   if (!mobile || !rate || !text) {
-    return res.status(400).json({ success: false, message: 'Rating, review comment, and customer mobile number are required.' });
+    return res.status(400).json({ success: false, message: 'Rating, review comment, and authenticated account are required.' });
   }
 
-  const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
+  const cleanMob = String(mobile).replace(/[^0-9]/g, '').slice(-10);
+  const catalogProd = PRODUCTS.find(p => p.id === pid);
+  const targetTitle = pTitle || catalogProd?.title || '';
 
-  // Verify purchase from Neon DB orders or in-memory orders
+  // Verify purchase of THIS specific product from Neon DB orders or in-memory orders
   let isVerified = false;
-  let verifiedProductTitle = pTitle || '';
+  let verifiedProductTitle = targetTitle;
 
   if (pool) {
     try {
@@ -4774,9 +4925,11 @@ app.post('/api/catalog/products/:id/reviews', async (req, res) => {
         SELECT oi.product_title 
         FROM public.orders o
         JOIN public.order_items oi ON oi.order_id = o.order_id
-        WHERE RIGHT(regexp_replace(COALESCE(o.user_mobile, ''), '[^0-9]', '', 'g'), 10) = $1
-           OR RIGHT(regexp_replace(COALESCE(o.shipping_address_snapshot->>'phone', ''), '[^0-9]', '', 'g'), 10) = $1
-      `, [cleanMob]);
+        WHERE (RIGHT(regexp_replace(COALESCE(o.user_mobile, ''), '[^0-9]', '', 'g'), 10) = $1
+            OR RIGHT(regexp_replace(COALESCE(o.shipping_address_snapshot->>'phone', ''), '[^0-9]', '', 'g'), 10) = $1)
+          AND (oi.product_id = $2 OR oi.product_title = $3)
+        LIMIT 1;
+      `, [cleanMob, pid, targetTitle]);
 
       if (qCheck.rows.length > 0) {
         isVerified = true;
@@ -4788,10 +4941,13 @@ app.post('/api/catalog/products/:id/reviews', async (req, res) => {
   }
 
   if (!isVerified) {
-    const userOrder = ORDERS.find(o => (o.mobile || o.addr?.phone || o.addr?.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
-    if (userOrder && userOrder.items && userOrder.items.length) {
+    const userOrder = ORDERS.find(o => {
+      const om = (o.mobile || o.addr?.phone || o.addr?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+      if (om !== cleanMob) return false;
+      return Array.isArray(o.items) && o.items.some(it => it.pid === pid || (targetTitle && it.title === targetTitle));
+    });
+    if (userOrder) {
       isVerified = true;
-      if (!verifiedProductTitle) verifiedProductTitle = userOrder.items[0].title;
     }
   }
 
@@ -4969,9 +5125,16 @@ function pushWalletSseUpdate(cleanMob, payload) {
   }
 }
 
-app.get('/api/wallet/stream', requireAuth, (req, res) => {
+app.get('/api/wallet/stream', requireStreamAuth, (req, res) => {
   const cleanMob = String(isAdminRole(req.user.role) && req.query.mobile ? req.query.mobile : (req.user.mobile || '')).replace(/[^0-9]/g, '').slice(-10);
   if (!cleanMob) return res.status(400).end();
+
+  // Global SSE cap (prevent connection exhaustion DoS)
+  let totalSse = 0;
+  for (const s of WALLET_SSE_CLIENTS.values()) totalSse += s.size;
+  if (totalSse >= 500) {
+    return res.status(503).json({ success: false, message: 'Live stream capacity reached.' });
+  }
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -4981,7 +5144,13 @@ app.get('/api/wallet/stream', requireAuth, (req, res) => {
   res.write(':connected\n\n');
 
   if (!WALLET_SSE_CLIENTS.has(cleanMob)) WALLET_SSE_CLIENTS.set(cleanMob, new Set());
-  WALLET_SSE_CLIENTS.get(cleanMob).add(res);
+  const userSet = WALLET_SSE_CLIENTS.get(cleanMob);
+  if (userSet.size >= 4) {
+    const oldest = userSet.values().next().value;
+    userSet.delete(oldest);
+    try { oldest.end(); } catch {}
+  }
+  userSet.add(res);
 
   const keepalive = setInterval(() => {
     try { res.write(':ping\n\n'); } catch {}
