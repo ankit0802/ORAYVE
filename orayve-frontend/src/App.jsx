@@ -955,22 +955,6 @@ export default function App() {
     }, 3600);
     return () => clearInterval(t);
   }, []);
-
-  // Dynamic SEO <title> & <meta name="description"> sync for categories and products
-  useEffect(() => {
-    let title = 'ORAYVE — Small Details. Big Presence. | Bags, Shoes, Wallets, Watches & Belts';
-    let desc = 'Shop ORAYVE (Orayve.in) for handcrafted Kanpur full-grain leather wallets, bags & backpacks, shoes, luxury watches, belts, handbags & accessories.';
-    if (view === 'product' && detailProduct) {
-      title = `${detailProduct.title} — ORAYVE ${detailProduct.cat} | Orayve.in`;
-      desc = `Buy ${detailProduct.title} (${detailProduct.cat}) at ORAYVE. Handcrafted Kanpur luxury with 7-day return & authenticity warranty.`;
-    } else if (view === 'store' && selectedCat && selectedCat !== 'All Categories') {
-      title = `ORAYVE ${selectedCat} — Handcrafted Luxury ${selectedCat} | Orayve.in`;
-      desc = `Explore ORAYVE ${selectedCat}. Precision-curated Kanpur leather & luxury ${selectedCat.toLowerCase()} with 7-day easy returns & warranty.`;
-    }
-    document.title = title;
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) metaDesc.setAttribute('content', desc);
-  }, [view, selectedCat, detailProduct]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [activeSuggestIndex, setActiveSuggestIndex] = useState(-1);
@@ -1000,6 +984,22 @@ export default function App() {
     } catch {}
     return null;
   });
+
+  // Dynamic SEO <title> & <meta name="description"> sync for categories and products
+  useEffect(() => {
+    let title = 'ORAYVE — Small Details. Big Presence. | Bags, Shoes, Wallets, Watches & Belts';
+    let desc = 'Shop ORAYVE (Orayve.in) for handcrafted Kanpur full-grain leather wallets, bags & backpacks, shoes, luxury watches, belts, handbags & accessories.';
+    if (view === 'product' && detailProduct) {
+      title = `${detailProduct.title} — ORAYVE ${detailProduct.cat} | Orayve.in`;
+      desc = `Buy ${detailProduct.title} (${detailProduct.cat}) at ORAYVE. Handcrafted Kanpur luxury with 7-day return & authenticity warranty.`;
+    } else if (view === 'store' && selectedCat && selectedCat !== 'All Categories') {
+      title = `ORAYVE ${selectedCat} — Handcrafted Luxury ${selectedCat} | Orayve.in`;
+      desc = `Explore ORAYVE ${selectedCat}. Precision-curated Kanpur leather & luxury ${selectedCat.toLowerCase()} with 7-day easy returns & warranty.`;
+    }
+    document.title = title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', desc);
+  }, [view, selectedCat, detailProduct]);
 
   // Fallback to store if product view has no active detailProduct after products loaded
   useEffect(() => {
