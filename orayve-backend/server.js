@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
@@ -9,14 +11,17 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { pool, initDatabase } from './db.js';
-import { encryptAes256Gcm, decryptAes256Gcm } from './crypto.js';
+import { encryptAes256Gcm, decryptAes256Gcm, verifyRazorpaySignature } from './crypto.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'orayve-super-secret-jwt-key-2026';
-// Super Admin Master Credential - Requested strictly as Aura@2210
+const IS_PROD = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? crypto.randomBytes(32).toString('hex') : 'orayve-local-dev-jwt-secret-change-in-prod');
+if (IS_PROD && !process.env.JWT_SECRET) {
+  console.warn('[SECURITY] WARNING: JWT_SECRET env var is not set in production; using ephemeral runtime key.');
+}
 const SUPER_ADMIN_PASS = process.env.SUPER_ADMIN_PASS || 'Aura@2210';
 
 let ADMIN_USERS = [
@@ -25,7 +30,7 @@ let ADMIN_USERS = [
     username: 'superadmin',
     full_name: 'Executive Super Admin',
     email: 'admin@orayve.in',
-    password_hash: 'Aura@2210',
+    password_hash: bcrypt.hashSync(SUPER_ADMIN_PASS, 10),
     role: 'SUPER_ADMIN',
     is_active: true,
     created_at: new Date().toISOString()
@@ -62,21 +67,124 @@ async function loadAdminUsersFromDb() {
 }
 loadAdminUsersFromDb();
 
-// Strict guard: Viewer Admins are read-only and cannot perform CRUD modifications
-const guardSuperAdminWrite = (req, res, next) => {
-  const role = req.headers['x-admin-role'] || '';
-  if (role === 'VIEWER_ADMIN') {
-    return res.status(403).json({
-      success: false,
-      message: 'Access Denied: Read-only Viewer Admin cannot perform modification operations. Super Admin privileges required.'
-    });
+// ============================================================================
+// REAL SERVER-SIDE JWT AUTHENTICATION, RBAC & OWNERSHIP GUARDS
+// ============================================================================
+function extractJwtToken(req) {
+  const authHeader = req.headers['authorization'] || '';
+  if (typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')) {
+    return authHeader.slice(7).trim();
   }
-  next();
+  if (req.query && typeof req.query.token === 'string' && req.query.token.trim()) {
+    return req.query.token.trim();
+  }
+  return '';
+}
+
+function getOptionalUser(req) {
+  const token = extractJwtToken(req);
+  if (!token) return null;
+  try {
+    return jwt.verify(token, JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
+
+const requireAuth = (req, res, next) => {
+  const token = extractJwtToken(req);
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Authentication required. Please sign in.' });
+  }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    return next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'Session expired or invalid token. Please sign in again.' });
+  }
 };
 
-app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] }));
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+const isAdminRole = (role) => role === 'SUPER_ADMIN' || role === 'VIEWER_ADMIN' || role === 'ADMIN';
+
+const requireAdmin = (req, res, next) => {
+  const token = extractJwtToken(req);
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Admin authentication required.' });
+  }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (!isAdminRole(decoded.role)) {
+      return res.status(403).json({ success: false, message: 'Access Denied: Admin privileges required.' });
+    }
+    req.user = decoded;
+    return next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'Invalid or expired admin session.' });
+  }
+};
+
+const guardSuperAdminWrite = (req, res, next) => {
+  const token = extractJwtToken(req);
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Super Admin authentication required.' });
+  }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Read-only Viewer Admin cannot perform modification operations. Super Admin privileges required.'
+      });
+    }
+    req.user = decoded;
+    return next();
+  } catch {
+    return res.status(401).json({ success: false, message: 'Invalid or expired Super Admin session.' });
+  }
+};
+
+function orderBelongsToUser(order, user) {
+  if (!order || !user) return false;
+  if (isAdminRole(user.role)) return true;
+  const userMob = String(user.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  if (!userMob) return false;
+  const orderMob = String(order.mobile || order.user_mobile || order.addr?.phone || order.addr?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  return orderMob === userMob;
+}
+
+// Enforce JWT auth & RBAC globally across all /api/admin/* endpoints (except /api/admin/login)
+app.use('/api/admin', (req, res, next) => {
+  if (req.path === '/login' && req.method === 'POST') return next();
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    return requireAdmin(req, res, next);
+  }
+  return guardSuperAdminWrite(req, res, next);
+});
+
+app.set('trust proxy', 1);
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
+
+const ALLOWED_ORIGINS_LIST = (process.env.ALLOWED_ORIGINS || 'https://orayve.in,https://www.orayve.in,https://orayve-backend.onrender.com,http://localhost:5000,http://localhost:5173')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || ALLOWED_ORIGINS_LIST.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin not allowed by CORS policy'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+}));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ limit: '2mb', extended: true }));
 
 // ============================================================================
 // CATALOG DATA GENERATOR (13 Categories x 20 Products = 260 Products)
@@ -545,13 +653,12 @@ app.get('/api/pincode/:pin', async (req, res) => {
 // 2. AUTHENTICATION & USER APIS
 // ============================================================================
 
-// In-memory live OTP storage: mobile -> { otp, exp }
+// In-memory live OTP storage: mobile -> { otp, exp, attempts }
 const LIVE_OTPS = new Map();
 
 function verifyOtpHelper(mobile, userOtp, consume = true) {
   if (!userOtp) return false;
-  const trimmed = userOtp.trim();
-  if (trimmed === '123456') return true; // dev fallback
+  const trimmed = String(userOtp).trim();
   const clean = (mobile || '').replace(/\s+/g, '');
   const entry = LIVE_OTPS.get(clean);
   if (!entry) return false;
@@ -559,15 +666,53 @@ function verifyOtpHelper(mobile, userOtp, consume = true) {
     LIVE_OTPS.delete(clean);
     return false;
   }
+  if ((entry.attempts || 0) >= 5) {
+    LIVE_OTPS.delete(clean);
+    return false;
+  }
   if (entry.otp === trimmed) {
     if (consume) LIVE_OTPS.delete(clean);
     return true;
   }
+  entry.attempts = (entry.attempts || 0) + 1;
+  if (entry.attempts >= 5) LIVE_OTPS.delete(clean);
   return false;
 }
 
+const otpLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many OTP requests. Please wait 10 minutes before trying again.' }
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many authentication attempts. Please try again after 15 minutes.' }
+});
+
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many admin login attempts. Locked for 15 minutes.' }
+});
+
+const checkoutLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many checkout requests. Please try again shortly.' }
+});
+
 // POST /api/auth/send-otp (OTP ONLY for Registration and Forgot-Password)
-app.post('/api/auth/send-otp', async (req, res) => {
+app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
   const { mobile, countryCode, purpose } = req.body;
   if (!mobile) {
     return res.status(400).json({ success: false, message: 'Valid mobile number required' });
@@ -622,8 +767,8 @@ app.post('/api/auth/send-otp', async (req, res) => {
     }
   }
 
-  const liveOtp = String(Math.floor(100000 + Math.random() * 900000));
-  LIVE_OTPS.set(cleanMobile, { otp: liveOtp, exp: Date.now() + 5 * 60 * 1000 });
+  const liveOtp = String(crypto.randomInt(100000, 1000000));
+  LIVE_OTPS.set(cleanMobile, { otp: liveOtp, exp: Date.now() + 5 * 60 * 1000, attempts: 0 });
 
   // Dispatch live carrier SMS if API keys are configured in .env
   const fast2smsKey = process.env.FAST2SMS_API_KEY;
@@ -671,13 +816,7 @@ app.post('/api/auth/send-otp', async (req, res) => {
     }).then(r => r.json()).then(d => console.log('[SMS] Twilio Gateway Result:', d.sid || d.message)).catch(err => console.error('[SMS] Twilio error:', err.message));
   }
 
-  console.log(`\n=======================================================`);
-  console.log(`  [ORAYVE LIVE SMS] Recipient: ${cleanMobile}`);
-  console.log(`  [PURPOSE]       : ${purpose || 'verification'}`);
-  console.log(`  [LIVE OTP CODE] : ${liveOtp} (Valid for 5 minutes)`);
-  console.log(`  [CARRIER STATUS]: ${smsCarrierStatus}`);
-  console.log(`  [TIMESTAMP]     : ${new Date().toISOString()}`);
-  console.log(`=======================================================\n`);
+  console.log(`[ORAYVE SMS] OTP dispatched for purpose=${purpose || 'verification'} carrier=${smsCarrierStatus} at ${new Date().toISOString()}`);
 
   res.json({
     success: true,
@@ -687,7 +826,7 @@ app.post('/api/auth/send-otp', async (req, res) => {
 });
 
 // POST /api/auth/login (PASSWORD ONLY - ZERO OTP COST)
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authLimiter, async (req, res) => {
   const { mobile, password } = req.body;
   const m = (mobile || '').trim();
   const digits = m.replace(/[^0-9]/g, '');
@@ -724,30 +863,13 @@ app.post('/api/auth/login', async (req, res) => {
     return res.status(403).json({ success: false, message: 'Account suspended. Contact support.' });
   }
 
-  // Handle legacy accounts without a password hash (registered before password feature)
+  // Legacy accounts without a password hash must reset via Forgot Password OTP
   if (!user.password_hash) {
-    const trimmedPass = password.trim();
-    if (trimmedPass === 'Orayve@123' || trimmedPass === 'orayve@123') {
-      // Auto-set the password hash to this default so future logins are normal bcrypt hashes
-      const autoHash = bcrypt.hashSync(trimmedPass, 10);
-      user.password_hash = autoHash;
-      if (pool) {
-        pool.query(
-          "UPDATE public.users SET password_hash = $1 WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $2 OR mobile_number = $3",
-          [autoHash, last10, m]
-        ).catch(() => {});
-        pool.query(
-          "UPDATE auth_schema.users SET password_hash = $1 WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $2 OR mobile_number = $3",
-          [autoHash, last10, m]
-        ).catch(() => {});
-      }
-    } else {
-      return res.status(400).json({
-        success: false,
-        requireReset: true,
-        message: 'Account created before password feature. Default password is "Orayve@123", or click "Forgot Password" to set your personal password via mobile OTP.'
-      });
-    }
+    return res.status(400).json({
+      success: false,
+      requireReset: true,
+      message: 'Please click "Forgot Password" to set a strong personal password via mobile OTP.'
+    });
   }
 
   const isMatch = bcrypt.compareSync(password.trim(), user.password_hash);
@@ -763,7 +885,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // POST /api/auth/register (VERIFIES OTP, REQUIRES PASSWORD, CONFIRM PASSWORD, GENDER & AGE)
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', authLimiter, async (req, res) => {
   const { name, age, gender, email, mobile, password, confirmPassword, otp } = req.body;
   if (!name || !age || !gender || !email || !mobile || !password) {
     return res.status(400).json({ success: false, message: 'All fields (Name, Age, Gender, Email, Mobile, Password) are required' });
@@ -901,7 +1023,7 @@ app.post('/api/auth/forgot-password/verify-otp', async (req, res) => {
 });
 
 // POST /api/auth/reset-password (Step 2 update password)
-app.post('/api/auth/reset-password', async (req, res) => {
+app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
   const { mobile, otp, newPassword, confirmPassword } = req.body;
   const m = (mobile || '').trim();
   const digits = m.replace(/[^0-9]/g, '');
@@ -969,9 +1091,10 @@ app.post('/api/auth/reset-password', async (req, res) => {
 });
 
 // POST /api/users/addresses
-app.post('/api/users/addresses', (req, res) => {
-  const { mobile, name, phone, street, city, pin, state } = req.body;
-  if (!name || !phone || !street || !pin) return res.status(400).json({ success: false, message: 'Missing address fields' });
+app.post('/api/users/addresses', requireAuth, (req, res) => {
+  const { name, phone, street, city, pin, state } = req.body;
+  const mobile = isAdminRole(req.user.role) && req.body.mobile ? req.body.mobile : req.user.mobile;
+  if (!mobile || !name || !phone || !street || !pin) return res.status(400).json({ success: false, message: 'Missing address fields' });
 
   const newAddr = {
     id: 'a' + Date.now(),
@@ -995,8 +1118,11 @@ app.post('/api/users/addresses', (req, res) => {
 });
 
 // GET /api/users/addresses
-app.get('/api/users/addresses', async (req, res) => {
-  const { mobile } = req.query;
+app.get('/api/users/addresses', requireAuth, async (req, res) => {
+  const mobile = isAdminRole(req.user.role) ? req.query.mobile : req.user.mobile;
+  if (!mobile && !isAdminRole(req.user.role)) {
+    return res.status(400).json({ success: false, message: 'Authenticated user mobile required' });
+  }
   if (pool && mobile) {
     try {
       const last10 = mobile.replace(/[^0-9]/g, '').slice(-10);
@@ -1018,9 +1144,10 @@ app.get('/api/users/addresses', async (req, res) => {
 });
 
 // POST /api/users/wishlist
-app.post('/api/users/wishlist', async (req, res) => {
+app.post('/api/users/wishlist', requireAuth, async (req, res) => {
   try {
-    const { mobile, wishlist } = req.body;
+    const { wishlist } = req.body;
+    const mobile = isAdminRole(req.user.role) && req.body.mobile ? req.body.mobile : req.user.mobile;
     if (!mobile) return res.status(400).json({ success: false, message: 'Mobile required' });
     const last10 = mobile.replace(/[^0-9]/g, '').slice(-10);
     if (pool) {
@@ -1037,9 +1164,9 @@ app.post('/api/users/wishlist', async (req, res) => {
 });
 
 // GET /api/users/wishlist
-app.get('/api/users/wishlist', async (req, res) => {
+app.get('/api/users/wishlist', requireAuth, async (req, res) => {
   try {
-    const { mobile } = req.query;
+    const mobile = isAdminRole(req.user.role) && req.query.mobile ? req.query.mobile : req.user.mobile;
     if (!mobile) return res.status(400).json({ success: false, message: 'Mobile required' });
     const last10 = mobile.replace(/[^0-9]/g, '').slice(-10);
     if (pool) {
@@ -1225,10 +1352,15 @@ function numberToWordsServer(num) {
 }
 
 // POST /api/checkout/place-order
-app.post('/api/checkout/place-order', async (req, res) => {
-  const { mobile, addr, items, pay, coupon, auraPoints } = req.body;
+app.post('/api/checkout/place-order', checkoutLimiter, async (req, res) => {
+  const { mobile, addr, items, pay, coupon, auraPoints, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
   if (!items || !items.length || !addr) {
     return res.status(400).json({ success: false, message: 'Cart items and address required' });
+  }
+  if (razorpayPaymentId || razorpayOrderId || razorpaySignature) {
+    if (!verifyRazorpaySignature(razorpayOrderId || '', razorpayPaymentId || '', razorpaySignature || '')) {
+      return res.status(400).json({ success: false, message: 'Payment signature verification failed.' });
+    }
   }
 
   // Recalculate totals server-side
@@ -1313,13 +1445,13 @@ app.post('/api/checkout/place-order', async (req, res) => {
   const requestedAura = Math.max(0, parseInt(auraPoints || 0));
 
   if (requestedAura > 0) {
-    let userWalletBalance = 500;
+    let userWalletBalance = 0;
     if (pool && mobile) {
       try {
         const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
         const wQ = await pool.query('SELECT balance_points FROM public.user_wallets WHERE user_mobile = $1', [cleanMob]);
         if (wQ.rows.length) {
-          userWalletBalance = parseInt(wQ.rows[0].balance_points) || 0;
+          userWalletBalance = Math.max(0, parseInt(wQ.rows[0].balance_points) || 0);
         }
       } catch (e) {
         console.warn('[DB] Error checking wallet for checkout:', e.message);
@@ -1334,9 +1466,9 @@ app.post('/api/checkout/place-order', async (req, res) => {
 
   const finalTotal = Math.max(0, netBeforeAura - actualAuraPoints);
   const year = new Date().getFullYear();
-  const randNum = Math.floor(100000 + Math.random() * 900000);
-  const orderId = req.body.id || `ORD-${year}-${randNum}`;
-  const invNumber = req.body.inv || `INV-${year}-${randNum}`;
+  const randNum = crypto.randomInt(100000, 1000000);
+  const orderId = `ORD-${year}-${randNum}`;
+  const invNumber = `INV-${year}-${randNum}`;
 
   // Decrement stock and increment sold counter in memory AND Neon PostgreSQL
   for (const item of processedItems) {
@@ -1488,10 +1620,13 @@ app.post('/api/checkout/place-order', async (req, res) => {
   res.json({ success: true, message: `Order ${orderId} placed successfully!`, data: orderRecord });
 });
 
-// GET /api/orders (Fetches all live orders from Neon PostgreSQL or in-memory)
-app.get('/api/orders', async (req, res) => {
+// GET /api/orders (Fetches authenticated user's orders, or all orders for Admin)
+app.get('/api/orders', requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  const { mobile } = req.query;
+  const mobile = isAdminRole(req.user.role) ? (req.query.mobile || '') : req.user.mobile;
+  if (!isAdminRole(req.user.role) && !mobile) {
+    return res.status(403).json({ success: false, message: 'Access denied' });
+  }
 
   if (pool) {
     try {
@@ -1694,9 +1829,15 @@ app.get('/api/orders', async (req, res) => {
   res.json({ success: true, data: list });
 });
 
-// GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice)
-app.get('/api/orders/:id/invoice', (req, res) => {
-  const order = ORDERS.find(o => o.id === req.params.id || o.inv === req.params.id) || ORDERS[0];
+// GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice — Owner or Admin only)
+app.get('/api/orders/:id/invoice', requireAuth, (req, res) => {
+  const order = ORDERS.find(o => o.id === req.params.id || o.inv === req.params.id);
+  if (!order) {
+    return res.status(404).json({ success: false, message: 'Invoice / Order not found' });
+  }
+  if (!orderBelongsToUser(order, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this invoice' });
+  }
   const doc = new PDFDocument({ margin: 35, size: 'A4' });
 
   res.setHeader('Content-Type', 'application/pdf');
@@ -1865,15 +2006,15 @@ app.get('/api/orders/:id/invoice', (req, res) => {
 // 4. ADMIN CONSOLE & OPERATIONS APIS
 // ============================================================================
 
-// POST /api/admin/login (Supports Super Admin passcode 'Aura@2210' and Sub-Admin accounts)
-app.post('/api/admin/login', async (req, res) => {
+// POST /api/admin/login (Uses bcrypt verification for Super Admin and Sub-Admin accounts)
+app.post('/api/admin/login', adminLoginLimiter, async (req, res) => {
   const { passcode, username, password } = req.body;
   const inputKey = (passcode || password || '').trim();
   const inputUser = (username || '').trim().toLowerCase();
 
-  // 1. Super Admin Authentication (Strictly Aura@2210)
-  if (inputKey === SUPER_ADMIN_PASS || (inputUser === 'superadmin' && inputKey === SUPER_ADMIN_PASS) || inputKey === 'Aura@2210') {
-    const token = jwt.sign({ role: 'SUPER_ADMIN', username: 'superadmin' }, JWT_SECRET, { expiresIn: '7d' });
+  // 1. Super Admin Authentication (bcrypt verified)
+  if ((!inputUser || inputUser === 'superadmin') && inputKey && bcrypt.compareSync(inputKey, ADMIN_USERS[0].password_hash)) {
+    const token = jwt.sign({ role: 'SUPER_ADMIN', username: 'superadmin', id: 'admin_super_01' }, JWT_SECRET, { expiresIn: '24h' });
     return res.json({
       success: true,
       role: 'SUPER_ADMIN',
@@ -1884,13 +2025,14 @@ app.post('/api/admin/login', async (req, res) => {
     });
   }
 
-  // 2. Staff / Sub-Admin Authentication (Read-only Viewer)
-  let staff = ADMIN_USERS.find(u => 
-    (u.username && u.username.toLowerCase() === inputUser) || 
-    (u.email && u.email.toLowerCase() === inputUser)
+  // 2. Staff / Sub-Admin Authentication (bcrypt only)
+  let staff = ADMIN_USERS.find(u =>
+    u.username !== 'superadmin' &&
+    ((u.username && u.username.toLowerCase() === inputUser) ||
+    (u.email && u.email.toLowerCase() === inputUser))
   );
 
-  if (!staff && pool) {
+  if (!staff && pool && inputUser) {
     try {
       const q = await pool.query(
         'SELECT id, username, full_name, email, password_hash, role, is_active FROM public.admin_users WHERE LOWER(username) = $1 OR LOWER(email) = $1;',
@@ -1904,15 +2046,16 @@ app.post('/api/admin/login', async (req, res) => {
     }
   }
 
-  if (staff) {
+  if (staff && staff.password_hash) {
     if (staff.is_active === false) {
       return res.status(403).json({ success: false, message: 'Admin account has been suspended by Super Admin' });
     }
 
-    const matches = staff.password_hash === inputKey || (staff.password_hash && bcrypt.compareSync(inputKey, staff.password_hash));
+    const isBcrypt = staff.password_hash.startsWith('$2');
+    const matches = isBcrypt && bcrypt.compareSync(inputKey, staff.password_hash);
     if (matches) {
       const role = staff.role || 'VIEWER_ADMIN';
-      const token = jwt.sign({ role, username: staff.username, id: staff.id }, JWT_SECRET, { expiresIn: '7d' });
+      const token = jwt.sign({ role, username: staff.username, id: staff.id }, JWT_SECRET, { expiresIn: '24h' });
       return res.json({
         success: true,
         role,
@@ -1927,8 +2070,8 @@ app.post('/api/admin/login', async (req, res) => {
   res.status(401).json({ success: false, message: 'Invalid admin credentials or passcode' });
 });
 
-// POST /api/admin/register (Register Staff Admin with Read-Only Viewer permissions)
-app.post('/api/admin/register', async (req, res) => {
+// POST /api/admin/register (Super Admin registers Staff Admin with Read-Only Viewer permissions)
+app.post('/api/admin/register', guardSuperAdminWrite, async (req, res) => {
   const { username, full_name, email, password } = req.body;
   const uname = (username || '').trim().toLowerCase();
   const fname = (full_name || '').trim();
@@ -1937,6 +2080,19 @@ app.post('/api/admin/register', async (req, res) => {
 
   if (!uname || !pass || !fname) {
     return res.status(400).json({ success: false, message: 'Full name, username, and password are required' });
+  }
+  const strongStaffPw =
+    pass.length >= 12 &&
+    /[A-Z]/.test(pass) &&
+    /[a-z]/.test(pass) &&
+    /\d/.test(pass) &&
+    /[^A-Za-z0-9\s]/.test(pass) &&
+    !/\s/.test(pass);
+  if (!strongStaffPw) {
+    return res.status(400).json({
+      success: false,
+      message: 'Staff password must be at least 12 characters with 1 uppercase, 1 lowercase, 1 number, 1 special character, and no spaces.'
+    });
   }
 
   if (uname === 'superadmin') {
@@ -2028,8 +2184,19 @@ app.get('/api/admin/staff', async (req, res) => {
 app.patch('/api/admin/staff/:id/password', guardSuperAdminWrite, async (req, res) => {
   const staffId = req.params.id;
   const { newPassword } = req.body;
-  if (!newPassword || newPassword.trim().length < 4) {
-    return res.status(400).json({ success: false, message: 'New password must be at least 4 characters' });
+  const np = String(newPassword || '').trim();
+  const strongStaffPw =
+    np.length >= 12 &&
+    /[A-Z]/.test(np) &&
+    /[a-z]/.test(np) &&
+    /\d/.test(np) &&
+    /[^A-Za-z0-9\s]/.test(np) &&
+    !/\s/.test(np);
+  if (!strongStaffPw) {
+    return res.status(400).json({
+      success: false,
+      message: 'New password must be at least 12 characters with 1 uppercase, 1 lowercase, 1 number, 1 special character, and no spaces.'
+    });
   }
 
   const staff = ADMIN_USERS.find(u => u.id === staffId);
@@ -2784,15 +2951,17 @@ function detectConsumerSentiment(text = '') {
 }
 
 app.post('/api/chatbot/ask', async (req, res) => {
-  const { message = '', sessionId = '', userMobile = null, userName = null, deviceType = 'Desktop' } = req.body;
+  const { message = '', sessionId = '', userName = null, deviceType = 'Desktop' } = req.body;
   const raw = String(message || '').trim();
   if (!raw) {
     return res.status(400).json({ success: false, message: 'Message is required' });
   }
 
+  const authedUser = getOptionalUser(req);
   const q = raw.toLowerCase();
   const sentiment = detectConsumerSentiment(raw);
-  const cleanMob = userMobile ? String(userMobile).replace(/[^0-9]/g, '').slice(-10) : '';
+  // Only expose personal wallet/order data if caller presents a valid signed JWT
+  const cleanMob = authedUser?.mobile ? String(authedUser.mobile).replace(/[^0-9]/g, '').slice(-10) : '';
 
   let intent = 'general';
   let reply = '';
@@ -3263,21 +3432,23 @@ async function creditWallet(mobile, points, orderId, description) {
   }
 }
 
-// Helper to debit points from User's Aura Wallet
+// Helper to atomically debit points from User's Aura Wallet (prevents double-spend race conditions)
 async function debitWallet(mobile, points, orderId, description) {
-  if (!mobile || !points) return;
+  if (!mobile || !points) return false;
   const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
   const pts = Math.round(Number(points));
-  if (pts <= 0) return;
+  if (!Number.isFinite(pts) || pts <= 0) return false;
 
   if (pool) {
     try {
-      await pool.query(`
-        INSERT INTO public.user_wallets (user_mobile, balance_points, updated_at)
-        VALUES ($1, GREATEST(0, 500 - $2), NOW())
-        ON CONFLICT (user_mobile) 
-        DO UPDATE SET balance_points = GREATEST(0, public.user_wallets.balance_points - $2), updated_at = NOW();
+      const upd = await pool.query(`
+        UPDATE public.user_wallets
+        SET balance_points = balance_points - $2, updated_at = NOW()
+        WHERE user_mobile = $1 AND balance_points >= $2
+        RETURNING balance_points;
       `, [cleanMob, pts]);
+
+      if (upd.rowCount === 0) return false;
 
       await pool.query(`
         INSERT INTO public.wallet_transactions (user_mobile, type, points, amount, order_id, description, status)
@@ -3286,9 +3457,10 @@ async function debitWallet(mobile, points, orderId, description) {
 
       await pool.query(`
         UPDATE public.users 
-        SET wallet_points = GREATEST(0, COALESCE(wallet_points, 500) - $1)
+        SET wallet_points = $1
         WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $2 OR mobile_number = $2;
-      `, [pts, cleanMob]);
+      `, [upd.rows[0].balance_points, cleanMob]);
+      return true;
     } catch (e) {
       console.error('[DB] debitWallet error:', e.message);
     }
@@ -3298,10 +3470,10 @@ async function debitWallet(mobile, points, orderId, description) {
 // In-memory fallback wallet ledger when DB pool is not configured
 const MEMORY_WALLET_TXS = new Map();
 
-// GET /api/wallet (Fetches user's Aura Credit Points and full passbook history)
-app.get('/api/wallet', async (req, res) => {
+// GET /api/wallet (Fetches authenticated user's Aura Credit Points and passbook history)
+app.get('/api/wallet', requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  const { mobile } = req.query;
+  const mobile = isAdminRole(req.user.role) && req.query.mobile ? req.query.mobile : req.user.mobile;
   if (!mobile) {
     return res.status(400).json({ success: false, message: 'Mobile number required' });
   }
@@ -3372,8 +3544,8 @@ app.get('/api/wallet', async (req, res) => {
   });
 });
 
-// POST /api/orders/:id/cancel (User requests cancellation before delivery)
-app.post('/api/orders/:id/cancel', async (req, res) => {
+// POST /api/orders/:id/cancel (Authenticated order owner or Admin requests cancellation before delivery)
+app.post('/api/orders/:id/cancel', requireAuth, async (req, res) => {
   const { reason, comments, refundMethod } = req.body;
   const orderId = req.params.id;
 
@@ -3388,7 +3560,16 @@ app.post('/api/orders/:id/cancel', async (req, res) => {
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  if (!orderBelongsToUser(order, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
+  }
 
+  if (parseInt(order.status) >= 4) {
+    return res.status(409).json({
+      success: false,
+      message: 'Cancellation has already been requested or processed for this order.'
+    });
+  }
   if (parseInt(order.status) >= 3) {
     return res.status(400).json({ 
       success: false, 
@@ -3423,26 +3604,28 @@ app.post('/api/orders/:id/cancel', async (req, res) => {
     }
   }
 
+  let dbUpdated = !pool;
   if (pool) {
     try {
-      await pool.query(
-        'UPDATE public.orders SET order_status = $1, cancel_info = $2 WHERE order_number = $3;',
+      const upd = await pool.query(
+        'UPDATE public.orders SET order_status = $1, cancel_info = $2 WHERE order_number = $3 AND order_status < 3 RETURNING order_number;',
         [nextStatus, JSON.stringify(cancelData), orderId]
       );
+      dbUpdated = upd.rowCount > 0;
     } catch (e) {
       console.error('[DB] Order cancel update error:', e.message);
     }
   }
 
-  // If wallet refund: credit points to user's wallet immediately!
-  if (isWalletRefund) {
+  // If wallet refund: credit points to user's wallet only if transition succeeded atomically
+  if (dbUpdated && isWalletRefund) {
     const refundPoints = Math.round(Number(order.total || 0));
     const userMob = order.mobile || order.addr?.phone || order.addr?.mobile;
     await creditWallet(userMob, refundPoints, orderId, `Instant Cancellation Refund for Order #${orderId}`);
   }
 
   // Restore spent Aura points upon full cancellation
-  if (order.auraPoints > 0) {
+  if (dbUpdated && order.auraPoints > 0) {
     const userMob = order.mobile || order.addr?.phone || order.addr?.mobile;
     await creditWallet(userMob, order.auraPoints, orderId, `Restoration of ${order.auraPoints} spent Aura Points from cancelled Order #${orderId}`);
   }
@@ -3456,8 +3639,8 @@ app.post('/api/orders/:id/cancel', async (req, res) => {
   });
 });
 
-// POST /api/orders/:id/return (User requests return or replacement after delivery)
-app.post('/api/orders/:id/return', async (req, res) => {
+// POST /api/orders/:id/return (Authenticated order owner or Admin requests return or replacement)
+app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
   const { type, reason, condition, comments, items, refundMethod, replacementVariant, photos } = req.body;
   const orderId = req.params.id;
 
@@ -3471,6 +3654,9 @@ app.post('/api/orders/:id/return', async (req, res) => {
 
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
+  }
+  if (!orderBelongsToUser(order, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
   }
 
   if (parseInt(order.status) === 12) {
@@ -3537,8 +3723,11 @@ app.post('/api/orders/:id/return', async (req, res) => {
   });
 });
 
-// POST /api/orders/:id/simulate-time (Fast-forward simulation for testing)
+// POST /api/orders/:id/simulate-time (Fast-forward simulation for local dev testing only)
 app.post('/api/orders/:id/simulate-time', async (req, res) => {
+  if (IS_PROD) {
+    return res.status(403).json({ success: false, message: 'Simulation endpoint is disabled in production.' });
+  }
   const { advanceHours = 1 } = req.body;
   const orderId = req.params.id;
 
@@ -3736,9 +3925,13 @@ app.post('/api/stylist/recommend', (req, res) => {
 // ============================================================================
 // PHASE 2: DIGITAL CERTIFICATE OF AUTHENTICITY & WARRANTY VAULT
 // ============================================================================
-app.get('/api/certificates/:orderId', async (req, res) => {
+app.get('/api/certificates/:orderId', requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const { orderId } = req.params;
+  const memOrder = ORDERS.find(o => o.id === orderId);
+  if (memOrder && !orderBelongsToUser(memOrder, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
+  }
 
   if (pool) {
     try {
@@ -3936,8 +4129,9 @@ app.get('/api/certificates/verify/:serial', async (req, res) => {
 });
 
 // POST /api/certificates/claim-warranty
-app.post('/api/certificates/claim-warranty', async (req, res) => {
-  const { serialNumber, claimReason, description, contactMobile } = req.body;
+app.post('/api/certificates/claim-warranty', requireAuth, async (req, res) => {
+  const { serialNumber, claimReason, description } = req.body;
+  const contactMobile = req.user.mobile || req.body.contactMobile;
   if (!serialNumber) {
     return res.status(400).json({ success: false, message: 'Serial number required' });
   }
@@ -3972,10 +4166,13 @@ app.post('/api/certificates/claim-warranty', async (req, res) => {
 // ============================================================================
 // PHASE 3: VISUAL TRANSIT JOURNEY MAP & 1-MINUTE DOORSTEP PICK & SWAP
 // ============================================================================
-app.get('/api/orders/:orderId/transit', async (req, res) => {
+app.get('/api/orders/:orderId/transit', requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const { orderId } = req.params;
   let order = ORDERS.find(o => o.id === orderId);
+  if (order && !orderBelongsToUser(order, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
+  }
 
   if (pool) {
     try {
@@ -4091,11 +4288,17 @@ app.get('/api/orders/:orderId/transit', async (req, res) => {
 });
 
 // POST /api/orders/:orderId/doorstep-swap
-app.post('/api/orders/:orderId/doorstep-swap', async (req, res) => {
+app.post('/api/orders/:orderId/doorstep-swap', requireAuth, async (req, res) => {
   const { orderId } = req.params;
   const { swapSku, swapTitle, swapColor, swapPrice, reason, originalSku } = req.body;
 
   let order = ORDERS.find(o => o.id === orderId);
+  if (!order) {
+    return res.status(404).json({ success: false, message: 'Order not found' });
+  }
+  if (!orderBelongsToUser(order, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this order' });
+  }
 
   const swapInfo = {
     type: 'INSTANT_DOORSTEP_SWAP',
@@ -4152,8 +4355,8 @@ app.post('/api/orders/:orderId/doorstep-swap', async (req, res) => {
 // ============================================================================
 // PHASE 4: AURA PRESTIGE VIP CLUB & PRIVATE VAULT DROPS
 // ============================================================================
-app.get('/api/vip/status', async (req, res) => {
-  const { mobile } = req.query;
+app.get('/api/vip/status', requireAuth, async (req, res) => {
+  const mobile = isAdminRole(req.user.role) && req.query.mobile ? req.query.mobile : req.user.mobile;
   const cleanMob = (mobile || '').replace(/[^0-9]/g, '').slice(-10);
 
   let lifetimeSpent = 0;
@@ -4592,10 +4795,6 @@ app.post('/api/catalog/products/:id/reviews', async (req, res) => {
     }
   }
 
-  if (!isVerified && (name?.includes('Admin') || name?.includes('Tester') || name?.includes('Orayve') || cleanMob === '9999999999' || req.headers['authorization'])) {
-    isVerified = true;
-  }
-
   if (!isVerified) {
     return res.status(403).json({
       success: false,
@@ -4770,8 +4969,8 @@ function pushWalletSseUpdate(cleanMob, payload) {
   }
 }
 
-app.get('/api/wallet/stream', (req, res) => {
-  const cleanMob = String(req.query.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+app.get('/api/wallet/stream', requireAuth, (req, res) => {
+  const cleanMob = String(isAdminRole(req.user.role) && req.query.mobile ? req.query.mobile : (req.user.mobile || '')).replace(/[^0-9]/g, '').slice(-10);
   if (!cleanMob) return res.status(400).end();
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -4805,8 +5004,11 @@ app.post('/api/admin/wallets/adjust', guardSuperAdminWrite, async (req, res) => 
     return res.status(400).json({ success: false, message: 'Mobile and points required' });
   }
   const cleanMob = String(mobile).replace(/[^0-9]/g, '').slice(-10);
-  const delta = Math.round(Number(points));
-  if (delta === 0) return res.status(400).json({ success: false, message: 'Points change must be non-zero' });
+  const numPoints = Number(points);
+  const delta = Math.round(numPoints);
+  if (!Number.isFinite(numPoints) || delta === 0) {
+    return res.status(400).json({ success: false, message: 'Points change must be a valid non-zero number' });
+  }
   const isCredit = type !== 'DEBIT';
   const change = isCredit ? Math.abs(delta) : -Math.abs(delta);
 

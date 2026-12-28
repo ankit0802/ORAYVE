@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 
-// 32-byte encryption key for AES-256-GCM (from env or deterministic fallback)
+// 32-byte encryption key for AES-256-GCM (from env or ephemeral runtime key in dev)
 const ENCRYPTION_KEY = process.env.ENCRYPTION_SECRET_KEY
   ? Buffer.from(process.env.ENCRYPTION_SECRET_KEY, 'hex')
-  : crypto.scryptSync('ORAYVE_MASTER_SECRET_SALT_2026', 'salt', 32);
+  : crypto.scryptSync(process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'), 'orayve-gcm-salt', 32);
 
 /**
  * Encrypt sensitive government ID / PAN using AES-256-GCM
@@ -45,10 +45,13 @@ export function decryptAes256Gcm(encryptedString) {
 /**
  * Verify Razorpay payment signature using HMAC-SHA256
  */
-export function verifyRazorpaySignature(orderId, paymentId, signature, secret) {
+export function verifyRazorpaySignature(orderId, paymentId, signature, secret = process.env.RAZORPAY_KEY_SECRET) {
+  if (!secret || !orderId || !paymentId || !signature) return false;
   const generatedSignature = crypto
-    .createHmac('sha256', secret)
+    .createHmac('sha256', String(secret))
     .update(`${orderId}|${paymentId}`)
     .digest('hex');
-  return generatedSignature === signature;
+  const a = Buffer.from(generatedSignature, 'utf8');
+  const b = Buffer.from(String(signature), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }

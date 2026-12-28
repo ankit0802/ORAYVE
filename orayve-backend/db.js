@@ -11,7 +11,7 @@ const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_U
 export const pool = connectionString
   ? new Pool({
       connectionString,
-      ssl: connectionString.includes('neon.tech') ? { rejectUnauthorized: false } : undefined,
+      ssl: connectionString.includes('neon.tech') ? { rejectUnauthorized: true } : undefined,
     })
   : null;
 

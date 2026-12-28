@@ -9,10 +9,14 @@ services:
     startCommand: node server.js
     envVars:
       - key: NEON_DATABASE_URL
-        value: postgresql://neondb_owner:npg_Gi5g2ZHbroQL@ep-proud-salad-bdp25wkf-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require
+        sync: false
       - key: JWT_SECRET
-        value: orayve-production-super-secret-key-92847120938471092384
+        sync: false
       - key: FAST2SMS_API_KEY
-        value: paOHxOlfZUVDfRqRPHcIT9HRCXICNeB29zD7fQ6FdovAfSSNYbqf9SuhaIC201g7Rrj1vPmu4Drk4dc3
+        sync: false
+      - key: SUPER_ADMIN_PASS
+        sync: false
+      - key: ENCRYPTION_SECRET_KEY
+        sync: false
       - key: ALLOWED_ORIGINS
-        value: https://orayve.in,https://www.orayve.in,http://localhost:5173
+        value: https://orayve.in,https://www.orayve.in,https://orayve-backend.onrender.com,http://localhost:5000,http://localhost:5173

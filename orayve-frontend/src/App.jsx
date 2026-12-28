@@ -413,8 +413,30 @@ const STAT_DETAILS = {
   12: { label: 'COMPLETED', badge: 'bg-emerald-100 text-emerald-950 border-emerald-300 font-bold', desc: 'Order completed. Item delivered and 7-day return/replacement window has ended.' }
 };
 
-const SUPER_ADMIN_PASS = 'Aura@2210';
 const PAGE_SIZE = 24;
+
+// Attach signed JWT Authorization headers automatically to all /api/* requests
+if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__orayveAuthFetchPatched) {
+  window.__orayveAuthFetchPatched = true;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.startsWith('/api/')) {
+        const headers = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || {});
+        if (!headers.has('Authorization')) {
+          const isAdminReq = url.startsWith('/api/admin/') && !url.startsWith('/api/admin/login');
+          const tok = isAdminReq
+            ? (localStorage.getItem('orv_admin_token') || '')
+            : (localStorage.getItem('orv_auth_token') || '');
+          if (tok) headers.set('Authorization', `Bearer ${tok}`);
+        }
+        return origFetch(input, { ...init, headers });
+      }
+    } catch {}
+    return origFetch(input, init);
+  };
+}
 
 const MAT = {
   Wallets: 'Genuine / vegan leather',
@@ -769,7 +791,7 @@ export default function App() {
   // Admin Authentication State (Persists across page refresh)
   const [adminLoggedIn, setAdminLoggedIn] = useState(() => {
     try {
-      return localStorage.getItem('orv_admin_auth') === 'true';
+      return localStorage.getItem('orv_admin_auth') === 'true' && Boolean(localStorage.getItem('orv_admin_token'));
     } catch {
       return false;
     }
@@ -1619,7 +1641,9 @@ export default function App() {
     let es = null;
     try {
       if (typeof EventSource !== 'undefined') {
-        es = new EventSource(`/api/wallet/stream?mobile=${encodeURIComponent(cleanMob)}`);
+        const tok = (() => { try { return localStorage.getItem('orv_auth_token') || ''; } catch { return ''; } })();
+        if (!tok) return;
+        es = new EventSource(`/api/wallet/stream?mobile=${encodeURIComponent(cleanMob)}&token=${encodeURIComponent(tok)}`);
         es.addEventListener('wallet_update', (ev) => {
           try {
             const payload = JSON.parse(ev.data || '{}');
@@ -2451,6 +2475,7 @@ export default function App() {
     setAdminRole('SUPER_ADMIN');
     setAdminName('Super Admin');
     try {
+      localStorage.removeItem('orv_admin_token');
       localStorage.removeItem('orv_admin_auth');
       localStorage.removeItem('orv_admin_role');
       localStorage.removeItem('orv_admin_name');
@@ -5769,6 +5794,7 @@ export default function App() {
                             onClick={() => {
                               setMenuOpen(false);
                               setCurrentUser(null);
+                              try { localStorage.removeItem('orv_auth_token'); } catch {}
                               showToast('Logged out');
                             }}
                             className="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-semibold text-rose-600 flex items-center gap-2.5 cursor-pointer"
@@ -10005,50 +10031,24 @@ export default function App() {
                           body: JSON.stringify({ passcode: key, username: user, password: key })
                         });
                         const data = await res.json();
-                        if (data.success) {
+                        if (data.success && data.token) {
                           setAdminLoggedIn(true);
-                          setAdminRole(data.role || (key === 'Aura@2210' ? 'SUPER_ADMIN' : 'VIEWER_ADMIN'));
+                          setAdminRole(data.role || 'VIEWER_ADMIN');
                           setAdminName(data.name || 'Admin');
                           try {
+                            localStorage.setItem('orv_admin_token', data.token);
                             localStorage.setItem('orv_admin_auth', 'true');
-                            localStorage.setItem('orv_admin_role', data.role || (key === 'Aura@2210' ? 'SUPER_ADMIN' : 'VIEWER_ADMIN'));
+                            localStorage.setItem('orv_admin_role', data.role || 'VIEWER_ADMIN');
                             localStorage.setItem('orv_admin_name', data.name || 'Admin');
                             localStorage.setItem('orv_view', 'admin');
                           } catch {}
                           showToast(data.message || (data.role === 'SUPER_ADMIN' ? 'Super Admin Console Unlocked' : 'Staff Viewer Console Unlocked'));
                           refreshStaffList();
                         } else {
-                          // Offline / client-side master credential fallback
-                          if (key === 'Aura@2210' || user === 'Aura@2210') {
-                            setAdminLoggedIn(true);
-                            setAdminRole('SUPER_ADMIN');
-                            setAdminName('Super Admin');
-                            try {
-                              localStorage.setItem('orv_admin_auth', 'true');
-                              localStorage.setItem('orv_admin_role', 'SUPER_ADMIN');
-                              localStorage.setItem('orv_admin_name', 'Super Admin');
-                              localStorage.setItem('orv_view', 'admin');
-                            } catch {}
-                            showToast('Super Admin Console Unlocked');
-                          } else {
-                            showToast(data.message || 'Invalid administrative credentials', true);
-                          }
+                          showToast(data.message || 'Invalid administrative credentials', true);
                         }
                       } catch {
-                        if (key === 'Aura@2210' || user === 'Aura@2210') {
-                          setAdminLoggedIn(true);
-                          setAdminRole('SUPER_ADMIN');
-                          setAdminName('Super Admin');
-                          try {
-                            localStorage.setItem('orv_admin_auth', 'true');
-                            localStorage.setItem('orv_admin_role', 'SUPER_ADMIN');
-                            localStorage.setItem('orv_admin_name', 'Super Admin');
-                            localStorage.setItem('orv_view', 'admin');
-                          } catch {}
-                          showToast('Super Admin Console Unlocked');
-                        } else {
-                          showToast('Authentication error. Please check credentials.', true);
-                        }
+                        showToast('Unable to reach authentication server. Please try again.', true);
                       } finally {
                         setIsAdminLoggingIn(false);
                       }
@@ -14144,12 +14144,7 @@ export default function App() {
                             showToast(res.message || 'Invalid or expired OTP', true);
                           }
                         } catch {
-                          if (forgotOtpInput.trim() === '123456') {
-                            showToast('Demo OTP accepted. Proceed to set new password.');
-                            setForgotStep(2);
-                          } else {
-                            showToast('Verification failed. Please check OTP.', true);
-                          }
+                          showToast('Verification failed. Please check OTP or network connection.', true);
                         } finally {
                           setIsVerifyingForgotOtp(false);
                         }
@@ -14324,6 +14319,9 @@ export default function App() {
                         }).then(r => r.json());
 
                         if (res.success && res.data?.user) {
+                          if (res.data.token) {
+                            try { localStorage.setItem('orv_auth_token', res.data.token); } catch {}
+                          }
                           setCurrentUser(res.data.user);
                           setUsers(prev => prev.some(x => x.mobile === res.data.user.mobile) ? prev : [...prev, res.data.user]);
                           showToast(res.message || `Welcome back, ${res.data.user.name.split(' ')[0]}`);
@@ -14342,19 +14340,7 @@ export default function App() {
                           return showToast(res.message || 'Incorrect mobile or password.', true);
                         }
                       } catch {
-                        // Resilient fallback
-                        const u = users.find(x => x.mobile === fullMobile || x.mobile === cleanDigits);
-                        if (!u) return showToast('No account found — please register', true);
-                        if (u.banned) return showToast('Account suspended. Contact support.', true);
-                        setCurrentUser(u);
-                        showToast(`Welcome back, ${u.name.split(' ')[0]}`);
-                        setAuthPasswordInput('');
-                        setAuthModal(null);
-                        setIsCountryDropdownOpen(false);
-                        if (authAfterRedirect) {
-                          setAuthAfterRedirect(false);
-                          proceedToCheckout();
-                        }
+                        return showToast('Authentication server unreachable. Please try again.', true);
                       }
                     } else {
                       // Registration Flow
@@ -14396,6 +14382,9 @@ export default function App() {
                           return showToast(res.message || 'Registration failed', true);
                         }
 
+                        if (res.data?.token) {
+                          try { localStorage.setItem('orv_auth_token', res.data.token); } catch {}
+                        }
                         const registeredUser = res.data?.user || {
                           name,
                           age,
@@ -15048,7 +15037,22 @@ export default function App() {
               ) : (
                 <div className="space-y-2 pt-2 text-xs leading-relaxed text-ink/90">
                   {topicData[1].map((para, i) => (
-                    <p key={i} dangerouslySetInnerHTML={{ __html: para }} />
+                    <p key={i}>
+                      {String(para)
+                        .split(/<br\s*\/?>/i)
+                        .map((line, lIdx) => (
+                          <React.Fragment key={lIdx}>
+                            {lIdx > 0 && <br />}
+                            {line.split(/(<b>.*?<\/b>)/i).map((seg, sIdx) =>
+                              /^<b>.*<\/b>$/i.test(seg) ? (
+                                <strong key={sIdx}>{seg.replace(/^<b>|<\/b>$/gi, '')}</strong>
+                              ) : (
+                                <React.Fragment key={sIdx}>{seg}</React.Fragment>
+                              )
+                            )}
+                          </React.Fragment>
+                        ))}
+                    </p>
                   ))}
                 </div>
               )}
