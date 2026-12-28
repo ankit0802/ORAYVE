@@ -6092,7 +6092,75 @@ const frontendDist = candidates.find(dir => fs.existsSync(path.join(dir, 'index.
 
 if (frontendDist) {
   console.log(`[ORAYVE] Serving static frontend from: ${frontendDist}`);
+
+  const SITE_BASE = (process.env.SITE_URL || 'https://orayve.in').replace(/\/+$/, '');
+  const escapeHtmlAttr = (str) => String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const escapeXml = (str) => String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+  // Dynamic robots.txt
+  app.get('/robots.txt', (req, res) => {
+    const base = req.get('host')?.includes('localhost') ? `${req.protocol}://${req.get('host')}` : SITE_BASE;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send([
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/admin',
+      'Disallow: /api/checkout',
+      'Disallow: /api/wallet',
+      'Disallow: /api/users',
+      'Disallow: /api/orders',
+      `Sitemap: ${base}/sitemap.xml`
+    ].join('\n'));
+  });
+
+  // Dynamic XML Sitemap covering Home, All Categories (Orayve Shoes, Orayve Bags, etc.), and All Products
+  app.get('/sitemap.xml', (req, res) => {
+    const base = req.get('host')?.includes('localhost') ? `${req.protocol}://${req.get('host')}` : SITE_BASE;
+    const today = new Date().toISOString().slice(0, 10);
+    const urls = [
+      { loc: `${base}/`, changefreq: 'daily', priority: '1.0' }
+    ];
+    for (const c of CATEGORIES) {
+      if (c && c.name) {
+        urls.push({
+          loc: `${base}/?cat=${encodeURIComponent(c.name)}&browse=1`,
+          changefreq: 'daily',
+          priority: '0.9'
+        });
+      }
+    }
+    for (const p of PRODUCTS) {
+      if (p && p.id) {
+        urls.push({
+          loc: `${base}/?product=${encodeURIComponent(p.id)}`,
+          changefreq: 'weekly',
+          priority: '0.8'
+        });
+      }
+    }
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...urls.map(u => `  <url><loc>${escapeXml(u.loc)}</loc><lastmod>${today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`),
+      '</urlset>'
+    ].join('\n');
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(xml);
+  });
+
   app.use(express.static(frontendDist, {
+    index: false,
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -6101,12 +6169,116 @@ if (frontendDist) {
       }
     }
   }));
+
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/assets/') || /\.(js|css|map|png|jpg|jpeg|svg|webp|ico)$/i.test(req.path)) {
+    if (req.path.startsWith('/api') || req.path.startsWith('/assets/') || /\.(js|css|map|png|jpg|jpeg|svg|webp|ico|xml|txt)$/i.test(req.path)) {
       return next();
     }
+    const indexPath = path.join(frontendDist, 'index.html');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.sendFile(path.join(frontendDist, 'index.html'));
+    try {
+      let html = fs.readFileSync(indexPath, 'utf8');
+      const base = SITE_BASE;
+      const qProduct = typeof req.query.product === 'string' ? req.query.product.trim() : '';
+      const qCat = typeof req.query.cat === 'string' ? req.query.cat.trim() : '';
+
+      let pageTitle = 'ORAYVE — Small Details. Big Presence. | Bags, Shoes, Wallets, Watches & Belts';
+      let pageDesc = 'Shop ORAYVE (Orayve.in) for handcrafted Kanpur full-grain leather wallets, bags & backpacks, shoes, luxury watches, belts, handbags & accessories.';
+      let canonicalUrl = `${base}/`;
+      let ogImage = 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=1200&q=85';
+      let extraJsonLd = null;
+
+      if (qProduct) {
+        const prod = PRODUCTS.find(p => p.id === qProduct);
+        if (prod) {
+          const v0 = prod.v?.[0] || {};
+          pageTitle = `${prod.title} — ORAYVE ${prod.cat} | Orayve.in`;
+          pageDesc = `Buy ${prod.title} (${prod.cat}) at ORAYVE. Handcrafted Kanpur leathercraft priced at ₹${v0.price || prod.p} with 7-day return & authenticity warranty.`;
+          canonicalUrl = `${base}/?product=${encodeURIComponent(prod.id)}`;
+          if (v0.photo) ogImage = v0.photo;
+          extraJsonLd = {
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: prod.title,
+            category: prod.cat,
+            sku: v0.sku || prod.id,
+            image: ogImage,
+            description: pageDesc,
+            brand: { '@type': 'Brand', name: 'ORAYVE' },
+            offers: {
+              '@type': 'Offer',
+              url: canonicalUrl,
+              priceCurrency: 'INR',
+              price: Number(v0.price || prod.p || 999),
+              availability: (v0.stock ?? 10) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+            },
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: Number(prod.rate || 4.8),
+              reviewCount: Number(prod.rev || 12)
+            }
+          };
+        }
+      } else if (qCat && qCat !== 'All Categories') {
+        const catItems = PRODUCTS.filter(p => p.cat.toLowerCase() === qCat.toLowerCase());
+        const matchedCatName = catItems[0]?.cat || qCat;
+        pageTitle = `ORAYVE ${matchedCatName} — Handcrafted Luxury ${matchedCatName} | Orayve.in`;
+        pageDesc = `Shop ORAYVE ${matchedCatName} (${catItems.length} curated pieces). Handcrafted Kanpur full-grain leather & precision accessories with 7-day return & warranty.`;
+        canonicalUrl = `${base}/?cat=${encodeURIComponent(matchedCatName)}&browse=1`;
+        if (catItems[0]?.v?.[0]?.photo) ogImage = catItems[0].v[0].photo;
+        extraJsonLd = {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: `ORAYVE ${matchedCatName}`,
+          url: canonicalUrl,
+          description: pageDesc,
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: catItems.length,
+            itemListElement: catItems.slice(0, 10).map((it, idx) => ({
+              '@type': 'ListItem',
+              position: idx + 1,
+              name: it.title,
+              url: `${base}/?product=${encodeURIComponent(it.id)}`
+            }))
+          }
+        };
+      } else {
+        extraJsonLd = {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: 'ORAYVE Collections',
+          itemListElement: CATEGORIES.map((c, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: `ORAYVE ${c.name}`,
+            url: `${base}/?cat=${encodeURIComponent(c.name)}&browse=1`
+          }))
+        };
+      }
+
+      html = html
+        .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlAttr(pageTitle)}</title>`)
+        .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeHtmlAttr(pageDesc)}" />`)
+        .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`)
+        .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeHtmlAttr(pageTitle)}" />`)
+        .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeHtmlAttr(pageDesc)}" />`)
+        .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`)
+        .replace(/<meta property="og:image" content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`);
+
+      if (extraJsonLd) {
+        const safeJson = JSON.stringify(extraJsonLd).replace(/</g, '\\u003c');
+        html = html.replace('</head>', `  <script type="application/ld+json">${safeJson}</script>\n  </head>`);
+      }
+
+      const catLinksHtml = CATEGORIES.map(c => `<li><a href="/?cat=${encodeURIComponent(c.name)}&browse=1">ORAYVE ${escapeHtmlAttr(c.name)}</a></li>`).join('');
+      const noscriptSeo = `<noscript><main><h1>${escapeHtmlAttr(pageTitle)}</h1><p>${escapeHtmlAttr(pageDesc)}</p><ul>${catLinksHtml}</ul></main></noscript>`;
+      html = html.replace('<div id="root"></div>', `<div id="root"></div>\n    ${noscriptSeo}`);
+
+      return res.status(200).type('html').send(html);
+    } catch {
+      return res.sendFile(indexPath);
+    }
   });
 }
 

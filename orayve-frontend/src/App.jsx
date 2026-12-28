@@ -915,8 +915,22 @@ export default function App() {
   };
 
   // Storefront Filtering & Smart Search
-  const [selectedCat, setSelectedCat] = useState('All Categories');
-  const [selectedGender, setSelectedGender] = useState('All'); // 'All' | 'Men' | 'Women' | 'Kids'
+  const [selectedCat, setSelectedCat] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('cat') || 'All Categories';
+    } catch {
+      return 'All Categories';
+    }
+  });
+  const [selectedGender, setSelectedGender] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('gender') || 'All';
+    } catch {
+      return 'All';
+    }
+  }); // 'All' | 'Men' | 'Women' | 'Kids'
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileBrandSlide, setMobileBrandSlide] = useState(0);
   const [mobileShowcaseIndex, setMobileShowcaseIndex] = useState(1);
@@ -924,7 +938,14 @@ export default function App() {
   const [isShowcasePaused, setIsShowcasePaused] = useState(false);
   const showcaseDraggedRef = useRef(false);
   const mouseDragStartRef = useRef({ x: 0, y: 0, active: false });
-  const [mobileSectionFocused, setMobileSectionFocused] = useState(false);
+  const [mobileSectionFocused, setMobileSectionFocused] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('browse') === '1' || Boolean(params.get('cat'));
+    } catch {
+      return false;
+    }
+  });
   const mobileTouchStartRef = useRef({ x: 0, y: 0 });
   const searchInputRef = useRef(null);
 
@@ -934,6 +955,22 @@ export default function App() {
     }, 3600);
     return () => clearInterval(t);
   }, []);
+
+  // Dynamic SEO <title> & <meta name="description"> sync for categories and products
+  useEffect(() => {
+    let title = 'ORAYVE — Small Details. Big Presence. | Bags, Shoes, Wallets, Watches & Belts';
+    let desc = 'Shop ORAYVE (Orayve.in) for handcrafted Kanpur full-grain leather wallets, bags & backpacks, shoes, luxury watches, belts, handbags & accessories.';
+    if (view === 'product' && detailProduct) {
+      title = `${detailProduct.title} — ORAYVE ${detailProduct.cat} | Orayve.in`;
+      desc = `Buy ${detailProduct.title} (${detailProduct.cat}) at ORAYVE. Handcrafted Kanpur luxury with 7-day return & authenticity warranty.`;
+    } else if (view === 'store' && selectedCat && selectedCat !== 'All Categories') {
+      title = `ORAYVE ${selectedCat} — Handcrafted Luxury ${selectedCat} | Orayve.in`;
+      desc = `Explore ORAYVE ${selectedCat}. Precision-curated Kanpur leather & luxury ${selectedCat.toLowerCase()} with 7-day easy returns & warranty.`;
+    }
+    document.title = title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', desc);
+  }, [view, selectedCat, detailProduct]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [activeSuggestIndex, setActiveSuggestIndex] = useState(-1);
