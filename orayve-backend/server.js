@@ -189,6 +189,11 @@ const ALLOWED_ORIGINS_LIST = (process.env.ALLOWED_ORIGINS || 'https://orayve.in,
   .split(',')
   .map(s => s.trim())
   .filter(Boolean);
+if (process.env.NODE_ENV !== 'production') {
+  for (const localOrigin of [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, 'http://localhost:5173']) {
+    if (!ALLOWED_ORIGINS_LIST.includes(localOrigin)) ALLOWED_ORIGINS_LIST.push(localOrigin);
+  }
+}
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -1220,6 +1225,100 @@ app.get('/api/users/wishlist', requireAuth, async (req, res) => {
   } catch (err) {
     return res.json({ success: true, wishlist: [] });
   }
+});
+
+// GET /api/users/profile (Authenticated user fetches own profile)
+app.get('/api/users/profile', requireAuth, async (req, res) => {
+  const mobile = req.user.mobile || '';
+  const last10 = String(mobile).replace(/[^0-9]/g, '').slice(-10);
+  if (!last10) return res.status(400).json({ success: false, message: 'Authenticated user mobile required' });
+
+  let userObj = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === last10) || null;
+  if (pool) {
+    try {
+      const q = await pool.query(
+        "SELECT user_id, full_name as name, age, COALESCE(gender, 'Prefer not to say') as gender, email, mobile_number as mobile, created_at FROM public.users WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $1 LIMIT 1",
+        [last10]
+      );
+      if (q.rows.length > 0) userObj = q.rows[0];
+    } catch (e) {
+      console.error('[DB] Error fetching profile:', e.message);
+    }
+  }
+
+  if (!userObj) return res.status(404).json({ success: false, message: 'Profile not found' });
+  return res.json({
+    success: true,
+    data: {
+      name: userObj.name,
+      age: userObj.age,
+      gender: userObj.gender || 'Prefer not to say',
+      email: userObj.email,
+      mobile: userObj.mobile
+    }
+  });
+});
+
+// PUT /api/users/profile (Authenticated user updates own profile in DB + memory)
+app.put('/api/users/profile', requireAuth, async (req, res) => {
+  const mobile = req.user.mobile || '';
+  const last10 = String(mobile).replace(/[^0-9]/g, '').slice(-10);
+  if (!last10) return res.status(400).json({ success: false, message: 'Authenticated user mobile required' });
+
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').trim();
+  const parsedAge = parseInt(req.body.age, 10);
+  const allowedGenders = ['Men', 'Women', 'Kids', 'Other', 'Prefer not to say'];
+  const gender = allowedGenders.includes(String(req.body.gender || '').trim())
+    ? String(req.body.gender).trim()
+    : 'Prefer not to say';
+
+  if (!name || name.length < 2 || !/[a-zA-Z]/.test(name)) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid full name' });
+  }
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  if (!email || !emailRegex.test(email)) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+  }
+  if (isNaN(parsedAge) || parsedAge < 10 || parsedAge > 120) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid age between 10 and 120' });
+  }
+
+  if (pool) {
+    try {
+      await pool.query(
+        "UPDATE public.users SET full_name = $1, age = $2, gender = $3, email = $4 WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $5",
+        [name, parsedAge, gender, email, last10]
+      );
+      await pool.query(
+        "UPDATE auth_schema.users SET full_name = $1, age = $2, email = $3 WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $4",
+        [name, parsedAge, email, last10]
+      ).catch(() => {});
+    } catch (e) {
+      console.error('[DB] Profile update error:', e.message);
+      return res.status(500).json({ success: false, message: 'Failed to save profile to database' });
+    }
+  }
+
+  const mem = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === last10);
+  if (mem) {
+    mem.name = name;
+    mem.age = parsedAge;
+    mem.gender = gender;
+    mem.email = email;
+  }
+
+  return res.json({
+    success: true,
+    message: 'Profile updated and saved securely!',
+    data: {
+      name,
+      age: parsedAge,
+      gender,
+      email,
+      mobile: mem?.mobile || mobile
+    }
+  });
 });
 
 // ============================================================================

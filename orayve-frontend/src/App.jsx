@@ -804,7 +804,7 @@ export default function App() {
       const urlProduct = params.get('product');
       const urlView = params.get('view');
       if (urlProduct) return 'product';
-      if (urlView && ['store', 'product', 'cart', 'checkout', 'orders', 'info', 'admin'].includes(urlView)) {
+      if (urlView && ['store', 'product', 'cart', 'checkout', 'orders', 'profile', 'info', 'admin'].includes(urlView)) {
         return urlView;
       }
       return 'store';
@@ -948,6 +948,83 @@ export default function App() {
   });
   const mobileTouchStartRef = useRef({ x: 0, y: 0 });
   const searchInputRef = useRef(null);
+
+  // Native App Screen Transition & Profile Management State (Mobile & Tablet App UX)
+  const [navDirection, setNavDirection] = useState('forward');
+  const [screenAnimKey, setScreenAnimKey] = useState(0);
+  const [profileName, setProfileName] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileAge, setProfileAge] = useState('');
+  const [profileGender, setProfileGender] = useState('Men');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [comfortZoom90, setComfortZoom90] = useState(() => {
+    try { return localStorage.getItem('orv_comfort_zoom') !== 'off'; } catch { return true; }
+  });
+  const [appPushAlerts, setAppPushAlerts] = useState(() => {
+    try { return localStorage.getItem('orv_push_alerts') !== 'off'; } catch { return true; }
+  });
+
+  useEffect(() => {
+    if (currentUser) {
+      setProfileName(currentUser.name || '');
+      setProfileEmail(currentUser.email || '');
+      setProfileAge(currentUser.age ? String(currentUser.age) : '');
+      setProfileGender(currentUser.gender || 'Men');
+    }
+  }, [currentUser]);
+
+  const handleSaveProfile = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!currentUser) {
+      setAuthModal('login');
+      return;
+    }
+    setProfileError('');
+    const cleanName = String(profileName || '').trim();
+    const cleanEmail = String(profileEmail || '').trim();
+    const parsedAge = parseInt(profileAge, 10);
+    if (cleanName.length < 2 || !/[a-zA-Z]/.test(cleanName)) {
+      setProfileError('Please enter a valid full name (at least 2 characters).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setProfileError('Please enter a valid email address.');
+      return;
+    }
+    if (isNaN(parsedAge) || parsedAge < 10 || parsedAge > 120) {
+      setProfileError('Please enter a valid age between 10 and 120.');
+      return;
+    }
+    setIsSavingProfile(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/users/profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          age: parsedAge,
+          gender: profileGender
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProfileError(data.error || 'Could not update profile.');
+        setIsSavingProfile(false);
+        return;
+      }
+      if (data.user) {
+        setCurrentUser(data.user);
+        try { localStorage.setItem('orv_user', JSON.stringify(data.user)); } catch {}
+      }
+      showToast('Profile & preferences saved securely');
+    } catch {
+      setProfileError('Network error while saving profile.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -2077,6 +2154,8 @@ export default function App() {
   useEffect(() => {
     const handlePopState = (event) => {
       isPopNavigatingRef.current = true;
+      setNavDirection('back');
+      setScreenAnimKey(k => k + 1);
       const state = event.state;
       const params = new URLSearchParams(window.location.search);
       const urlProduct = params.get('product');
@@ -2275,6 +2354,8 @@ export default function App() {
       const nextDepth = ((prev.depth ?? window.history.state?.depth) || 0) + 1;
       currentSnapshot.depth = nextDepth;
 
+      setNavDirection('forward');
+      setScreenAnimKey(k => k + 1);
       window.history.pushState(currentSnapshot, '', currentUrl);
       prevNavSnapshotRef.current = currentSnapshot;
     }
@@ -5134,7 +5215,7 @@ export default function App() {
   }, [products, selectedCat]);
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-bone text-ink font-sans flex flex-col selection:bg-brass selection:text-ink">
+    <div className={`min-h-screen w-full overflow-x-clip bg-bone text-ink font-sans flex flex-col selection:bg-brass selection:text-ink ${view !== 'admin' ? 'pb-20 lg:pb-0' : ''}`}>
       
       {/* ==================================================================== */}
       {/* HEADER                                                               */}
@@ -5750,16 +5831,20 @@ export default function App() {
                 </button>
               )}
 
-              {/* 3-Dots Overflow Menu (Holds all secondary navigation cleanly) */}
+              {/* Settings Gear on Mobile & Tablet (< lg:), 3-Dots Overflow Menu on Desktop */}
               <div className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setMenuOpen(!menuOpen)}
                   className="w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border border-brass/35 bg-bone text-ink hover:bg-brass/15 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
-                  title="Menu"
-                  aria-label="More options"
+                  title="Settings & Menu"
+                  aria-label="Settings and options"
                 >
-                  <MoreVertical className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 sm:w-5 sm:h-5 lg:hidden" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                  <MoreVertical className="w-4 h-4 sm:w-5 sm:h-5 hidden lg:block" />
                 </button>
 
                 {menuOpen && (
@@ -5775,13 +5860,17 @@ export default function App() {
                       <button
                         onClick={() => {
                           setMenuOpen(false);
-                          if (currentUser) setView('orders');
-                          else setAuthModal('login');
+                          if (currentUser) {
+                            setNavDirection('forward');
+                            setView('profile');
+                          } else {
+                            setAuthModal('login');
+                          }
                         }}
                         className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center gap-2.5 cursor-pointer"
                       >
                         <User className="w-3.5 h-3.5 text-brass" />
-                        <span>{currentUser ? 'My Account' : 'Sign in / Register'}</span>
+                        <span>{currentUser ? 'Manage Profile & Settings' : 'Sign in / Register'}</span>
                       </button>
                       <button
                         onClick={() => {
@@ -5920,6 +6009,22 @@ export default function App() {
         )}
       </header>
 
+      {/* ==================================================================== */}
+      {/* APP SCREEN TRANSITION WRAPPER (Smooth Forward & Reverse Back)         */}
+      {/* ==================================================================== */}
+      {view !== 'admin' && (
+        <div
+          key={
+            view === 'product'
+              ? `screen-product-${detailProduct?.id || ''}`
+              : view === 'checkout'
+              ? `screen-checkout-${checkoutStep}`
+              : view === 'store'
+              ? `screen-store-${mobileSectionFocused ? 'explore' : 'home'}-${onlyWishlist ? 'wish' : 'all'}`
+              : `screen-${view}`
+          }
+          className={`flex-1 flex flex-col w-full ${navDirection === 'back' ? 'app-screen-back' : 'app-screen-forward'}`}
+        >
       {/* ==================================================================== */}
       {/* STORE VIEW                                                           */}
       {/* ==================================================================== */}
@@ -9467,19 +9572,31 @@ export default function App() {
               {/* User Profile Card */}
               <div className="bg-white rounded-xl border border-ink/10 p-5 mb-6 flex flex-wrap justify-between items-center gap-3 text-sm shadow-sm">
                 <div>
-                  <b>{currentUser.name}</b> · {currentUser.age} yrs
+                  <b>{currentUser.name}</b> · {currentUser.age} yrs {currentUser.gender ? `· ${currentUser.gender}` : ''}
                   <p className="text-xs text-ink/60">+91 {currentUser.mobile} · {currentUser.email}</p>
                 </div>
-                <button
-                  onClick={() => {
-                    setCurrentUser(null);
-                    setView('store');
-                    showToast('Logged out');
-                  }}
-                  className="text-xs font-bold text-rose-700 hover:underline"
-                >
-                  Log out
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => {
+                      setNavDirection('forward');
+                      setView('profile');
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg border border-brass/40 bg-bone text-ink text-xs font-bold hover:bg-brass/15 transition cursor-pointer"
+                  >
+                    Manage Profile &amp; Settings
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCurrentUser(null);
+                      try { localStorage.removeItem('orv_auth_token'); localStorage.removeItem('orv_user'); } catch {}
+                      setView('store');
+                      showToast('Logged out');
+                    }}
+                    className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
+                  >
+                    Log out
+                  </button>
+                </div>
               </div>
 
               {(() => {
@@ -9995,6 +10112,256 @@ export default function App() {
             </>
           )}
         </main>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MANAGE PROFILE & APP SETTINGS VIEW (Native App Screen)               */}
+      {/* ==================================================================== */}
+      {view === 'profile' && (
+        <main className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex-1">
+          <div className="flex items-center justify-between mb-6 pb-3 border-b border-ink/10">
+            <button
+              type="button"
+              onClick={() => {
+                setNavDirection('back');
+                if (window.history.state && (window.history.state.depth || 0) > 0) {
+                  window.history.back();
+                } else {
+                  setView('store');
+                }
+              }}
+              className="flex items-center gap-1.5 text-sm font-bold text-ink hover:text-brass transition cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+            <h1 className="font-serif text-xl sm:text-2xl font-bold text-ink">Profile &amp; Settings</h1>
+            <div className="w-12" />
+          </div>
+
+          {!currentUser ? (
+            <div className="bg-white rounded-2xl border border-brass/25 p-8 text-center shadow-sm space-y-4">
+              <div className="w-14 h-14 rounded-full bg-bone border border-brass/30 mx-auto flex items-center justify-center text-ink">
+                <User className="w-6 h-6 text-brass" />
+              </div>
+              <div>
+                <h2 className="font-serif text-lg font-bold text-ink">Sign in to ORAYVE</h2>
+                <p className="text-xs text-ink/65 mt-1">Manage your personal details, Aura Passbook, saved preferences, and orders.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuthModal('login')}
+                className="px-6 py-3 rounded-xl bg-ink text-bone text-xs font-bold uppercase tracking-wider hover:bg-brass hover:text-ink transition cursor-pointer"
+              >
+                Sign in / Register
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Profile Summary Header Card */}
+              <div className="bg-white rounded-2xl border border-brass/25 p-5 shadow-sm flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-12 h-12 rounded-full bg-ink text-gold flex items-center justify-center font-serif text-lg font-bold shrink-0">
+                    {(currentUser.name || 'O').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-base text-ink truncate">{currentUser.name}</h2>
+                    <p className="text-xs text-ink/65 truncate">+91 {currentUser.mobile} · {currentUser.email}</p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                    <AuraMark className="w-3 h-3 text-brass" />
+                    {walletPoints.toLocaleString('en-IN')} Pts
+                  </span>
+                </div>
+              </div>
+
+              {/* Edit Personal Details Form (Saved to Backend DB) */}
+              <form onSubmit={handleSaveProfile} className="bg-white rounded-2xl border border-ink/10 p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-ink/10 pb-2.5">
+                  <h3 className="font-serif text-base font-bold text-ink">Personal Information</h3>
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    DB Synced
+                  </span>
+                </div>
+
+                {profileError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                    {profileError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/70 mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-ink/20 bg-bone/50 text-sm text-ink focus:outline-none focus:border-brass"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/70 mb-1">Mobile Number (Verified)</label>
+                    <input
+                      type="text"
+                      value={`+91 ${currentUser.mobile}`}
+                      disabled
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-ink/10 bg-stone-100 text-sm text-ink/60 cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/70 mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      value={profileEmail}
+                      onChange={(e) => setProfileEmail(e.target.value)}
+                      required
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-ink/20 bg-bone/50 text-sm text-ink focus:outline-none focus:border-brass"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/70 mb-1">Age</label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={120}
+                        value={profileAge}
+                        onChange={(e) => setProfileAge(e.target.value)}
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-ink/20 bg-bone/50 text-sm text-ink focus:outline-none focus:border-brass"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/70 mb-1">Preference</label>
+                      <select
+                        value={profileGender}
+                        onChange={(e) => setProfileGender(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-ink/20 bg-bone/50 text-sm text-ink focus:outline-none focus:border-brass"
+                      >
+                        <option value="Men">Men</option>
+                        <option value="Women">Women</option>
+                        <option value="Kids">Kids</option>
+                        <option value="Other">Other</option>
+                        <option value="Prefer not to say">Prefer not to say</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSavingProfile}
+                    className="px-6 py-2.5 rounded-xl bg-ink text-bone text-xs font-bold uppercase tracking-wider hover:bg-brass hover:text-ink transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSavingProfile ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+
+              {/* App Preferences & Quick Actions */}
+              <div className="bg-white rounded-2xl border border-ink/10 p-5 sm:p-6 shadow-sm space-y-3.5">
+                <h3 className="font-serif text-base font-bold text-ink border-b border-ink/10 pb-2.5">App Settings &amp; Shortcuts</h3>
+
+                <label className="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
+                  <div>
+                    <p className="text-sm font-semibold text-ink">Order &amp; Aura Point Alerts</p>
+                    <p className="text-[11px] text-ink/60">Instant notifications for order status and wallet credits</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={appPushAlerts}
+                    onChange={(e) => {
+                      const val = e.target.checked;
+                      setAppPushAlerts(val);
+                      try { localStorage.setItem('orv_push_alerts', val ? 'on' : 'off'); } catch {}
+                      showToast(val ? 'App alerts enabled' : 'App alerts muted');
+                    }}
+                    className="w-4 h-4 accent-amber-700"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-3 py-1.5 cursor-pointer border-t border-ink/5 pt-3">
+                  <div>
+                    <p className="text-sm font-semibold text-ink">Comfort 90% Scale</p>
+                    <p className="text-[11px] text-ink/60">Balanced viewport framing across screens</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={comfortZoom90}
+                    onChange={(e) => {
+                      const val = e.target.checked;
+                      setComfortZoom90(val);
+                      try { localStorage.setItem('orv_comfort_zoom', val ? 'on' : 'off'); } catch {}
+                      showToast(val ? 'Comfort scale enabled' : 'Default 100% scale');
+                    }}
+                    className="w-4 h-4 accent-amber-700"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 border-t border-ink/10">
+                  <button
+                    type="button"
+                    onClick={() => { setNavDirection('forward'); setView('orders'); }}
+                    className="px-3 py-2.5 rounded-xl bg-bone border border-brass/30 text-xs font-bold text-ink flex items-center justify-center gap-1.5 hover:bg-brass/15 transition cursor-pointer"
+                  >
+                    <Package className="w-3.5 h-3.5 text-brass" />
+                    <span>My Orders</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowWalletPassbook(true)}
+                    className="px-3 py-2.5 rounded-xl bg-bone border border-brass/30 text-xs font-bold text-ink flex items-center justify-center gap-1.5 hover:bg-brass/15 transition cursor-pointer"
+                  >
+                    <AuraMark className="w-3.5 h-3.5 text-brass" />
+                    <span>Aura Passbook</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setShowVipModal(true); if (currentUser?.mobile && !vipData) fetchUserVipStatus(currentUser.mobile); }}
+                    className="px-3 py-2.5 rounded-xl bg-bone border border-brass/30 text-xs font-bold text-ink flex items-center justify-center gap-1.5 hover:bg-brass/15 transition cursor-pointer col-span-2 sm:col-span-1"
+                  >
+                    <Crown className="w-3.5 h-3.5 text-brass" />
+                    <span>VIP Privileges</span>
+                  </button>
+                </div>
+
+                <div className="pt-3 border-t border-ink/10 flex justify-between items-center">
+                  <button
+                    type="button"
+                    onClick={() => setInfoTopic('contact')}
+                    className="text-xs font-semibold text-ink/70 hover:text-ink flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-brass" />
+                    <span>Concierge &amp; Support</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentUser(null);
+                      try { localStorage.removeItem('orv_auth_token'); localStorage.removeItem('orv_user'); } catch {}
+                      setNavDirection('back');
+                      setView('store');
+                      showToast('Logged out');
+                    }}
+                    className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
+        </div>
       )}
 
       {/* ==================================================================== */}
@@ -18272,10 +18639,127 @@ export default function App() {
       )}
 
       {/* ==================================================================== */}
+      {/* MYNTRA-STYLE BOTTOM APP NAVIGATION BAR (Mobile & Tablet < 1024px)    */}
+      {/* ==================================================================== */}
+      {view !== 'admin' && (
+        <nav
+          aria-label="Mobile App Navigation"
+          className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur-xl border-t border-brass/25 shadow-[0_-6px_28px_rgba(0,0,0,0.08)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-16 max-w-2xl mx-auto">
+            {/* Home */}
+            <button
+              type="button"
+              onClick={() => {
+                setNavDirection(view === 'store' && !mobileSectionFocused && !onlyWishlist ? 'forward' : 'back');
+                setOnlyWishlist(false);
+                setMobileSectionFocused(false);
+                setSelectedCat('All Categories');
+                setSearchQuery('');
+                setView('store');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                view === 'store' && !mobileSectionFocused && !onlyWishlist ? 'text-amber-700 app-tab-pop' : 'text-ink/60 hover:text-ink'
+              }`}
+            >
+              <Home className="w-5 h-5" />
+              <span>Home</span>
+            </button>
+
+            {/* Explore */}
+            <button
+              type="button"
+              onClick={() => {
+                setNavDirection('forward');
+                setOnlyWishlist(false);
+                setMobileSectionFocused(true);
+                setSearchQuery('');
+                setView('store');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                view === 'store' && mobileSectionFocused && !onlyWishlist ? 'text-amber-700 app-tab-pop' : 'text-ink/60 hover:text-ink'
+              }`}
+            >
+              <Compass className="w-5 h-5" />
+              <span>Explore</span>
+            </button>
+
+            {/* Wishlist */}
+            <button
+              type="button"
+              onClick={() => {
+                setNavDirection('forward');
+                setOnlyWishlist(true);
+                setMobileSectionFocused(true);
+                setSearchQuery('');
+                setCurrentPage(1);
+                setView('store');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                view === 'store' && onlyWishlist ? 'text-rose-600 app-tab-pop' : 'text-ink/60 hover:text-ink'
+              }`}
+            >
+              <div className="relative">
+                <Heart className={`w-5 h-5 ${view === 'store' && onlyWishlist ? 'fill-rose-500 text-rose-500' : ''}`} />
+                {wishlist.length > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
+                    {wishlist.length}
+                  </span>
+                )}
+              </div>
+              <span>Wishlist</span>
+            </button>
+
+            {/* Orders */}
+            <button
+              type="button"
+              onClick={() => {
+                setNavDirection('forward');
+                setView('orders');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                view === 'orders' ? 'text-amber-700 app-tab-pop' : 'text-ink/60 hover:text-ink'
+              }`}
+            >
+              <Package className="w-5 h-5" />
+              <span>Orders</span>
+            </button>
+
+            {/* Bag */}
+            <button
+              type="button"
+              onClick={() => {
+                setNavDirection('forward');
+                setView('cart');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                view === 'cart' || view === 'checkout' ? 'text-amber-700 app-tab-pop' : 'text-ink/60 hover:text-ink'
+              }`}
+            >
+              <div className="relative">
+                <ShoppingBag className="w-5 h-5" />
+                {cartSummary.count > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-ink text-gold text-[9px] font-bold flex items-center justify-center border border-brass/40">
+                    {cartSummary.count}
+                  </span>
+                )}
+              </div>
+              <span>Bag</span>
+            </button>
+          </div>
+        </nav>
+      )}
+
+      {/* ==================================================================== */}
       {/* TOAST NOTIFICATION                                                   */}
       {/* ==================================================================== */}
       {toastMsg && (
-        <div className="fixed bottom-5 left-5 z-[60] max-w-[calc(100vw-2.5rem)] animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="fixed bottom-20 lg:bottom-5 left-5 z-[60] max-w-[calc(100vw-2.5rem)] animate-in fade-in slide-in-from-bottom-3 duration-200">
           <div className={`px-4 py-3 rounded-xl shadow-xl text-xs font-bold break-words ${
             toastMsg.isError ? 'bg-rose-700 text-white' : 'bg-ink text-gold border border-brass/50'
           }`}>

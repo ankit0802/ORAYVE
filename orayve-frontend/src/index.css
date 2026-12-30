@@ -523,3 +523,32 @@ html, body, #root {
   animation: glintPass 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   animation-delay: 1.3s;
 }
+
+/* Native App Screen Switching Animations (Forward & Reverse Back) */
+@keyframes appScreenForward {
+  0% { opacity: 0.35; transform: translate3d(26px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes appScreenBack {
+  0% { opacity: 0.35; transform: translate3d(-26px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes appTabPop {
+  0% { transform: scale(0.86); }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+.app-screen-forward {
+  animation: appScreenForward 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.app-screen-back {
+  animation: appScreenBack 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.app-tab-pop {
+  animation: appTabPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
