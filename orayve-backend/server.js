@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { pool, initDatabase } from './db.js';
 import { encryptAes256Gcm, decryptAes256Gcm, verifyRazorpaySignature } from './crypto.js';
+import { DEFAULT_HERITAGE_ARTICLES } from './heritageSeed.js';
 
 dotenv.config();
 
@@ -6249,6 +6250,266 @@ async function loadInventoryFromDatabase() {
 }
 
 // ============================================================================
+// KANPUR HERITAGE & CRAFT ENCYCLOPEDIA (DB + IN-MEMORY CACHE + SUPER ADMIN CRUD)
+// ============================================================================
+let HERITAGE_ARTICLES = DEFAULT_HERITAGE_ARTICLES.map(a => ({ ...a }));
+
+function normalizeHeritageRow(row) {
+  let parsedFacts = [];
+  if (Array.isArray(row.facts)) parsedFacts = row.facts;
+  else if (typeof row.facts === 'string') {
+    try { parsedFacts = JSON.parse(row.facts); } catch { parsedFacts = []; }
+  }
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    subtitle: row.subtitle || '',
+    section_type: row.section_type || 'category_craft',
+    category: row.category || 'Kanpur History',
+    era: row.era || 'Craft Evolution · Past to Present',
+    read_time: row.read_time || '3 min read',
+    hero_image: row.hero_image || '',
+    then_image: row.then_image || '',
+    now_image: row.now_image || '',
+    then_fact: row.then_fact || '',
+    now_fact: row.now_fact || '',
+    summary: row.summary || '',
+    content: row.content || '',
+    facts: parsedFacts,
+    is_published: row.is_published !== false,
+    sort_order: Number(row.sort_order) || 100,
+    created_at: row.created_at || new Date().toISOString(),
+    updated_at: row.updated_at || new Date().toISOString()
+  };
+}
+
+async function loadHeritageFromDatabase() {
+  if (!pool) return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.heritage_articles (
+        id VARCHAR(64) PRIMARY KEY,
+        slug VARCHAR(140) UNIQUE NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        subtitle TEXT,
+        section_type VARCHAR(64) NOT NULL DEFAULT 'category_craft',
+        category VARCHAR(120) NOT NULL DEFAULT 'Kanpur History',
+        era VARCHAR(120),
+        read_time VARCHAR(32) DEFAULT '3 min read',
+        hero_image TEXT,
+        then_image TEXT,
+        now_image TEXT,
+        then_fact TEXT,
+        now_fact TEXT,
+        summary TEXT,
+        content TEXT,
+        facts JSONB DEFAULT '[]'::jsonb,
+        is_published BOOLEAN DEFAULT TRUE,
+        sort_order INT DEFAULT 100,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+    `);
+
+    const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM public.heritage_articles;');
+    const existingCount = countRes.rows[0]?.cnt || 0;
+    if (existingCount === 0) {
+      for (const a of DEFAULT_HERITAGE_ARTICLES) {
+        await pool.query(`
+          INSERT INTO public.heritage_articles (
+            id, slug, title, subtitle, section_type, category, era, read_time,
+            hero_image, then_image, now_image, then_fact, now_fact,
+            summary, content, facts, is_published, sort_order
+          ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7, $8,
+            $9, $10, $11, $12, $13,
+            $14, $15, $16::jsonb, $17, $18
+          ) ON CONFLICT (id) DO NOTHING;
+        `, [
+          a.id, a.slug, a.title, a.subtitle, a.section_type, a.category, a.era, a.read_time,
+          a.hero_image, a.then_image, a.now_image, a.then_fact, a.now_fact,
+          a.summary, a.content, JSON.stringify(a.facts || []), a.is_published !== false, a.sort_order || 100
+        ]);
+      }
+    }
+
+    const res = await pool.query('SELECT * FROM public.heritage_articles ORDER BY sort_order ASC, created_at ASC;');
+    if (res.rows.length > 0) {
+      HERITAGE_ARTICLES = res.rows.map(normalizeHeritageRow);
+    }
+    console.log(`[DB] Successfully loaded ${HERITAGE_ARTICLES.length} Kanpur Heritage Encyclopedia articles from PostgreSQL.`);
+  } catch (err) {
+    console.error('[DB] Failed loading heritage articles:', err.message);
+  }
+}
+
+// Public: GET /api/heritage (list published articles with optional section, category, or search q)
+app.get('/api/heritage', (req, res) => {
+  const { section, category, q } = req.query;
+  const queryLower = String(q || '').trim().toLowerCase();
+  const list = HERITAGE_ARTICLES
+    .filter(a => a.is_published !== false)
+    .filter(a => !section || section === 'all' || a.section_type === section)
+    .filter(a => !category || category === 'All' || a.category.toLowerCase() === String(category).toLowerCase())
+    .filter(a => {
+      if (!queryLower) return true;
+      const hay = `${a.title} ${a.subtitle} ${a.category} ${a.era} ${a.summary} ${a.content} ${a.then_fact} ${a.now_fact} ${(a.facts || []).join(' ')}`.toLowerCase();
+      return hay.includes(queryLower);
+    })
+    .sort((a, b) => (a.sort_order || 100) - (b.sort_order || 100));
+
+  res.json({ success: true, data: list });
+});
+
+// Admin: GET /api/admin/heritage (all articles including drafts)
+app.get('/api/admin/heritage', (req, res) => {
+  const list = [...HERITAGE_ARTICLES].sort((a, b) => (a.sort_order || 100) - (b.sort_order || 100));
+  res.json({ success: true, data: list });
+});
+
+// Super Admin: POST /api/admin/heritage (create new article or section)
+app.post('/api/admin/heritage', async (req, res) => {
+  const body = req.body || {};
+  const title = String(body.title || '').trim();
+  if (title.length < 3) {
+    return res.status(400).json({ success: false, message: 'Article title must be at least 3 characters.' });
+  }
+  const id = `her-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const rawSlug = String(body.slug || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = `${rawSlug || 'article'}-${Date.now().toString(36).slice(-4)}`;
+  const factsArr = Array.isArray(body.facts)
+    ? body.facts.map(f => String(f || '').trim()).filter(Boolean)
+    : String(body.facts || '').split('\n').map(f => f.trim()).filter(Boolean);
+
+  const newArticle = normalizeHeritageRow({
+    id,
+    slug,
+    title,
+    subtitle: String(body.subtitle || '').trim(),
+    section_type: body.section_type === 'kanpur_history' ? 'kanpur_history' : 'category_craft',
+    category: String(body.category || 'Kanpur History').trim(),
+    era: String(body.era || 'Craft Evolution · Past to Present').trim(),
+    read_time: String(body.read_time || '3 min read').trim(),
+    hero_image: String(body.hero_image || '').trim(),
+    then_image: String(body.then_image || '').trim(),
+    now_image: String(body.now_image || '').trim(),
+    then_fact: String(body.then_fact || '').trim(),
+    now_fact: String(body.now_fact || '').trim(),
+    summary: String(body.summary || '').trim(),
+    content: String(body.content || '').trim(),
+    facts: factsArr,
+    is_published: body.is_published !== false,
+    sort_order: Number(body.sort_order) || 50,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  });
+
+  if (pool) {
+    try {
+      await pool.query(`
+        INSERT INTO public.heritage_articles (
+          id, slug, title, subtitle, section_type, category, era, read_time,
+          hero_image, then_image, now_image, then_fact, now_fact,
+          summary, content, facts, is_published, sort_order
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8,
+          $9, $10, $11, $12, $13,
+          $14, $15, $16::jsonb, $17, $18
+        );
+      `, [
+        newArticle.id, newArticle.slug, newArticle.title, newArticle.subtitle,
+        newArticle.section_type, newArticle.category, newArticle.era, newArticle.read_time,
+        newArticle.hero_image, newArticle.then_image, newArticle.now_image,
+        newArticle.then_fact, newArticle.now_fact, newArticle.summary,
+        newArticle.content, JSON.stringify(newArticle.facts), newArticle.is_published, newArticle.sort_order
+      ]);
+    } catch (err) {
+      console.error('[DB] Failed inserting heritage article:', err.message);
+      return res.status(500).json({ success: false, message: 'Database error while saving article.' });
+    }
+  }
+
+  HERITAGE_ARTICLES.push(newArticle);
+  res.status(201).json({ success: true, data: newArticle });
+});
+
+// Super Admin: PUT /api/admin/heritage/:id (edit/update any article or section)
+app.put('/api/admin/heritage/:id', async (req, res) => {
+  const { id } = req.params;
+  const idx = HERITAGE_ARTICLES.findIndex(a => a.id === id);
+  if (idx === -1) {
+    return res.status(404).json({ success: false, message: 'Article not found.' });
+  }
+  const existing = HERITAGE_ARTICLES[idx];
+  const body = req.body || {};
+  const title = body.title !== undefined ? String(body.title).trim() : existing.title;
+  if (!title || title.length < 3) {
+    return res.status(400).json({ success: false, message: 'Article title must be at least 3 characters.' });
+  }
+
+  let factsArr = existing.facts;
+  if (body.facts !== undefined) {
+    factsArr = Array.isArray(body.facts)
+      ? body.facts.map(f => String(f || '').trim()).filter(Boolean)
+      : String(body.facts || '').split('\n').map(f => f.trim()).filter(Boolean);
+  }
+
+  const updated = normalizeHeritageRow({
+    ...existing,
+    ...body,
+    id: existing.id,
+    slug: existing.slug,
+    title,
+    facts: factsArr,
+    updated_at: new Date().toISOString()
+  });
+
+  if (pool) {
+    try {
+      await pool.query(`
+        UPDATE public.heritage_articles
+        SET title = $1, subtitle = $2, section_type = $3, category = $4, era = $5, read_time = $6,
+            hero_image = $7, then_image = $8, now_image = $9, then_fact = $10, now_fact = $11,
+            summary = $12, content = $13, facts = $14::jsonb, is_published = $15, sort_order = $16,
+            updated_at = NOW()
+        WHERE id = $17;
+      `, [
+        updated.title, updated.subtitle, updated.section_type, updated.category, updated.era, updated.read_time,
+        updated.hero_image, updated.then_image, updated.now_image, updated.then_fact, updated.now_fact,
+        updated.summary, updated.content, JSON.stringify(updated.facts), updated.is_published, updated.sort_order,
+        id
+      ]);
+    } catch (err) {
+      console.error('[DB] Failed updating heritage article:', err.message);
+      return res.status(500).json({ success: false, message: 'Database error while updating article.' });
+    }
+  }
+
+  HERITAGE_ARTICLES[idx] = updated;
+  res.json({ success: true, data: updated });
+});
+
+// Super Admin: DELETE /api/admin/heritage/:id
+app.delete('/api/admin/heritage/:id', async (req, res) => {
+  const { id } = req.params;
+  const idx = HERITAGE_ARTICLES.findIndex(a => a.id === id);
+  if (idx === -1) {
+    return res.status(404).json({ success: false, message: 'Article not found.' });
+  }
+  if (pool) {
+    try {
+      await pool.query('DELETE FROM public.heritage_articles WHERE id = $1;', [id]);
+    } catch (err) {
+      console.error('[DB] Failed deleting heritage article:', err.message);
+      return res.status(500).json({ success: false, message: 'Database error while deleting article.' });
+    }
+  }
+  HERITAGE_ARTICLES.splice(idx, 1);
+  res.json({ success: true, message: 'Article deleted.' });
+});
+
+// ============================================================================
 // SERVE PRODUCTION FRONTEND DIRECTLY FROM BACKEND (MIRROR ON RENDER)
 // ============================================================================
 const __filename = fileURLToPath(import.meta.url);
@@ -6462,4 +6723,5 @@ app.listen(PORT, '0.0.0.0', async () => {
   await loadAddressesFromDatabase();
   await loadOrdersFromDatabase();
   await loadInventoryFromDatabase();
+  await loadHeritageFromDatabase();
 });

@@ -804,7 +804,7 @@ export default function App() {
       const urlProduct = params.get('product');
       const urlView = params.get('view');
       if (urlProduct) return 'product';
-      if (urlView && ['store', 'product', 'cart', 'checkout', 'orders', 'profile', 'info', 'admin'].includes(urlView)) {
+      if (urlView && ['store', 'product', 'cart', 'checkout', 'orders', 'profile', 'heritage', 'info', 'admin'].includes(urlView)) {
         return urlView;
       }
       return 'store';
@@ -1111,6 +1111,118 @@ export default function App() {
   const [stylistBundle, setStylistBundle] = useState(null);
   const [isStylistLoading, setIsStylistLoading] = useState(false);
   const [stylistPresets, setStylistPresets] = useState([]);
+
+  // Kanpur Heritage & Craft Encyclopedia + Super Admin CMS State
+  const [heritageArticles, setHeritageArticles] = useState([]);
+  const [heritageLoading, setHeritageLoading] = useState(false);
+  const [heritageSearch, setHeritageSearch] = useState('');
+  const [heritageFilter, setHeritageFilter] = useState('All');
+  const [activeHeritageArticle, setActiveHeritageArticle] = useState(null);
+  const [heritageCompareMode, setHeritageCompareMode] = useState('now'); // 'now' | 'then'
+  const [adminHeritageList, setAdminHeritageList] = useState([]);
+  const [editingHeritage, setEditingHeritage] = useState(null);
+  const [isSavingHeritage, setIsSavingHeritage] = useState(false);
+
+  const fetchHeritageArticles = useCallback(async () => {
+    setHeritageLoading(true);
+    try {
+      const res = await fetch('/api/heritage');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setHeritageArticles(data.data);
+      }
+    } catch {}
+    finally {
+      setHeritageLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchHeritageArticles();
+  }, [fetchHeritageArticles]);
+
+  const openHeritageTopic = useCallback((categoryOrFilter = 'All') => {
+    setHeritageFilter(categoryOrFilter || 'All');
+    setHeritageSearch('');
+    setNavDirection('forward');
+    setView('heritage');
+    if (categoryOrFilter && categoryOrFilter !== 'All' && categoryOrFilter !== 'Kanpur History') {
+      const match = heritageArticles.find(a => a.category?.toLowerCase() === String(categoryOrFilter).toLowerCase());
+      if (match) {
+        setHeritageCompareMode('now');
+        setActiveHeritageArticle(match);
+      }
+    } else {
+      setActiveHeritageArticle(null);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [heritageArticles]);
+
+  const fetchAdminHeritage = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/heritage');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setAdminHeritageList(data.data);
+      }
+    } catch {}
+  }, []);
+
+  const handleSaveHeritageArticle = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!editingHeritage) return;
+    if (!editingHeritage.title || editingHeritage.title.trim().length < 3) {
+      showToast('Article title must be at least 3 characters', true);
+      return;
+    }
+    setIsSavingHeritage(true);
+    try {
+      const isNew = !editingHeritage.id;
+      const url = isNew ? '/api/admin/heritage' : `/api/admin/heritage/${editingHeritage.id}`;
+      const method = isNew ? 'POST' : 'PUT';
+      const payload = {
+        ...editingHeritage,
+        facts: typeof editingHeritage.factsText === 'string'
+          ? editingHeritage.factsText.split('\n').map(s => s.trim()).filter(Boolean)
+          : (editingHeritage.facts || [])
+      };
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Failed to save heritage article', true);
+        return;
+      }
+      setEditingHeritage(null);
+      await fetchAdminHeritage();
+      await fetchHeritageArticles();
+      showToast(isNew ? 'New Encyclopedia article published' : 'Encyclopedia article updated');
+    } catch {
+      showToast('Network error saving article', true);
+    } finally {
+      setIsSavingHeritage(false);
+    }
+  };
+
+  const handleDeleteHeritageArticle = async (id, title) => {
+    if (!id) return;
+    try {
+      const res = await fetch(`/api/admin/heritage/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not delete article', true);
+        return;
+      }
+      await fetchAdminHeritage();
+      await fetchHeritageArticles();
+      showToast(`Deleted "${title}"`);
+    } catch {
+      showToast('Network error deleting article', true);
+    }
+  };
 
   // Phase 2: Digital Certificate of Authenticity & Warranty Vault
   const [certModalOrder, setCertModalOrder] = useState(null);
@@ -3143,6 +3255,12 @@ export default function App() {
         .catch(() => {});
     }
   }, [adminLoggedIn, adminTab, adminRole]);
+
+  useEffect(() => {
+    if (adminLoggedIn && adminTab === 'heritage') {
+      fetchAdminHeritage();
+    }
+  }, [adminLoggedIn, adminTab, fetchAdminHeritage]);
 
   // Feedback File Attachment Handler (Images & Videos up to 20MB)
   const handleFeedbackFiles = (e) => {
@@ -5952,6 +6070,16 @@ export default function App() {
                 <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5" />
               </button>
 
+              <button
+                type="button"
+                onClick={() => openHeritageTopic('All')}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-brass/35 bg-bone/80 text-ink hover:bg-brass/20 text-xs font-bold tracking-wide shrink-0 cursor-pointer transition"
+                title="Explore Kanpur Heritage & Craft Encyclopedia"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-brass" />
+                <span>Kanpur Heritage</span>
+              </button>
+
               {!currentUser ? (
                 <button
                   type="button"
@@ -6044,6 +6172,21 @@ export default function App() {
                       >
                         <Package className="w-3.5 h-3.5 text-brass" />
                         <span>My Orders ({orders.filter(o => (o.mobile || o.addr?.phone || '').replace(/[^0-9]/g, '').slice(-10) === (currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10)).length})</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          openHeritageTopic('All');
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-amber-900 flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <BookOpen className="w-3.5 h-3.5 text-brass" />
+                          <span>Kanpur Encyclopedia</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-bold border border-amber-300">
+                          History
+                        </span>
                       </button>
                       <button
                         onClick={() => {
@@ -6661,6 +6804,14 @@ export default function App() {
                               className="py-3 px-5 rounded-full bg-white/90 hover:bg-white text-ink border border-brass/40 text-xs font-bold tracking-[0.14em] uppercase transition cursor-pointer shadow-2xs active:scale-95"
                             >
                               The Private Vault
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openHeritageTopic('All')}
+                              className="py-3 px-5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-950 border border-brass/50 text-xs font-bold tracking-[0.12em] uppercase transition cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5"
+                            >
+                              <BookOpen className="w-3.5 h-3.5 text-brass" />
+                              <span>Kanpur Encyclopedia</span>
                             </button>
                           </div>
                         </div>
@@ -8365,12 +8516,21 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Kanpur Atelier Provenance Badge */}
-                <div className="p-2.5 rounded-xl bg-amber-50/70 border border-brass/30 flex items-center gap-2 text-[11px] text-ink/85">
-                  <Award className="w-4 h-4 text-brass shrink-0" />
-                  <span>
-                    <b className="text-ink">Kanpur Atelier Provenance:</b> Handcrafted &amp; curated from Kanpur, India&apos;s world-famous leather capital.
-                  </span>
+                {/* Kanpur Atelier Provenance Badge + Interactive Encyclopedia Link */}
+                <div className="p-3 rounded-xl bg-amber-50/70 border border-brass/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink/85">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Award className="w-4 h-4 text-brass shrink-0" />
+                    <span>
+                      <b className="text-ink">Kanpur Atelier Provenance:</b> Handcrafted &amp; curated from Kanpur, India&apos;s world-famous leather capital.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openHeritageTopic(p.cat)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-brass/40 text-amber-900 font-bold text-[10px] hover:bg-brass hover:text-ink transition cursor-pointer shrink-0"
+                  >
+                    Read {p.cat} &amp; Kanpur History →
+                  </button>
                 </div>
 
                 {/* Single Compact Delivery & Pincode Checker */}
@@ -10510,6 +10670,269 @@ export default function App() {
           )}
         </main>
       )}
+
+      {/* ==================================================================== */}
+      {/* KANPUR HERITAGE & CRAFT ENCYCLOPEDIA VIEW (Mobile & PC)              */}
+      {/* ==================================================================== */}
+      {view === 'heritage' && (() => {
+        const qLower = String(heritageSearch || '').trim().toLowerCase();
+        const availableCats = ['All', 'Kanpur History', ...Array.from(new Set(heritageArticles.filter(a => a.category && a.category !== 'Kanpur History').map(a => a.category)))];
+        const filteredArticles = heritageArticles.filter(a => {
+          const matchCat = heritageFilter === 'All' || a.category === heritageFilter;
+          if (!matchCat) return false;
+          if (!qLower) return true;
+          const hay = `${a.title} ${a.subtitle} ${a.category} ${a.era} ${a.summary} ${a.content} ${a.then_fact} ${a.now_fact}`.toLowerCase();
+          return hay.includes(qLower);
+        });
+        const historyEras = filteredArticles.filter(a => a.section_type === 'kanpur_history');
+        const categoryCrafts = filteredArticles.filter(a => a.section_type !== 'kanpur_history');
+
+        return (
+          <main className="w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex-1 space-y-6 sm:space-y-8">
+            {/* Top Navigation Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-ink/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setNavDirection('back');
+                  if (window.history.state && (window.history.state.depth || 0) > 0) {
+                    window.history.back();
+                  } else {
+                    setView('store');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-ink/15 text-xs font-bold text-ink hover:bg-brass/15 transition cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Back to Store</span>
+              </button>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-brass/40 text-amber-950 text-[11px] font-bold">
+                <BookOpen className="w-3.5 h-3.5 text-brass" />
+                <span>{heritageArticles.length} Curated Chapters &amp; Craft Guides</span>
+              </span>
+            </div>
+
+            {/* Hero Editorial Banner */}
+            <section className="relative rounded-3xl overflow-hidden border border-brass/35 shadow-xl bg-ink text-bone">
+              <img
+                src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=1800&q=85"
+                alt="Kanpur Heritage & Ganga Craft"
+                className="w-full h-56 sm:h-72 lg:h-80 object-cover opacity-45"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
+              <div className="absolute inset-0 p-5 sm:p-8 lg:p-10 flex flex-col justify-end space-y-2.5 max-w-3xl">
+                <span className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-full bg-gold/20 border border-gold/40 text-gold text-[10px] font-black uppercase tracking-[0.2em]">
+                  <Sparkles className="w-3 h-3" /> 1778 to Present · Kanpur Encyclopedia
+                </span>
+                <h1 className="serif text-2xl sm:text-4xl lg:text-5xl font-bold leading-tight text-white">
+                  The Kanpur Craft &amp; Heritage Encyclopedia
+                </h1>
+                <p className="text-xs sm:text-sm text-bone/85 leading-relaxed">
+                  Explore how the Ganga riverbanks of Kanpur evolved from 18th-century saddlery guilds into India&apos;s luxury leather capital—and discover the Past-to-Present story behind every ORAYVE collection.
+                </p>
+              </div>
+            </section>
+
+            {/* Search & Category / Topic Filter Strip */}
+            <section className="bg-white rounded-2xl border border-brass/25 p-3.5 sm:p-5 shadow-xs space-y-3.5">
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-ink/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={heritageSearch}
+                    onChange={(e) => setHeritageSearch(e.target.value)}
+                    placeholder="Search Kanpur history, 1863, Jajmau, Wallets, Shoes, Watches, Belts..."
+                    className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-ink/15 bg-bone/50 text-xs sm:text-sm text-ink placeholder-ink/45 focus:outline-none focus:border-brass"
+                  />
+                  {heritageSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setHeritageSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {availableCats.map(cat => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setHeritageFilter(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
+                      heritageFilter === cat
+                        ? 'bg-ink text-bone shadow-xs'
+                        : 'bg-bone text-ink/80 hover:bg-brass/20 border border-brass/25'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {heritageLoading && heritageArticles.length === 0 && (
+              <div className="py-16 text-center text-sm text-ink/60">Loading Kanpur Heritage Encyclopedia...</div>
+            )}
+
+            {/* Section 1: Kanpur History Timeline (1778 -> Present) */}
+            {historyEras.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brass">Chronicle</span>
+                    <h2 className="serif text-xl sm:text-2xl font-bold text-ink">Kanpur Through the Ages (1778 – Present)</h2>
+                  </div>
+                  <span className="text-xs text-ink/60 font-semibold">{historyEras.length} eras</span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                  {historyEras.map((art, idx) => (
+                    <article
+                      key={art.id}
+                      onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); }}
+                      className="bg-white rounded-2xl border border-brass/30 overflow-hidden shadow-sm hover:shadow-lg hover:border-brass transition cursor-pointer group flex flex-col"
+                    >
+                      <div className="relative h-48 sm:h-56 bg-bone overflow-hidden">
+                        <img
+                          src={art.hero_image || FB}
+                          alt={art.title}
+                          onError={e => { e.currentTarget.src = FB; }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-ink/85 text-gold text-[10px] font-black uppercase tracking-wider border border-gold/30">
+                          Chapter 0{idx + 1} · {art.era}
+                        </span>
+                        <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-white/90 text-ink text-[10px] font-bold">
+                          {art.read_time || '3 min read'}
+                        </span>
+                      </div>
+                      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
+                        <div className="space-y-1.5">
+                          <h3 className="serif text-lg font-bold text-ink group-hover:text-amber-900 transition leading-snug">
+                            {art.title}
+                          </h3>
+                          <p className="text-xs text-ink/70 line-clamp-2 leading-relaxed">{art.summary || art.subtitle}</p>
+                        </div>
+
+                        {(art.then_fact || art.now_fact) && (
+                          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-ink/10 text-[10px]">
+                            <div className="p-2 rounded-lg bg-stone-100 text-ink/80">
+                              <b className="block text-[9px] uppercase tracking-wider text-ink/55 mb-0.5">Then (Past)</b>
+                              <span className="line-clamp-2">{art.then_fact}</span>
+                            </div>
+                            <div className="p-2 rounded-lg bg-amber-50 text-amber-950 border border-amber-200/70">
+                              <b className="block text-[9px] uppercase tracking-wider text-amber-800 mb-0.5">Now (Today)</b>
+                              <span className="line-clamp-2">{art.now_fact}</span>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="pt-1 flex items-center justify-between text-xs font-bold text-amber-900">
+                          <span>Read Full Era &amp; Compare Photos</span>
+                          <span className="group-hover:translate-x-1 transition">→</span>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Section 2: Every Category's Craft Evolution (Past to Present) */}
+            {categoryCrafts.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brass">Product Craftsmanship</span>
+                    <h2 className="serif text-xl sm:text-2xl font-bold text-ink">Craft Stories Across Every ORAYVE Category</h2>
+                  </div>
+                  <span className="text-xs text-ink/60 font-semibold">{categoryCrafts.length} guides</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {categoryCrafts.map(art => (
+                    <article
+                      key={art.id}
+                      className="bg-white rounded-2xl border border-ink/10 overflow-hidden shadow-xs hover:shadow-md hover:border-brass/50 transition flex flex-col justify-between"
+                    >
+                      <div
+                        onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); }}
+                        className="cursor-pointer group"
+                      >
+                        <div className="relative h-44 bg-bone overflow-hidden">
+                          <img
+                            src={art.hero_image || FB}
+                            alt={art.title}
+                            onError={e => { e.currentTarget.src = FB; }}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                          />
+                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-ink/85 text-gold text-[10px] font-bold">
+                            {art.category}
+                          </span>
+                          <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-white/90 text-ink text-[10px] font-semibold">
+                            {art.read_time || '2 min read'}
+                          </span>
+                        </div>
+                        <div className="p-4 space-y-2">
+                          <h3 className="font-bold text-sm text-ink group-hover:text-amber-900 transition leading-snug line-clamp-2">
+                            {art.title}
+                          </h3>
+                          <p className="text-xs text-ink/65 line-clamp-2 leading-relaxed">
+                            {art.summary || art.subtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="px-4 pb-4 pt-2 border-t border-ink/5 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); }}
+                          className="flex-1 py-2 px-3 rounded-xl bg-bone hover:bg-brass/20 text-ink text-[11px] font-bold transition cursor-pointer"
+                        >
+                          Read Story &amp; Facts
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCat(art.category);
+                            setOnlyWishlist(false);
+                            setMobileSectionFocused(true);
+                            setCurrentPage(1);
+                            setView('store');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="py-2 px-3 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-[11px] font-bold transition cursor-pointer shrink-0"
+                        >
+                          Shop →
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {filteredArticles.length === 0 && !heritageLoading && (
+              <div className="bg-white rounded-2xl border border-ink/10 p-12 text-center space-y-3">
+                <p className="text-sm font-semibold text-ink/70">No encyclopedia articles matched &ldquo;{heritageSearch}&rdquo;.</p>
+                <button
+                  type="button"
+                  onClick={() => { setHeritageSearch(''); setHeritageFilter('All'); }}
+                  className="px-4 py-2 rounded-xl bg-ink text-bone text-xs font-bold cursor-pointer"
+                >
+                  Show All Topics
+                </button>
+              </div>
+            )}
+          </main>
+        );
+      })()}
         </div>
       )}
 
@@ -10824,7 +11247,8 @@ export default function App() {
                   { key: 'products:list', tab: 'products', sub: 'list', icon: 'bag', label: 'All Products', desc: 'Inventory, pricing & SKUs', badge: products.length },
                   { key: 'products:new', tab: 'products', sub: 'new', icon: 'plus', label: 'Add New Product', desc: 'Create luxury product' },
                   { key: 'categories:list', tab: 'categories', sub: 'list', icon: 'layers', label: 'Categories & HSN', desc: 'Collections & GST codes', badge: categories.length },
-                  { key: 'coupons:list', tab: 'coupons', sub: 'list', icon: 'ticket', label: 'Discount Coupons', desc: 'Promo vouchers & rules', badge: coupons.filter(c => c.on).length }
+                  { key: 'coupons:list', tab: 'coupons', sub: 'list', icon: 'ticket', label: 'Discount Coupons', desc: 'Promo vouchers & rules', badge: coupons.filter(c => c.on).length },
+                  { key: 'heritage:cms', tab: 'heritage', sub: 'cms', icon: 'book', label: 'Kanpur Encyclopedia', desc: 'History & category craft CMS', badge: heritageArticles.length }
                 ]
               },
               {
@@ -14085,6 +14509,301 @@ export default function App() {
                       </div>
                     );
                   })()}
+                </div>
+              )}
+
+              {/* Tab: Kanpur Heritage & Craft Encyclopedia CMS (Super Admin Full CRUD) */}
+              {adminTab === 'heritage' && (
+                <div className="space-y-5">
+                  <div className="bg-white rounded-2xl border border-ink/10 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="serif text-xl font-bold text-ink flex items-center gap-2">
+                        <BookOpen className="w-5 h-5 text-brass" />
+                        <span>Kanpur Heritage &amp; Craft Encyclopedia CMS</span>
+                      </h2>
+                      <p className="text-xs text-ink/65 mt-0.5">
+                        Create, edit, update, or delete Kanpur history eras, category craft articles, 4K imagery, and Then-vs-Now facts.
+                      </p>
+                    </div>
+                    {adminRole === 'SUPER_ADMIN' ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditingHeritage({
+                          title: '',
+                          subtitle: '',
+                          section_type: 'category_craft',
+                          category: categories[0]?.name || 'Wallets',
+                          era: 'Craft Evolution · Past to Present',
+                          read_time: '3 min read',
+                          hero_image: '',
+                          then_image: '',
+                          now_image: '',
+                          then_fact: '',
+                          now_fact: '',
+                          summary: '',
+                          content: '',
+                          factsText: '',
+                          is_published: true,
+                          sort_order: (adminHeritageList.length + 1) * 5
+                        })}
+                        className="px-4 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold uppercase tracking-wider transition cursor-pointer shadow-sm"
+                      >
+                        + Add New Article / Section
+                      </button>
+                    ) : (
+                      <span className="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl">
+                        Viewer Admin · Read Only
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Add / Edit Article Form */}
+                  {editingHeritage && adminRole === 'SUPER_ADMIN' && (
+                    <form onSubmit={handleSaveHeritageArticle} className="bg-white rounded-2xl border-2 border-brass/40 p-5 sm:p-6 shadow-lg space-y-4">
+                      <div className="flex items-center justify-between border-b border-ink/10 pb-3">
+                        <h3 className="serif text-lg font-bold text-ink">
+                          {editingHeritage.id ? `Edit: ${editingHeritage.title}` : 'Publish New Encyclopedia Article'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setEditingHeritage(null)}
+                          className="text-xs font-bold text-ink/60 hover:text-ink cursor-pointer"
+                        >
+                          Cancel ✕
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-ink/70 mb-1">Article Title *</label>
+                          <input
+                            type="text"
+                            required
+                            value={editingHeritage.title || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, title: e.target.value }))}
+                            placeholder="e.g., 1863: The Harness & Saddlery Factory of Kanpur"
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink focus:outline-none focus:border-brass"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-ink/70 mb-1">Section Type</label>
+                          <select
+                            value={editingHeritage.section_type || 'category_craft'}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, section_type: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink focus:outline-none focus:border-brass"
+                          >
+                            <option value="kanpur_history">Kanpur History Era</option>
+                            <option value="category_craft">Category Craft Evolution</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-bold text-ink/70 mb-1">Category / Topic</label>
+                          <input
+                            type="text"
+                            value={editingHeritage.category || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, category: e.target.value }))}
+                            placeholder="Kanpur History or Wallets / Shoes..."
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink focus:outline-none focus:border-brass"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-ink/70 mb-1">Era / Timeline Label</label>
+                          <input
+                            type="text"
+                            value={editingHeritage.era || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, era: e.target.value }))}
+                            placeholder="1863 – 1947 · Industrial Rise"
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink focus:outline-none focus:border-brass"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block font-bold text-ink/70 mb-1">Read Time</label>
+                            <input
+                              type="text"
+                              value={editingHeritage.read_time || '3 min read'}
+                              onChange={e => setEditingHeritage(prev => ({ ...prev, read_time: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-ink/70 mb-1">Sort Order</label>
+                            <input
+                              type="number"
+                              value={editingHeritage.sort_order ?? 50}
+                              onChange={e => setEditingHeritage(prev => ({ ...prev, sort_order: parseInt(e.target.value, 10) || 50 }))}
+                              className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <label className="block font-bold text-ink/70 mb-1">Subtitle / Hook</label>
+                          <input
+                            type="text"
+                            value={editingHeritage.subtitle || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, subtitle: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-bold text-ink/70 mb-1">Hero 4K Image URL</label>
+                          <input
+                            type="url"
+                            value={editingHeritage.hero_image || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, hero_image: e.target.value }))}
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-ink/70 mb-1">Then (Old Era) Image URL</label>
+                          <input
+                            type="url"
+                            value={editingHeritage.then_image || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, then_image: e.target.value }))}
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-ink/70 mb-1">Now (Modern) Image URL</label>
+                          <input
+                            type="url"
+                            value={editingHeritage.now_image || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, now_image: e.target.value }))}
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block font-bold text-ink/70 mb-1">Then (Past Fact)</label>
+                            <textarea
+                              rows={2}
+                              value={editingHeritage.then_fact || ''}
+                              onChange={e => setEditingHeritage(prev => ({ ...prev, then_fact: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-ink/70 mb-1">Now (Present Transformation)</label>
+                            <textarea
+                              rows={2}
+                              value={editingHeritage.now_fact || ''}
+                              onChange={e => setEditingHeritage(prev => ({ ...prev, now_fact: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <label className="block font-bold text-ink/70 mb-1">Summary</label>
+                          <textarea
+                            rows={2}
+                            value={editingHeritage.summary || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, summary: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <label className="block font-bold text-ink/70 mb-1">Full Editorial Story</label>
+                          <textarea
+                            rows={4}
+                            value={editingHeritage.content || ''}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, content: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-ink/70 mb-1">Did You Know Facts (1 per line)</label>
+                          <textarea
+                            rows={3}
+                            value={editingHeritage.factsText ?? (Array.isArray(editingHeritage.facts) ? editingHeritage.facts.join('\n') : '')}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, factsText: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-ink/20 bg-bone/40 text-ink"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-4">
+                          <input
+                            id="her-pub"
+                            type="checkbox"
+                            checked={editingHeritage.is_published !== false}
+                            onChange={e => setEditingHeritage(prev => ({ ...prev, is_published: e.target.checked }))}
+                            className="w-4 h-4 accent-amber-700"
+                          />
+                          <label htmlFor="her-pub" className="font-bold text-ink cursor-pointer">Published on Storefront</label>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2 border-t border-ink/10">
+                        <button
+                          type="button"
+                          onClick={() => setEditingHeritage(null)}
+                          className="px-4 py-2 rounded-xl border border-ink/20 text-xs font-bold text-ink cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingHeritage}
+                          className="px-6 py-2 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                        >
+                          {isSavingHeritage ? 'Saving...' : 'Save to Database'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Existing Articles List */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(adminHeritageList.length ? adminHeritageList : heritageArticles).map(art => (
+                      <div key={art.id} className="bg-white rounded-2xl border border-ink/10 p-4 shadow-xs flex gap-3.5 items-start">
+                        <img
+                          src={art.hero_image || FB}
+                          alt={art.title}
+                          onError={e => { e.currentTarget.src = FB; }}
+                          className="w-20 h-20 rounded-xl object-cover shrink-0 bg-bone border border-ink/10"
+                        />
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                              {art.category}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${art.is_published !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600'}`}>
+                              {art.is_published !== false ? 'Published' : 'Draft'}
+                            </span>
+                          </div>
+                          <h4 className="font-bold text-xs sm:text-sm text-ink line-clamp-1">{art.title}</h4>
+                          <p className="text-[11px] text-ink/60 line-clamp-2">{art.summary || art.subtitle}</p>
+                          {adminRole === 'SUPER_ADMIN' && (
+                            <div className="flex items-center gap-2 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingHeritage({ ...art, factsText: (art.facts || []).join('\n') })}
+                                className="px-2.5 py-1 rounded-lg bg-bone border border-brass/35 text-[11px] font-bold text-ink hover:bg-brass/20 cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteHeritageArticle(art.id, art.title)}
+                                className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
               </div>
@@ -17621,6 +18340,161 @@ export default function App() {
         </div>
       )}
 
+      {/* ==================================================================== */}
+      {/* INTERACTIVE KANPUR HERITAGE ARTICLE READER MODAL                     */}
+      {/* ==================================================================== */}
+      {activeHeritageArticle && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          onClick={e => { if (e.target === e.currentTarget) setActiveHeritageArticle(null); }}
+        >
+          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-3xl w-[96vw] sm:w-full max-h-[92vh] overflow-y-auto shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 relative">
+            {/* Hero Image */}
+            <div className="relative h-52 sm:h-72 bg-ink overflow-hidden">
+              <img
+                src={activeHeritageArticle.hero_image || FB}
+                alt={activeHeritageArticle.title}
+                onError={e => { e.currentTarget.src = FB; }}
+                className="w-full h-full object-cover opacity-80"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
+              <button
+                type="button"
+                onClick={() => setActiveHeritageArticle(null)}
+                aria-label="Close article"
+                className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-white/90 text-ink flex items-center justify-center shadow-lg hover:bg-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="absolute bottom-4 left-4 right-4 text-white space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-gold text-ink text-[10px] font-black uppercase tracking-wider">
+                    {activeHeritageArticle.category}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-[10px] font-semibold">
+                    {activeHeritageArticle.era} · {activeHeritageArticle.read_time || '3 min read'}
+                  </span>
+                </div>
+                <h2 className="serif text-xl sm:text-3xl font-bold leading-tight">{activeHeritageArticle.title}</h2>
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-7 space-y-6">
+              {activeHeritageArticle.subtitle && (
+                <p className="serif italic text-sm sm:text-base text-amber-900 border-l-2 border-brass pl-3">
+                  {activeHeritageArticle.subtitle}
+                </p>
+              )}
+
+              {/* Interactive Then vs. Now Transformation Showcase */}
+              {(activeHeritageArticle.then_fact || activeHeritageArticle.now_fact) && (
+                <div className="bg-white rounded-2xl border border-brass/30 p-4 space-y-3 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-ink">
+                      Craft Transformation · Then vs. Today
+                    </span>
+                    <div className="inline-flex rounded-full bg-bone p-0.5 border border-brass/30">
+                      <button
+                        type="button"
+                        onClick={() => setHeritageCompareMode('then')}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                          heritageCompareMode === 'then' ? 'bg-ink text-bone' : 'text-ink/70'
+                        }`}
+                      >
+                        Then (Past Era)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeritageCompareMode('now')}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                          heritageCompareMode === 'now' ? 'bg-ink text-bone' : 'text-ink/70'
+                        }`}
+                      >
+                        Now (Modern ORAYVE)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-center">
+                    <div className="sm:col-span-5 rounded-xl overflow-hidden h-40 bg-bone border border-ink/10">
+                      <img
+                        src={(heritageCompareMode === 'then' ? activeHeritageArticle.then_image : activeHeritageArticle.now_image) || activeHeritageArticle.hero_image || FB}
+                        alt={heritageCompareMode === 'then' ? 'Past heritage craft' : 'Modern craft'}
+                        onError={e => { e.currentTarget.src = FB; }}
+                        className={`w-full h-full object-cover transition duration-500 ${heritageCompareMode === 'then' ? 'sepia-[0.35] contrast-110' : ''}`}
+                      />
+                    </div>
+                    <div className="sm:col-span-7 space-y-2">
+                      <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        heritageCompareMode === 'then' ? 'bg-stone-200 text-stone-800' : 'bg-amber-100 text-amber-900'
+                      }`}>
+                        {heritageCompareMode === 'then' ? 'Historical Craftsmanship' : 'Modern Atelier Precision'}
+                      </span>
+                      <p className="text-xs sm:text-sm text-ink/85 leading-relaxed">
+                        {heritageCompareMode === 'then' ? activeHeritageArticle.then_fact : activeHeritageArticle.now_fact}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Full Editorial Content */}
+              <div className="space-y-3 text-xs sm:text-sm text-ink/85 leading-relaxed whitespace-pre-line">
+                {activeHeritageArticle.content || activeHeritageArticle.summary}
+              </div>
+
+              {/* Quick Facts */}
+              {Array.isArray(activeHeritageArticle.facts) && activeHeritageArticle.facts.length > 0 && (
+                <div className="bg-amber-50/70 rounded-2xl border border-brass/30 p-4 space-y-2.5">
+                  <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-brass" /> Did You Know? · Kanpur Atelier Facts
+                  </h4>
+                  <ul className="space-y-1.5 text-xs text-ink/85">
+                    {activeHeritageArticle.facts.map((fact, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="w-4 h-4 rounded-full bg-brass text-ink text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                        <span>{fact}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Footer Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-ink/10">
+                <button
+                  type="button"
+                  onClick={() => setActiveHeritageArticle(null)}
+                  className="px-4 py-2.5 rounded-xl border border-ink/20 bg-white text-xs font-bold text-ink hover:bg-bone cursor-pointer"
+                >
+                  Close Reader
+                </button>
+                {activeHeritageArticle.category && activeHeritageArticle.category !== 'Kanpur History' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cat = activeHeritageArticle.category;
+                      setActiveHeritageArticle(null);
+                      setSelectedCat(cat);
+                      setOnlyWishlist(false);
+                      setMobileSectionFocused(true);
+                      setCurrentPage(1);
+                      setView('store');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold uppercase tracking-wider cursor-pointer transition"
+                  >
+                    Shop {activeHeritageArticle.category} →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PHASE 1: AI LUXURY STYLIST & CURATED LOOK BUNDLES MODAL              */}
       {/* ==================================================================== */}
       {showAiStylist && (
@@ -18967,6 +19841,19 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Mobile Handy Quick-Read Floating Pill for Kanpur Heritage Encyclopedia */}
+      {view === 'store' && (
+        <button
+          type="button"
+          onClick={() => openHeritageTopic('All')}
+          className="fixed bottom-20 right-3 z-30 lg:hidden px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md border border-brass/50 shadow-lg text-ink text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+          aria-label="Open Kanpur Craft Encyclopedia"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-brass" />
+          <span>Kanpur Craft</span>
+        </button>
       )}
 
       {/* ==================================================================== */}
