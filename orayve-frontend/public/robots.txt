@@ -1,0 +1,8 @@
+﻿User-agent: *
+Allow: /
+Disallow: /api/admin
+Disallow: /api/checkout
+Disallow: /api/wallet
+Disallow: /api/users
+Disallow: /api/orders
+Sitemap: https://orayve.in/sitemap.xml
