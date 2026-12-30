@@ -1141,6 +1141,21 @@ export default function App() {
     fetchHeritageArticles();
   }, [fetchHeritageArticles]);
 
+  useEffect(() => {
+    if (view !== 'heritage' || heritageArticles.length === 0) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const artSlug = params.get('article');
+      if (artSlug) {
+        const found = heritageArticles.find(a => a.slug === artSlug || a.id === artSlug);
+        if (found) {
+          setHeritageCompareMode('now');
+          setActiveHeritageArticle(found);
+        }
+      }
+    } catch {}
+  }, [view, heritageArticles]);
+
   const openHeritageTopic = useCallback((categoryOrFilter = 'All') => {
     setHeritageFilter(categoryOrFilter || 'All');
     setHeritageSearch('');

@@ -6579,6 +6579,20 @@ if (frontendDist) {
         });
       }
     }
+    urls.push({
+      loc: `${base}/?view=heritage`,
+      changefreq: 'weekly',
+      priority: '0.9'
+    });
+    for (const art of HERITAGE_ARTICLES) {
+      if (art && art.is_published !== false && art.slug) {
+        urls.push({
+          loc: `${base}/?view=heritage&article=${encodeURIComponent(art.slug)}`,
+          changefreq: 'weekly',
+          priority: '0.85'
+        });
+      }
+    }
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -6612,6 +6626,8 @@ if (frontendDist) {
       const base = SITE_BASE;
       const qProduct = typeof req.query.product === 'string' ? req.query.product.trim() : '';
       const qCat = typeof req.query.cat === 'string' ? req.query.cat.trim() : '';
+      const qView = typeof req.query.view === 'string' ? req.query.view.trim() : '';
+      const qArticle = typeof req.query.article === 'string' ? req.query.article.trim() : '';
 
       let pageTitle = 'ORAYVE — Small Details. Big Presence. | Bags, Shoes, Wallets, Watches & Belts';
       let pageDesc = 'Shop ORAYVE (Orayve.in) for handcrafted Kanpur full-grain leather wallets, bags & backpacks, shoes, luxury watches, belts, handbags & accessories.';
@@ -6649,6 +6665,28 @@ if (frontendDist) {
               reviewCount: Number(prod.rev || 12)
             }
           };
+        }
+      } else if (qView === 'heritage') {
+        const art = qArticle ? HERITAGE_ARTICLES.find(a => a.slug === qArticle || a.id === qArticle) : null;
+        if (art) {
+          pageTitle = `${art.title} | Kanpur Heritage Encyclopedia — ORAYVE`;
+          pageDesc = art.summary || art.subtitle || 'Explore Kanpur leathercraft history and category evolution at ORAYVE.';
+          canonicalUrl = `${base}/?view=heritage&article=${encodeURIComponent(art.slug)}`;
+          if (art.hero_image) ogImage = art.hero_image;
+          extraJsonLd = {
+            '@context': 'https://schema.org',
+            '@type': 'Article',
+            headline: art.title,
+            description: pageDesc,
+            image: ogImage,
+            author: { '@type': 'Organization', name: 'ORAYVE Atelier' },
+            publisher: { '@type': 'Organization', name: 'ORAYVE', url: base },
+            mainEntityOfPage: canonicalUrl
+          };
+        } else {
+          pageTitle = 'Kanpur Heritage & Craft Encyclopedia (1778–Present) | ORAYVE';
+          pageDesc = 'Explore the complete history of Kanpur leathercraft from 1778 to present, plus craft evolution stories across every ORAYVE category.';
+          canonicalUrl = `${base}/?view=heritage`;
         }
       } else if (qCat && qCat !== 'All Categories') {
         const catItems = PRODUCTS.filter(p => p.cat.toLowerCase() === qCat.toLowerCase());
