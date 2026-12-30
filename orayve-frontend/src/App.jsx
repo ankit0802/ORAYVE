@@ -2346,6 +2346,7 @@ export default function App() {
     return {
       view,
       productId: view === 'product' && detailProduct ? detailProduct.id : null,
+      article: view === 'heritage' && activeHeritageArticle ? (activeHeritageArticle.slug || activeHeritageArticle.id) : null,
       checkoutStep: view === 'checkout' ? checkoutStep : null,
       adminTab: view === 'admin' ? adminTab : null,
       focused: !!mobileSectionFocused,
@@ -2356,7 +2357,7 @@ export default function App() {
       scrollY: window.scrollY || 0,
       depth: (window.history.state && typeof window.history.state.depth === 'number') ? window.history.state.depth : 0
     };
-  }, [view, detailProduct, checkoutStep, adminTab, mobileSectionFocused, selectedCat, selectedGender, onlyWishlist, getActiveModalName]);
+  }, [view, detailProduct, activeHeritageArticle, checkoutStep, adminTab, mobileSectionFocused, selectedCat, selectedGender, onlyWishlist, getActiveModalName]);
 
   // Build clean URL matching snapshot state
   const buildNavUrl = useCallback((snapshot) => {
@@ -2376,6 +2377,9 @@ export default function App() {
     }
     if (snapshot.view === 'admin' && snapshot.adminTab) {
       params.set('tab', snapshot.adminTab);
+    }
+    if (snapshot.view === 'heritage' && snapshot.article) {
+      params.set('article', snapshot.article);
     }
     if (snapshot.modal) {
       if (snapshot.modal.startsWith('info_')) {
@@ -2513,6 +2517,10 @@ export default function App() {
         setSelectedCat(targetCat);
         setSelectedGender(targetGender);
         setOnlyWishlist(targetWishlist);
+        if (targetView === 'heritage') {
+          const targetArt = state?.article || params.get('article') || null;
+          setActiveHeritageArticle(targetArt ? (heritageArticles.find(a => a.slug === targetArt || a.id === targetArt) || null) : null);
+        }
         setView(targetView);
         if (targetView === 'store' && typeof state?.scrollY === 'number' && state.scrollY > 0) {
           setTimeout(() => {
@@ -2599,6 +2607,7 @@ export default function App() {
 
     const viewChanged = prev.view !== currentSnapshot.view;
     const prodChanged = prev.productId !== currentSnapshot.productId;
+    const articleChanged = (prev.article || null) !== (currentSnapshot.article || null);
     const stepChanged = prev.checkoutStep !== currentSnapshot.checkoutStep;
     const tabChanged = prev.adminTab !== currentSnapshot.adminTab;
     const focusedChanged = !!prev.focused !== !!currentSnapshot.focused;
@@ -2607,7 +2616,7 @@ export default function App() {
     const wishlistChanged = !!prev.wishlist !== !!currentSnapshot.wishlist;
     const modalChanged = prev.modal !== currentSnapshot.modal;
 
-    if (viewChanged || prodChanged || stepChanged || tabChanged || focusedChanged || catChanged || genderChanged || wishlistChanged || modalChanged) {
+    if (viewChanged || prodChanged || articleChanged || stepChanged || tabChanged || focusedChanged || catChanged || genderChanged || wishlistChanged || modalChanged) {
       // If modal was dismissed via in-page ✕ button or backdrop
       if (prev.modal && !currentSnapshot.modal && !viewChanged && !prodChanged && !stepChanged && !tabChanged && !focusedChanged && !catChanged && !genderChanged && !wishlistChanged) {
         if (window.history.state && window.history.state.modal === prev.modal && (window.history.state.depth || 0) > 0) {
@@ -2630,6 +2639,7 @@ export default function App() {
   }, [
     view,
     detailProduct?.id,
+    activeHeritageArticle?.slug,
     checkoutStep,
     adminTab,
     mobileSectionFocused,
@@ -10702,6 +10712,239 @@ export default function App() {
         const historyEras = filteredArticles.filter(a => a.section_type === 'kanpur_history');
         const categoryCrafts = filteredArticles.filter(a => a.section_type !== 'kanpur_history');
 
+        // Clean Full-Page Article Reader Mode (Mobile & PC, no popup!)
+        if (activeHeritageArticle) {
+          const sameType = heritageArticles.filter(a => a.id !== activeHeritageArticle.id && a.section_type === activeHeritageArticle.section_type);
+          const otherType = heritageArticles.filter(a => a.id !== activeHeritageArticle.id && a.section_type !== activeHeritageArticle.section_type);
+          const relatedReads = [...sameType.slice(0, 2), ...otherType.slice(0, 2)].slice(0, 3);
+
+          return (
+            <main className="w-full max-w-4xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex-1 space-y-6 sm:space-y-8 app-screen-forward">
+              {/* Top Navigation Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-ink/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveHeritageArticle(null);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-ink/15 text-xs font-bold text-ink hover:bg-brass/15 transition cursor-pointer shadow-2xs"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Back to Encyclopedia</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  {activeHeritageArticle.category && activeHeritageArticle.category !== 'Kanpur History' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cat = activeHeritageArticle.category;
+                        setActiveHeritageArticle(null);
+                        setSelectedCat(cat);
+                        setOnlyWishlist(false);
+                        setMobileSectionFocused(true);
+                        setCurrentPage(1);
+                        setView('store');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold transition cursor-pointer"
+                    >
+                      Shop {activeHeritageArticle.category} →
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Article Hero */}
+              <article className="bg-white rounded-3xl border border-brass/30 overflow-hidden shadow-md">
+                <div className="relative h-56 sm:h-80 lg:h-96 bg-ink overflow-hidden">
+                  <img
+                    src={activeHeritageArticle.hero_image || FB}
+                    alt={activeHeritageArticle.title}
+                    onError={e => { e.currentTarget.src = FB; }}
+                    className="w-full h-full object-cover opacity-85"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
+                  <div className="absolute bottom-5 left-5 right-5 text-white space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-3 py-0.5 rounded-full bg-gold text-ink text-[10px] font-black uppercase tracking-wider">
+                        {activeHeritageArticle.category}
+                      </span>
+                      <span className="px-3 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-[10px] font-semibold">
+                        {activeHeritageArticle.era} · {activeHeritageArticle.read_time || '3 min read'}
+                      </span>
+                    </div>
+                    <h1 className="serif text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
+                      {activeHeritageArticle.title}
+                    </h1>
+                  </div>
+                </div>
+
+                <div className="p-5 sm:p-8 lg:p-10 space-y-6">
+                  {activeHeritageArticle.subtitle && (
+                    <p className="serif italic text-base sm:text-lg text-amber-900 border-l-4 border-brass pl-4">
+                      {activeHeritageArticle.subtitle}
+                    </p>
+                  )}
+
+                  {/* Interactive Then vs. Now Transformation Showcase */}
+                  {(activeHeritageArticle.then_fact || activeHeritageArticle.now_fact) && (
+                    <div className="bg-[#FAF8F5] rounded-2xl border border-brass/30 p-4 sm:p-5 space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-ink">
+                          Craft Transformation · Then vs. Today
+                        </span>
+                        <div className="inline-flex rounded-full bg-white p-0.5 border border-brass/30">
+                          <button
+                            type="button"
+                            onClick={() => setHeritageCompareMode('then')}
+                            className={`px-3.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                              heritageCompareMode === 'then' ? 'bg-ink text-bone' : 'text-ink/70'
+                            }`}
+                          >
+                            Then (Past Era)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setHeritageCompareMode('now')}
+                            className={`px-3.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                              heritageCompareMode === 'now' ? 'bg-ink text-bone' : 'text-ink/70'
+                            }`}
+                          >
+                            Now (Modern ORAYVE)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                        <div className="sm:col-span-5 rounded-xl overflow-hidden h-44 sm:h-48 bg-bone border border-ink/10">
+                          <img
+                            src={(heritageCompareMode === 'then' ? activeHeritageArticle.then_image : activeHeritageArticle.now_image) || activeHeritageArticle.hero_image || FB}
+                            alt={heritageCompareMode === 'then' ? 'Past heritage craft' : 'Modern craft'}
+                            onError={e => { e.currentTarget.src = FB; }}
+                            className={`w-full h-full object-cover transition duration-500 ${heritageCompareMode === 'then' ? 'sepia-[0.35] contrast-110' : ''}`}
+                          />
+                        </div>
+                        <div className="sm:col-span-7 space-y-2">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                            heritageCompareMode === 'then' ? 'bg-stone-200 text-stone-800' : 'bg-amber-100 text-amber-900'
+                          }`}>
+                            {heritageCompareMode === 'then' ? 'Historical Craftsmanship' : 'Modern Atelier Precision'}
+                          </span>
+                          <p className="text-xs sm:text-sm text-ink/85 leading-relaxed">
+                            {heritageCompareMode === 'then' ? activeHeritageArticle.then_fact : activeHeritageArticle.now_fact}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Full Editorial Story */}
+                  <div className="space-y-4 text-sm sm:text-base text-ink/85 leading-relaxed whitespace-pre-line">
+                    {activeHeritageArticle.content || activeHeritageArticle.summary}
+                  </div>
+
+                  {/* Quick Facts */}
+                  {Array.isArray(activeHeritageArticle.facts) && activeHeritageArticle.facts.length > 0 && (
+                    <div className="bg-amber-50/70 rounded-2xl border border-brass/30 p-4 sm:p-5 space-y-2.5">
+                      <h3 className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-brass" /> Did You Know? · Kanpur Atelier Facts
+                      </h3>
+                      <ul className="space-y-2 text-xs sm:text-sm text-ink/85">
+                        {activeHeritageArticle.facts.map((fact, idx) => (
+                          <li key={idx} className="flex items-start gap-2.5">
+                            <span className="w-5 h-5 rounded-full bg-brass text-ink text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <span>{fact}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Bottom Back & Shop CTA */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-ink/10">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveHeritageArticle(null);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-ink/20 bg-bone text-xs font-bold text-ink hover:bg-brass/20 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>All Encyclopedia Topics</span>
+                    </button>
+                    {activeHeritageArticle.category && activeHeritageArticle.category !== 'Kanpur History' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cat = activeHeritageArticle.category;
+                          setActiveHeritageArticle(null);
+                          setSelectedCat(cat);
+                          setOnlyWishlist(false);
+                          setMobileSectionFocused(true);
+                          setCurrentPage(1);
+                          setView('store');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold uppercase tracking-wider cursor-pointer transition"
+                      >
+                        Shop {activeHeritageArticle.category} →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+
+              {/* Related Reads Section Below Article */}
+              {relatedReads.length > 0 && (
+                <section className="space-y-4 pt-2">
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brass">Keep Exploring</span>
+                      <h2 className="serif text-xl sm:text-2xl font-bold text-ink">Related Reads &amp; Next Chapters</h2>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {relatedReads.map(rel => (
+                      <button
+                        key={rel.id}
+                        type="button"
+                        onClick={() => {
+                          setHeritageCompareMode('now');
+                          setActiveHeritageArticle(rel);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="text-left bg-white rounded-2xl border border-ink/10 overflow-hidden shadow-xs hover:shadow-md hover:border-brass/50 transition cursor-pointer group flex flex-col"
+                      >
+                        <div className="relative h-36 w-full bg-bone overflow-hidden">
+                          <img
+                            src={rel.hero_image || FB}
+                            alt={rel.title}
+                            onError={e => { e.currentTarget.src = FB; }}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                          />
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-ink/85 text-gold text-[9px] font-bold">
+                            {rel.category}
+                          </span>
+                        </div>
+                        <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                          <h3 className="font-bold text-xs sm:text-sm text-ink group-hover:text-amber-900 line-clamp-2 leading-snug">
+                            {rel.title}
+                          </h3>
+                          <span className="text-[11px] font-bold text-amber-900">Read Chapter →</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </main>
+          );
+        }
+
         return (
           <main className="w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex-1 space-y-6 sm:space-y-8">
             {/* Top Navigation Bar */}
@@ -10730,9 +10973,9 @@ export default function App() {
             {/* Hero Editorial Banner */}
             <section className="relative rounded-3xl overflow-hidden border border-brass/35 shadow-xl bg-ink text-bone">
               <img
-                src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=1800&q=85"
+                src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Ganga_ghat_Bithoor.jpg"
                 alt="Kanpur Heritage & Ganga Craft"
-                className="w-full h-56 sm:h-72 lg:h-80 object-cover opacity-45"
+                className="w-full h-56 sm:h-72 lg:h-80 object-cover opacity-50"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
               <div className="absolute inset-0 p-5 sm:p-8 lg:p-10 flex flex-col justify-end space-y-2.5 max-w-3xl">
@@ -10752,13 +10995,13 @@ export default function App() {
             <section className="bg-white rounded-2xl border border-brass/25 p-3.5 sm:p-5 shadow-xs space-y-3.5">
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-ink/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-ink/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={heritageSearch}
                     onChange={(e) => setHeritageSearch(e.target.value)}
                     placeholder="Search Kanpur history, 1863, Jajmau, Wallets, Shoes, Watches, Belts..."
-                    className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-ink/15 bg-bone/50 text-xs sm:text-sm text-ink placeholder-ink/45 focus:outline-none focus:border-brass"
+                    className="w-full pl-11 pr-9 py-2.5 rounded-xl border border-ink/15 bg-bone/50 text-xs sm:text-sm text-ink placeholder-ink/45 focus:outline-none focus:border-brass"
                   />
                   {heritageSearch && (
                     <button
@@ -10809,7 +11052,7 @@ export default function App() {
                   {historyEras.map((art, idx) => (
                     <article
                       key={art.id}
-                      onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); }}
+                      onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); window.scrollTo({ top: 0, behavior: 'instant' }); }}
                       className="bg-white rounded-2xl border border-brass/30 overflow-hidden shadow-sm hover:shadow-lg hover:border-brass transition cursor-pointer group flex flex-col"
                     >
                       <div className="relative h-48 sm:h-56 bg-bone overflow-hidden">
@@ -10877,7 +11120,7 @@ export default function App() {
                       className="bg-white rounded-2xl border border-ink/10 overflow-hidden shadow-xs hover:shadow-md hover:border-brass/50 transition flex flex-col justify-between"
                     >
                       <div
-                        onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); }}
+                        onClick={() => { setHeritageCompareMode('now'); setActiveHeritageArticle(art); window.scrollTo({ top: 0, behavior: 'instant' }); }}
                         className="cursor-pointer group"
                       >
                         <div className="relative h-44 bg-bone overflow-hidden">
@@ -18350,161 +18593,6 @@ export default function App() {
               >
                 Copy Link
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* INTERACTIVE KANPUR HERITAGE ARTICLE READER MODAL                     */}
-      {/* ==================================================================== */}
-      {activeHeritageArticle && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
-          onClick={e => { if (e.target === e.currentTarget) setActiveHeritageArticle(null); }}
-        >
-          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-3xl w-[96vw] sm:w-full max-h-[92vh] overflow-y-auto shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 relative">
-            {/* Hero Image */}
-            <div className="relative h-52 sm:h-72 bg-ink overflow-hidden">
-              <img
-                src={activeHeritageArticle.hero_image || FB}
-                alt={activeHeritageArticle.title}
-                onError={e => { e.currentTarget.src = FB; }}
-                className="w-full h-full object-cover opacity-80"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
-              <button
-                type="button"
-                onClick={() => setActiveHeritageArticle(null)}
-                aria-label="Close article"
-                className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-white/90 text-ink flex items-center justify-center shadow-lg hover:bg-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              <div className="absolute bottom-4 left-4 right-4 text-white space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-gold text-ink text-[10px] font-black uppercase tracking-wider">
-                    {activeHeritageArticle.category}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-[10px] font-semibold">
-                    {activeHeritageArticle.era} · {activeHeritageArticle.read_time || '3 min read'}
-                  </span>
-                </div>
-                <h2 className="serif text-xl sm:text-3xl font-bold leading-tight">{activeHeritageArticle.title}</h2>
-              </div>
-            </div>
-
-            <div className="p-5 sm:p-7 space-y-6">
-              {activeHeritageArticle.subtitle && (
-                <p className="serif italic text-sm sm:text-base text-amber-900 border-l-2 border-brass pl-3">
-                  {activeHeritageArticle.subtitle}
-                </p>
-              )}
-
-              {/* Interactive Then vs. Now Transformation Showcase */}
-              {(activeHeritageArticle.then_fact || activeHeritageArticle.now_fact) && (
-                <div className="bg-white rounded-2xl border border-brass/30 p-4 space-y-3 shadow-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-ink">
-                      Craft Transformation · Then vs. Today
-                    </span>
-                    <div className="inline-flex rounded-full bg-bone p-0.5 border border-brass/30">
-                      <button
-                        type="button"
-                        onClick={() => setHeritageCompareMode('then')}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                          heritageCompareMode === 'then' ? 'bg-ink text-bone' : 'text-ink/70'
-                        }`}
-                      >
-                        Then (Past Era)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setHeritageCompareMode('now')}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                          heritageCompareMode === 'now' ? 'bg-ink text-bone' : 'text-ink/70'
-                        }`}
-                      >
-                        Now (Modern ORAYVE)
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-center">
-                    <div className="sm:col-span-5 rounded-xl overflow-hidden h-40 bg-bone border border-ink/10">
-                      <img
-                        src={(heritageCompareMode === 'then' ? activeHeritageArticle.then_image : activeHeritageArticle.now_image) || activeHeritageArticle.hero_image || FB}
-                        alt={heritageCompareMode === 'then' ? 'Past heritage craft' : 'Modern craft'}
-                        onError={e => { e.currentTarget.src = FB; }}
-                        className={`w-full h-full object-cover transition duration-500 ${heritageCompareMode === 'then' ? 'sepia-[0.35] contrast-110' : ''}`}
-                      />
-                    </div>
-                    <div className="sm:col-span-7 space-y-2">
-                      <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                        heritageCompareMode === 'then' ? 'bg-stone-200 text-stone-800' : 'bg-amber-100 text-amber-900'
-                      }`}>
-                        {heritageCompareMode === 'then' ? 'Historical Craftsmanship' : 'Modern Atelier Precision'}
-                      </span>
-                      <p className="text-xs sm:text-sm text-ink/85 leading-relaxed">
-                        {heritageCompareMode === 'then' ? activeHeritageArticle.then_fact : activeHeritageArticle.now_fact}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Full Editorial Content */}
-              <div className="space-y-3 text-xs sm:text-sm text-ink/85 leading-relaxed whitespace-pre-line">
-                {activeHeritageArticle.content || activeHeritageArticle.summary}
-              </div>
-
-              {/* Quick Facts */}
-              {Array.isArray(activeHeritageArticle.facts) && activeHeritageArticle.facts.length > 0 && (
-                <div className="bg-amber-50/70 rounded-2xl border border-brass/30 p-4 space-y-2.5">
-                  <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-brass" /> Did You Know? · Kanpur Atelier Facts
-                  </h4>
-                  <ul className="space-y-1.5 text-xs text-ink/85">
-                    {activeHeritageArticle.facts.map((fact, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-brass text-ink text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                          {idx + 1}
-                        </span>
-                        <span>{fact}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Footer Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-ink/10">
-                <button
-                  type="button"
-                  onClick={() => setActiveHeritageArticle(null)}
-                  className="px-4 py-2.5 rounded-xl border border-ink/20 bg-white text-xs font-bold text-ink hover:bg-bone cursor-pointer"
-                >
-                  Close Reader
-                </button>
-                {activeHeritageArticle.category && activeHeritageArticle.category !== 'Kanpur History' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const cat = activeHeritageArticle.category;
-                      setActiveHeritageArticle(null);
-                      setSelectedCat(cat);
-                      setOnlyWishlist(false);
-                      setMobileSectionFocused(true);
-                      setCurrentPage(1);
-                      setView('store');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="px-5 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink text-xs font-bold uppercase tracking-wider cursor-pointer transition"
-                  >
-                    Shop {activeHeritageArticle.category} →
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         </div>

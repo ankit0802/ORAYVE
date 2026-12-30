@@ -6332,6 +6332,15 @@ async function loadHeritageFromDatabase() {
           a.summary, a.content, JSON.stringify(a.facts || []), a.is_published !== false, a.sort_order || 100
         ]);
       }
+    } else {
+      // Sync updated authentic images for unedited default seed rows
+      for (const a of DEFAULT_HERITAGE_ARTICLES) {
+        await pool.query(`
+          UPDATE public.heritage_articles
+          SET hero_image = $1, then_image = $2, now_image = $3
+          WHERE id = $4 AND updated_at = created_at;
+        `, [a.hero_image, a.then_image, a.now_image, a.id]);
+      }
     }
 
     const res = await pool.query('SELECT * FROM public.heritage_articles ORDER BY sort_order ASC, created_at ASC;');
