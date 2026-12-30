@@ -1107,6 +1107,7 @@ export default function App() {
   const [showAiStylist, setShowAiStylist] = useState(false);
   const [stylistOccasion, setStylistOccasion] = useState('black-tie');
   const [stylistPrompt, setStylistPrompt] = useState('');
+  const [stylistGender, setStylistGender] = useState('All');
   const [stylistBundle, setStylistBundle] = useState(null);
   const [isStylistLoading, setIsStylistLoading] = useState(false);
   const [stylistPresets, setStylistPresets] = useState([]);
@@ -1159,6 +1160,26 @@ export default function App() {
 
   // Modals & Popovers
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close Settings / 3-Dots menu on outside click/tap or Escape (Mobile & PC)
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutsidePointer = (e) => {
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-settings-menu-root="true"]')) {
+        return;
+      }
+      setMenuOpen(false);
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutsidePointer, true);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointer, true);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [menuOpen]);
   const [authModal, setAuthModal] = useState(null); // 'login' | 'reg' | null
   const [authAfterRedirect, setAuthAfterRedirect] = useState(false);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
@@ -1795,37 +1816,65 @@ export default function App() {
     }
   };
 
-  const fetchStylistRecommendation = async (occId = stylistOccasion, prompt = stylistPrompt) => {
+  const fetchStylistRecommendation = async (occId = stylistOccasion, prompt = stylistPrompt, genderArg = stylistGender, excludePids = []) => {
     setIsStylistLoading(true);
     try {
       const res = await fetch('/api/stylist/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ occasionId: occId, prompt })
+        body: JSON.stringify({ occasionId: occId, prompt, gender: genderArg, excludePids })
       });
       const data = await res.json();
-      if (data.success && data.data) {
+      if (data.success && data.data && Array.isArray(data.data.items) && data.data.items.length > 0) {
         setStylistBundle(data.data);
       } else {
         throw new Error('Fallback bundle');
       }
     } catch {
-      const picked = (products.length ? products.slice(0, 3) : []).map(p => ({
-        pid: p.id,
-        vid: p.v?.[0]?.id || 'v1',
-        title: p.title,
-        cat: p.cat,
-        color: p.v?.[0]?.color || 'Signature',
-        photo: p.v?.[0]?.photo || p.imgs?.[0] || '',
-        price: p.v?.[0]?.price || 1499,
-        mrp: p.v?.[0]?.mrp || 1999,
-        rate: p.rate || 4.9
-      }));
+      const roles = ['01 · Anchor Piece', '02 · Signature Accent', '03 · Finishing Touch'];
+      const pool = products.filter(p => !excludePids.includes(p.id));
+      const sourcePool = pool.length >= 3 ? pool : products;
+      const picked = [];
+      const usedCats = new Set();
+      for (const p of sourcePool) {
+        if (picked.length >= 3) break;
+        if (usedCats.has(p.cat)) continue;
+        usedCats.add(p.cat);
+        const v0 = p.v?.[0] || { id: 'v1', color: 'Signature', price: 1499, mrp: 1999, stock: 8, photo: '' };
+        picked.push({
+          pid: p.id,
+          vid: v0.id,
+          title: p.title,
+          cat: p.cat,
+          desc: p.desc || `Handcrafted Kanpur ${String(p.cat || 'luxury').toLowerCase()} piece.`,
+          role: roles[picked.length] || 'Curated Piece',
+          pairingReason: 'Harmonized texture and proportion from our Kanpur atelier.',
+          color: v0.color || 'Signature',
+          photo: v0.photo || p.imgs?.[0] || '',
+          price: Number(v0.price) || 1499,
+          mrp: Number(v0.mrp) || 1999,
+          rate: p.rate || 4.9,
+          stock: v0.stock ?? 8,
+          variants: (p.v || [v0]).slice(0, 6).map(v => ({
+            id: v.id,
+            color: v.color || 'Signature',
+            price: Number(v.price) || 1499,
+            mrp: Number(v.mrp) || 1999,
+            stock: v.stock ?? 8,
+            photo: v.photo || p.imgs?.[0] || ''
+          }))
+        });
+      }
       const orig = picked.reduce((s, i) => s + (Number(i.price) || 0), 0);
       const disc = Math.round(orig * 0.15);
       setStylistBundle({
         bundleId: `BNDL-${Date.now().toString().slice(-6)}`,
+        occasionId: occId,
         occasionName: occId,
+        tagline: 'Handcrafted Kanpur leather & timeless brass accents',
+        palette: ['Gold', 'Obsidian', 'Cognac'],
+        matchScore: 95,
+        gender: genderArg,
         stylingNote: 'Curated Atelier Trio: Harmonizing statement textures with timeless accents for an elevated ensemble.',
         items: picked,
         originalTotal: orig,
@@ -1836,6 +1885,98 @@ export default function App() {
     } finally {
       setIsStylistLoading(false);
     }
+  };
+
+  const switchStylistVariant = (itemIndex, variant) => {
+    setStylistBundle(prev => {
+      if (!prev || !Array.isArray(prev.items)) return prev;
+      const updatedItems = prev.items.map((it, idx) =>
+        idx === itemIndex
+          ? {
+              ...it,
+              vid: variant.id,
+              color: variant.color,
+              price: Number(variant.price) || it.price,
+              mrp: Number(variant.mrp) || it.mrp,
+              photo: variant.photo || it.photo,
+              stock: variant.stock ?? it.stock
+            }
+          : it
+      );
+      const orig = updatedItems.reduce((s, i) => s + (Number(i.price) || 0), 0);
+      const pct = prev.discountPct || 15;
+      const disc = Math.round(orig * (pct / 100));
+      return {
+        ...prev,
+        items: updatedItems,
+        originalTotal: orig,
+        savings: disc,
+        bundleTotal: Math.max(0, orig - disc)
+      };
+    });
+  };
+
+  const swapStylistPiece = (itemIndex) => {
+    if (!stylistBundle || !Array.isArray(stylistBundle.items)) return;
+    const currentItem = stylistBundle.items[itemIndex];
+    if (!currentItem) return;
+    const usedPids = new Set(stylistBundle.items.map(i => i.pid));
+    const sameCatAlt = products.filter(p => p.cat === currentItem.cat && !usedPids.has(p.id));
+    const anyAlt = sameCatAlt.length > 0 ? sameCatAlt : products.filter(p => !usedPids.has(p.id));
+    if (!anyAlt.length) {
+      fetchStylistRecommendation(stylistOccasion, stylistPrompt, stylistGender, stylistBundle.items.map(i => i.pid));
+      return;
+    }
+    const chosen = anyAlt[Math.floor(Math.random() * Math.min(5, anyAlt.length))];
+    const v0 = chosen.v?.[0] || { id: 'v1', color: 'Classic', price: 1499, mrp: 1999, stock: 8, photo: '' };
+    const replacement = {
+      pid: chosen.id,
+      vid: v0.id,
+      title: chosen.title,
+      cat: chosen.cat,
+      desc: chosen.desc || `Handcrafted Kanpur ${String(chosen.cat || 'luxury').toLowerCase()} piece.`,
+      role: currentItem.role || 'Curated Piece',
+      pairingReason: `Freshly swapped ${chosen.cat} alternative matched to your look.`,
+      color: v0.color || 'Classic',
+      photo: v0.photo || chosen.imgs?.[0] || '',
+      price: Number(v0.price) || 1499,
+      mrp: Number(v0.mrp) || 1999,
+      rate: chosen.rate || 4.9,
+      stock: v0.stock ?? 8,
+      variants: (chosen.v || [v0]).slice(0, 6).map(v => ({
+        id: v.id,
+        color: v.color || 'Classic',
+        price: Number(v.price) || 1499,
+        mrp: Number(v.mrp) || 1999,
+        stock: v.stock ?? 8,
+        photo: v.photo || chosen.imgs?.[0] || ''
+      }))
+    };
+    setStylistBundle(prev => {
+      if (!prev) return prev;
+      const updatedItems = prev.items.map((it, idx) => (idx === itemIndex ? replacement : it));
+      const orig = updatedItems.reduce((s, i) => s + (Number(i.price) || 0), 0);
+      const pct = prev.discountPct || 15;
+      const disc = Math.round(orig * (pct / 100));
+      return {
+        ...prev,
+        items: updatedItems,
+        originalTotal: orig,
+        savings: disc,
+        bundleTotal: Math.max(0, orig - disc)
+      };
+    });
+    showToast(`Swapped piece for ${chosen.title}`);
+  };
+
+  const addSingleStylistItem = (item) => {
+    if (!item) return;
+    setCart(prev => {
+      const exist = prev.find(c => c.pid === item.pid && c.vid === item.vid);
+      if (exist) return prev.map(c => c.pid === item.pid && c.vid === item.vid ? { ...c, q: c.q + 1 } : c);
+      return [...prev, { pid: item.pid, vid: item.vid, q: 1 }];
+    });
+    showToast(`${item.title} (${item.color}) added to your bag`);
   };
 
   const addCuratedBundleToBag = (items) => {
@@ -5313,11 +5454,14 @@ export default function App() {
                   </button>
 
                   {/* Admin 3-Dot Overflow Menu - Always Visible & Fully Clickable */}
-                  <div className="relative shrink-0">
+                  <div className="relative shrink-0" data-settings-menu-root="true">
                     <button
                       onClick={() => setMenuOpen(!menuOpen)}
                       aria-label="Admin options menu"
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-brass/50 bg-white/10 hover:bg-white/20 flex items-center justify-center transition text-bone shadow-xs shrink-0 cursor-pointer active:scale-95"
+                      aria-expanded={menuOpen}
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition text-bone shadow-xs shrink-0 cursor-pointer active:scale-95 ${
+                        menuOpen ? 'border-gold bg-white/25 ring-2 ring-gold/40' : 'border-brass/50 bg-white/10 hover:bg-white/20'
+                      }`}
                     >
                       <MoreVertical className="w-4 h-4" />
                     </button>
@@ -5832,15 +5976,20 @@ export default function App() {
               )}
 
               {/* Settings Gear on Mobile & Tablet (< lg:), 3-Dots Overflow Menu on Desktop */}
-              <div className="relative shrink-0">
+              <div className="relative shrink-0" data-settings-menu-root="true">
                 <button
                   type="button"
                   onClick={() => setMenuOpen(!menuOpen)}
-                  className="w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border border-brass/35 bg-bone text-ink hover:bg-brass/15 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition"
+                  className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer shadow-2xs active:scale-95 transition-all duration-200 ${
+                    menuOpen
+                      ? 'border-brass bg-brass/20 text-ink ring-2 ring-brass/35'
+                      : 'border-brass/35 bg-bone text-ink hover:bg-brass/15'
+                  }`}
                   title="Settings & Menu"
                   aria-label="Settings and options"
+                  aria-expanded={menuOpen}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 sm:w-5 sm:h-5 lg:hidden" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={`w-4 h-4 sm:w-5 sm:h-5 lg:hidden transition-transform duration-200 ${menuOpen ? 'rotate-45' : 'rotate-0'}`} aria-hidden="true">
                     <circle cx="12" cy="12" r="3" />
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                   </svg>
@@ -17476,37 +17625,65 @@ export default function App() {
       {/* ==================================================================== */}
       {showAiStylist && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
           onClick={e => { if (e.target === e.currentTarget) setShowAiStylist(false); }}
         >
-          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-3xl w-[95vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-8 shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 relative space-y-5 sm:space-y-6">
+          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-4xl w-[96vw] sm:w-full max-h-[92vh] overflow-y-auto p-4 sm:p-7 shadow-2xl border-2 border-brass/40 my-auto animate-in zoom-in-95 duration-150 relative space-y-5">
             {/* Header */}
-            <div className="flex items-start justify-between pb-4 border-b border-ink/10">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/15 text-brass text-[10px] font-black uppercase tracking-widest border border-brass/30">
-                  <Sparkles className="w-3 h-3" /> The Orayve Concierge · AI Luxury Stylist
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-ink/10">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brass/15 text-amber-900 text-[10px] font-black uppercase tracking-widest border border-brass/30">
+                    <Sparkles className="w-3 h-3 text-brass" /> The Orayve Concierge · AI Luxury Stylist
+                  </span>
+                  {stylistBundle?.matchScore && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                      {stylistBundle.matchScore}% Atelier Match
+                    </span>
+                  )}
                 </div>
                 <h2 className="serif text-xl sm:text-2xl font-bold text-ink">
-                  Curated Ensemble Matching &amp; Trio Bundles
+                  Curated Ensemble Moodboard &amp; Trio Bundles
                 </h2>
-                <p className="text-xs text-ink/70 max-w-lg">
-                  Select your occasion or type your bespoke aesthetic. Our atelier AI pairs 3 complementary accessories across collections with an instant 15% Curated Look Privilege.
+                <p className="text-xs text-ink/70 max-w-xl">
+                  Pick your occasion, audience, or describe your outfit. Our Kanpur Atelier AI pairs 3 matching pieces with live color switching, piece swapping, and 15% Bundle Privilege.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAiStylist(false)}
-                className="w-8 h-8 rounded-full border border-ink/20 flex items-center justify-center text-ink/60 hover:text-ink hover:bg-bone font-bold transition shrink-0 cursor-pointer"
+                aria-label="Close AI Luxury Stylist"
+                className="w-9 h-9 rounded-full border border-ink/20 bg-white flex items-center justify-center text-ink/70 hover:text-ink hover:bg-bone font-bold transition shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Occasion Chips */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-brass uppercase tracking-wider block">
-                1. Select Occasion or Aesthetic
-              </label>
+            {/* Occasion & Audience Row */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-amber-900 uppercase tracking-wider">
+                  1. Select Occasion or Aesthetic
+                </label>
+                <div className="inline-flex items-center rounded-full bg-white border border-brass/30 p-0.5">
+                  {['All', 'Men', 'Women'].map(g => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        setStylistGender(g);
+                        fetchStylistRecommendation(stylistOccasion, stylistPrompt, g);
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                        stylistGender === g ? 'bg-ink text-bone shadow-2xs' : 'text-ink/70 hover:text-ink'
+                      }`}
+                    >
+                      {g === 'All' ? 'All Looks' : g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="flex flex-wrap gap-2">
                 {[
                   { id: 'black-tie', name: 'Royal Gala & Black Tie', Icon: Crown },
@@ -17522,7 +17699,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setStylistOccasion(occ.id);
-                        fetchStylistRecommendation(occ.id, stylistPrompt);
+                        fetchStylistRecommendation(occ.id, stylistPrompt, stylistGender);
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                         stylistOccasion === occ.id
@@ -17538,85 +17715,239 @@ export default function App() {
               </div>
             </div>
 
-            {/* Prompt Input */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-ink/75 uppercase tracking-wider block">
-                2. Bespoke Styling Notes or Outfit Palette (Optional)
+            {/* Prompt Input + Creative Quick Inspiration Chips */}
+            <div className="space-y-2.5">
+              <label className="text-[11px] font-bold text-ink/75 uppercase tracking-wider block">
+                2. Bespoke Styling Notes, Colors, or Budget
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={stylistPrompt}
                   onChange={e => setStylistPrompt(e.target.value)}
-                  placeholder="e.g., Midnight blue velvet tuxedo with champagne silk accents..."
-                  className="flex-1 min-w-0 bg-white border border-brass/35 rounded-xl px-4 py-2.5 text-xs text-ink placeholder-ink/40 focus:outline-none focus:border-brass"
-                  onKeyDown={e => { if (e.key === 'Enter') fetchStylistRecommendation(stylistOccasion, stylistPrompt); }}
+                  placeholder="e.g., Tan Kanpur leather wallet, gold watch, under 4000..."
+                  className="flex-1 min-w-0 bg-white border border-brass/35 rounded-xl px-4 py-2.5 text-xs text-ink placeholder-ink/45 focus:outline-none focus:border-brass"
+                  onKeyDown={e => { if (e.key === 'Enter') fetchStylistRecommendation(stylistOccasion, stylistPrompt, stylistGender); }}
                 />
                 <button
                   type="button"
                   disabled={isStylistLoading}
-                  onClick={() => fetchStylistRecommendation(stylistOccasion, stylistPrompt)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-ink text-bone font-bold text-xs uppercase tracking-wider hover:bg-brass transition shrink-0 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                  onClick={() => fetchStylistRecommendation(stylistOccasion, stylistPrompt, stylistGender)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-ink text-bone font-bold text-xs uppercase tracking-wider hover:bg-brass hover:text-ink transition shrink-0 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60"
                 >
-                  {isStylistLoading ? 'Curating...' : <><Sparkles className="w-3.5 h-3.5" /> Curate Look</>}
+                  {isStylistLoading ? 'Curating Look...' : <><Sparkles className="w-3.5 h-3.5" /> Curate Look</>}
                 </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Tan leather + gold watch',
+                  'All-black minimalist',
+                  'Festive emerald & gold',
+                  'Under 4000 travel set'
+                ].map(idea => (
+                  <button
+                    key={idea}
+                    type="button"
+                    onClick={() => {
+                      setStylistPrompt(idea);
+                      fetchStylistRecommendation(stylistOccasion, idea, stylistGender);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-white hover:bg-bone border border-brass/25 text-[11px] font-semibold text-ink/75 hover:text-ink transition cursor-pointer"
+                  >
+                    + {idea}
+                  </button>
+                ))}
               </div>
             </div>
 
             {/* Curated Look Results */}
             {stylistBundle && (
-              <div className="bg-white border border-brass/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
-                {/* Concierge Styling Note */}
-                <div className="p-3 rounded-xl bg-bone/80 border border-brass/25 text-xs text-ink/85 leading-relaxed italic flex items-start gap-2.5">
-                  <span className="text-base text-brass not-italic">“</span>
-                  <span>{stylistBundle.stylingNote}</span>
+              <div className="bg-white border border-brass/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+                {/* Moodboard Note & Palette Strip */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-bone/80 border border-brass/25">
+                  <div className="text-xs text-ink/85 leading-relaxed flex items-start gap-2">
+                    <span className="text-lg leading-none text-brass font-serif">“</span>
+                    <div>
+                      <p className="font-medium text-ink">{stylistBundle.stylingNote}</p>
+                      {stylistBundle.tagline && (
+                        <p className="text-[11px] text-ink/60 mt-0.5">{stylistBundle.tagline}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink/55 mr-1">Palette:</span>
+                    {(stylistBundle.palette || ['Gold', 'Obsidian', 'Cognac']).map(tone => (
+                      <span key={tone} className="px-2 py-0.5 rounded-full bg-white border border-brass/30 text-[10px] font-bold text-ink">
+                        {tone}
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
-                {/* 3 Accessory Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                {/* 3 Interactive Curated Accessory Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                   {stylistBundle.items.map((item, idx) => (
-                    <div key={idx} className="bg-[#FAF8F5] border border-brass/25 rounded-xl p-2.5 sm:p-3 flex sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0 justify-between sm:space-y-2 shadow-2xs">
-                      <div className="w-16 h-16 sm:w-full sm:aspect-square shrink-0 rounded-lg bg-bone overflow-hidden relative">
-                        <img src={imgUrl(item)} alt={item.title} className="w-full h-full object-cover" />
-                        <span className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 bg-ink/80 text-gold text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded backdrop-blur-xs">
-                          {item.cat}
-                        </span>
-                      </div>
-                      <div className="flex-1 sm:flex-initial min-w-0">
-                        <h4 className="font-bold text-xs text-bone truncate sm:line-clamp-1">{item.title}</h4>
-                        <p className="text-[10px] text-bone/60 truncate">{item.color}</p>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <b className="text-xs text-gold">{inr(item.price)}</b>
-                          {item.mrp > item.price && (
-                            <span className="text-[10px] text-bone/40 line-through">{inr(item.mrp)}</span>
-                          )}
+                    <div
+                      key={`${item.pid}-${idx}`}
+                      className="bg-[#FAF8F5] border border-brass/30 rounded-2xl p-3.5 flex flex-col justify-between gap-3 shadow-2xs hover:border-brass transition"
+                    >
+                      <div className="space-y-2.5">
+                        {/* Role & Rating Header */}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100/80 border border-amber-300/70 px-2 py-0.5 rounded-full">
+                            {item.role || `0${idx + 1} · Curated Piece`}
+                          </span>
+                          <span className="text-[11px] font-bold text-ink/75 flex items-center gap-0.5">
+                            ★ {item.rate || 4.9}
+                          </span>
                         </div>
+
+                        {/* Product Photo + Title */}
+                        <div className="flex md:flex-col gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAiStylist(false);
+                              openProduct(item.pid);
+                            }}
+                            className="w-24 h-24 md:w-full md:aspect-[4/3] shrink-0 rounded-xl bg-bone overflow-hidden relative border border-ink/10 cursor-pointer group"
+                          >
+                            <img
+                              src={imgUrl(item)}
+                              alt={item.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            />
+                            <span className="absolute top-1.5 left-1.5 bg-ink/85 text-gold text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-xs">
+                              {item.cat}
+                            </span>
+                          </button>
+
+                          <div className="flex-1 min-w-0 space-y-1 text-left">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowAiStylist(false);
+                                openProduct(item.pid);
+                              }}
+                              className="font-bold text-sm text-ink hover:text-amber-800 transition text-left line-clamp-2 leading-snug cursor-pointer"
+                            >
+                              {item.title}
+                            </button>
+                            <p className="text-[11px] font-semibold text-ink/65">
+                              Finish: <span className="text-ink font-bold">{item.color}</span>
+                              {typeof item.stock === 'number' && (
+                                <span className="ml-2 text-emerald-700 font-bold">· {item.stock > 0 ? 'In Stock' : 'Limited'}</span>
+                              )}
+                            </p>
+                            <div className="flex items-baseline gap-2 pt-0.5">
+                              <b className="text-sm text-ink font-extrabold">{inr(item.price)}</b>
+                              {item.mrp > item.price && (
+                                <>
+                                  <span className="text-[11px] text-ink/45 line-through">{inr(item.mrp)}</span>
+                                  <span className="text-[10px] font-bold text-emerald-700">
+                                    {Math.round(((item.mrp - item.price) / item.mrp) * 100)}% off
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Product Description & Why It Pairs */}
+                        {item.desc && (
+                          <p className="text-[11px] text-ink/70 line-clamp-2 leading-relaxed">
+                            {item.desc}
+                          </p>
+                        )}
+                        {item.pairingReason && (
+                          <p className="text-[10px] text-amber-900 bg-white border border-brass/20 rounded-lg px-2.5 py-1.5 leading-snug">
+                            <strong className="font-bold">Stylist Note:</strong> {item.pairingReason}
+                          </p>
+                        )}
+
+                        {/* Interactive Variant / Color Switcher */}
+                        {Array.isArray(item.variants) && item.variants.length > 1 && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {item.variants.slice(0, 4).map(v => (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() => switchStylistVariant(idx, v)}
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                                  item.vid === v.id
+                                    ? 'bg-ink text-bone border-ink'
+                                    : 'bg-white text-ink/75 border-ink/15 hover:border-brass'
+                                }`}
+                              >
+                                {v.color}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Action Buttons */}
+                      <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-ink/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAiStylist(false);
+                            openProduct(item.pid);
+                          }}
+                          className="px-2 py-1.5 rounded-lg bg-white border border-ink/15 text-[11px] font-bold text-ink hover:bg-bone transition cursor-pointer text-center"
+                        >
+                          Details
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => swapStylistPiece(idx)}
+                          className="px-2 py-1.5 rounded-lg bg-white border border-brass/35 text-[11px] font-bold text-amber-900 hover:bg-bone transition cursor-pointer text-center"
+                        >
+                          Swap
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => addSingleStylistItem(item)}
+                          className="px-2 py-1.5 rounded-lg bg-ink text-bone text-[11px] font-bold hover:bg-brass hover:text-ink transition cursor-pointer text-center"
+                        >
+                          + Bag
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
 
                 {/* Price Breakdown & 1-Click Buy */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-bone/60 line-through">Total: {inr(stylistBundle.originalTotal)}</span>
-                      <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/40 px-2 py-0.5 rounded-full">
-                        Save {inr(stylistBundle.savings)} (15% OFF)
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3.5 border-t border-ink/10">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs text-ink/55 line-through">Total: {inr(stylistBundle.originalTotal)}</span>
+                      <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded-full">
+                        Save {inr(stylistBundle.savings)} ({stylistBundle.discountPct || 15}% OFF)
                       </span>
                     </div>
-                    <div className="text-base sm:text-lg font-extrabold text-bone">
-                      Bundle Price: <span className="text-gold font-sans">{inr(stylistBundle.bundleTotal)}</span>
+                    <div className="text-base sm:text-lg font-extrabold text-ink">
+                      Curated Bundle Price: <span className="text-amber-800 font-sans">{inr(stylistBundle.bundleTotal)}</span>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => addCuratedBundleToBag(stylistBundle.items)}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 text-ink font-black text-xs uppercase tracking-wider hover:brightness-110 transition shadow-xl cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    <ShoppingBag className="w-4 h-4" /> Add Curated Look to Bag (15% OFF)
-                  </button>
+                  <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      disabled={isStylistLoading}
+                      onClick={() => fetchStylistRecommendation(stylistOccasion, stylistPrompt, stylistGender, stylistBundle.items.map(i => i.pid))}
+                      className="px-4 py-3 rounded-xl bg-bone border border-brass/40 text-ink font-bold text-xs uppercase tracking-wider hover:bg-brass/15 transition cursor-pointer"
+                    >
+                      Re-Curate Trio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addCuratedBundleToBag(stylistBundle.items)}
+                      className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 text-ink font-black text-xs uppercase tracking-wider hover:brightness-110 transition shadow-lg cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <ShoppingBag className="w-4 h-4" /> Add Curated Look to Bag (15% OFF)
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

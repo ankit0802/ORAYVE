@@ -4067,54 +4067,122 @@ app.get('/api/stylist/presets', (req, res) => {
 
 // POST /api/stylist/recommend
 app.post('/api/stylist/recommend', (req, res) => {
-  const { occasionId, prompt } = req.body;
+  const { occasionId, prompt = '', gender = 'All', excludePids = [] } = req.body || {};
   const occasion = STYLIST_OCCASIONS.find(o => o.id === occasionId) || STYLIST_OCCASIONS[0];
+  const promptLower = String(prompt || '').toLowerCase();
+  const excludedSet = new Set(Array.isArray(excludePids) ? excludePids : []);
 
-  const targetCategories = occasion.categories || [];
-  const selectedItems = [];
-  const usedCats = new Set();
+  // Parse budget hint (e.g. "under 4000", "below 3500")
+  const budgetMatch = promptLower.match(/(?:under|below|within|max|budget)\s*(?:rs\.?|inr|₹)?\s*(\d{3,6})/);
+  const maxBundleBudget = budgetMatch ? parseInt(budgetMatch[1], 10) : null;
+  const targetPerItemMax = maxBundleBudget ? Math.max(499, Math.round(maxBundleBudget / 2.6)) : null;
 
-  for (const cat of targetCategories) {
-    if (selectedItems.length >= 3) break;
-    const prodsInCat = PRODUCTS.filter(p => p.cat === cat);
-    if (prodsInCat.length > 0 && !usedCats.has(cat)) {
-      const chosenProd = prodsInCat[Math.floor(Math.random() * Math.min(3, prodsInCat.length))];
-      const variant = (chosenProd.v && chosenProd.v[0]) ? chosenProd.v[0] : { id: 'v1', color: 'Classic', price: 999 };
-      selectedItems.push({
-        pid: chosenProd.id,
-        vid: variant.id,
-        title: chosenProd.title,
-        cat: chosenProd.cat,
-        color: variant.color,
-        photo: variant.photo || (chosenProd.imgs && chosenProd.imgs[0]) || '',
-        price: variant.price,
-        mrp: variant.mrp || Math.round(variant.price * 1.3),
-        rate: chosenProd.rate || 4.9
-      });
-      usedCats.add(cat);
+  // Parse color & keyword hints
+  const knownColors = ['black', 'tan', 'brown', 'cognac', 'gold', 'rose gold', 'silver', 'navy', 'blue', 'emerald', 'green', 'crimson', 'red', 'ruby', 'white', 'beige', 'obsidian', 'charcoal', 'gunmetal', 'champagne'];
+  const promptColors = knownColors.filter(c => promptLower.includes(c));
+  const targetColors = promptColors.length ? promptColors : (occasion.palette || []).map(c => c.toLowerCase());
+
+  const catSynonyms = [
+    { keys: ['watch', 'timepiece', 'wrist'], cats: ['Gents Wrist Watches', 'Ladies Wrist Watches'] },
+    { keys: ['wallet', 'cardholder', 'purse'], cats: ['Wallets'] },
+    { keys: ['belt', 'strap'], cats: ["Men's Belts", 'Ladies Belts'] },
+    { keys: ['handbag', 'tote', 'clutch'], cats: ['Handbags'] },
+    { keys: ['bag', 'backpack', 'duffel', 'travel'], cats: ['Bags & Backpacks', 'Handbags'] },
+    { keys: ['shoe', 'loafer', 'oxford', 'boot', 'sneaker'], cats: ['Shoes'] },
+    { keys: ['sandal', 'heel', 'flat'], cats: ['Sandals'] },
+    { keys: ['ring', 'band'], cats: ['Rings'] },
+    { keys: ['chain', 'necklace', 'pendant'], cats: ['Chains & Necklaces'] },
+    { keys: ['tie', 'cravat', 'formal'], cats: ['Ties'] },
+    { keys: ['sock'], cats: ['Socks'] }
+  ];
+  const promptCats = new Set();
+  for (const entry of catSynonyms) {
+    if (entry.keys.some(k => promptLower.includes(k))) {
+      entry.cats.forEach(c => promptCats.add(c));
     }
   }
 
-  // Fallback if less than 3
-  if (selectedItems.length < 3) {
-    for (const p of PRODUCTS) {
-      if (selectedItems.length >= 3) break;
-      if (!usedCats.has(p.cat)) {
-        const v = p.v[0];
-        selectedItems.push({
-          pid: p.id,
-          vid: v.id,
-          title: p.title,
-          cat: p.cat,
-          color: v.color,
-          photo: v.photo || (p.imgs && p.imgs[0]) || '',
-          price: v.price,
-          mrp: v.mrp || Math.round(v.price * 1.3),
-          rate: p.rate || 4.8
-        });
-        usedCats.add(p.cat);
+  const effectiveGender = gender && gender !== 'All'
+    ? gender
+    : (/\b(women|woman|ladies|her|she|girl)\b/.test(promptLower) ? 'Women' : (/\b(men|man|gents|him|he|boy|tuxedo)\b/.test(promptLower) ? 'Men' : 'All'));
+
+  const scoreProductAndVariant = (prod) => {
+    const variants = Array.isArray(prod.v) && prod.v.length ? prod.v : [{ id: 'v1', color: 'Classic', price: 999, mrp: 1299, stock: 10, photo: '' }];
+    let bestVariant = variants[0];
+    let bestVariantScore = -999;
+
+    for (const v of variants) {
+      let vScore = 0;
+      const vColor = String(v.color || '').toLowerCase();
+      if (targetColors.some(tc => vColor.includes(tc) || tc.includes(vColor))) vScore += 14;
+      if (promptColors.some(pc => vColor.includes(pc))) vScore += 18;
+      if (targetPerItemMax && Number(v.price) <= targetPerItemMax) vScore += 12;
+      if ((v.stock ?? 5) > 0) vScore += 5;
+      if (vScore > bestVariantScore) {
+        bestVariantScore = vScore;
+        bestVariant = v;
       }
     }
+
+    let score = bestVariantScore + Math.random() * 6;
+    if ((occasion.categories || []).includes(prod.cat)) score += 20;
+    if (promptCats.has(prod.cat)) score += 28;
+    const titleDesc = `${prod.title || ''} ${prod.desc || ''} ${prod.cat || ''}`.toLowerCase();
+    for (const word of promptLower.split(/\s+/).filter(w => w.length >= 3)) {
+      if (titleDesc.includes(word)) score += 8;
+    }
+    if (effectiveGender === 'Men') {
+      if (/ladies|handbag|sandal/i.test(prod.cat) && !/men|gents/i.test(prod.cat)) score -= 18;
+      if (/gents|men/i.test(prod.cat)) score += 10;
+    } else if (effectiveGender === 'Women') {
+      if (/gents|men's|ties/i.test(prod.cat)) score -= 18;
+      if (/ladies|handbag|sandal/i.test(prod.cat)) score += 10;
+    }
+    if (excludedSet.has(prod.id)) score -= 45;
+
+    return { prod, bestVariant, score };
+  };
+
+  const ranked = PRODUCTS.map(scoreProductAndVariant).sort((a, b) => b.score - a.score);
+  const roles = ['01 · Anchor Piece', '02 · Signature Accent', '03 · Finishing Touch'];
+  const selectedItems = [];
+  const usedCats = new Set();
+
+  for (const entry of ranked) {
+    if (selectedItems.length >= 3) break;
+    if (usedCats.has(entry.prod.cat)) continue;
+    const { prod, bestVariant } = entry;
+    const roleLabel = roles[selectedItems.length] || 'Curated Piece';
+    const allVariants = (Array.isArray(prod.v) ? prod.v : [bestVariant]).slice(0, 6).map(v => ({
+      id: v.id,
+      color: v.color || 'Classic',
+      price: Number(v.price) || 999,
+      mrp: Number(v.mrp) || Math.round((Number(v.price) || 999) * 1.3),
+      stock: v.stock ?? 8,
+      photo: v.photo || (prod.imgs && prod.imgs[0]) || ''
+    }));
+
+    selectedItems.push({
+      pid: prod.id,
+      vid: bestVariant.id,
+      title: prod.title,
+      cat: prod.cat,
+      desc: prod.desc || `Handcrafted Kanpur ${String(prod.cat || 'luxury').toLowerCase()} piece tailored for ${occasion.name}.`,
+      role: roleLabel,
+      pairingReason: selectedItems.length === 0
+        ? `Sets the visual tone in ${bestVariant.color} for ${occasion.name}.`
+        : selectedItems.length === 1
+        ? `Balances texture & proportion alongside your anchor piece.`
+        : `Completes the ${effectiveGender !== 'All' ? effectiveGender + ' ' : ''}atelier silhouette seamlessly.`,
+      color: bestVariant.color,
+      photo: bestVariant.photo || (prod.imgs && prod.imgs[0]) || '',
+      price: Number(bestVariant.price) || 999,
+      mrp: Number(bestVariant.mrp) || Math.round((Number(bestVariant.price) || 999) * 1.3),
+      rate: prod.rate || 4.9,
+      stock: bestVariant.stock ?? 8,
+      variants: allVariants
+    });
+    usedCats.add(prod.cat);
   }
 
   const originalTotal = selectedItems.reduce((acc, it) => acc + (Number(it.price) || 0), 0);
@@ -4124,8 +4192,8 @@ app.post('/api/stylist/recommend', (req, res) => {
 
   const bundleId = `BNDL-${Date.now().toString().slice(-6)}`;
   const stylingNote = prompt && prompt.trim()
-    ? `Curated for your bespoke style "${prompt.trim()}": Harmonizing the ${selectedItems[0]?.title || 'signature accessory'} with the refined silhouette of ${selectedItems[1]?.title || 'atelier accent'} and subtle finish of ${selectedItems[2]?.title || 'luxury piece'}.`
-    : `Curated for ${occasion.name}: Harmonizing the ${selectedItems[0]?.title || 'signature accessory'} with the refined silhouette of ${selectedItems[1]?.title || 'atelier accent'} and subtle finish of ${selectedItems[2]?.title || 'luxury piece'}. Handcrafted to elevate your ensemble seamlessly.`;
+    ? `Curated for "${prompt.trim()}" (${occasion.name}): Pairing ${selectedItems[0]?.title || 'signature piece'} (${selectedItems[0]?.color || 'Classic'}) with ${selectedItems[1]?.title || 'atelier accent'} and ${selectedItems[2]?.title || 'finishing touch'}.`
+    : `Curated for ${occasion.name}: Harmonizing ${selectedItems[0]?.title || 'signature accessory'} in ${selectedItems[0]?.color || 'Classic'} with the refined silhouette of ${selectedItems[1]?.title || 'atelier accent'} and the finishing gleam of ${selectedItems[2]?.title || 'luxury piece'}.`;
 
   res.json({
     success: true,
@@ -4134,6 +4202,9 @@ app.post('/api/stylist/recommend', (req, res) => {
       occasionId: occasion.id,
       occasionName: occasion.name,
       tagline: occasion.tagline,
+      palette: occasion.palette || ['Gold', 'Obsidian', 'Champagne'],
+      matchScore: prompt && prompt.trim() ? 98 : 96,
+      gender: effectiveGender,
       stylingNote,
       items: selectedItems,
       originalTotal,
