@@ -1714,24 +1714,24 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     }).catch(() => {});
   });
 
-  // Persist order and line items to Neon PostgreSQL
+  // Persist order and line items to Neon PostgreSQL before responding
   if (pool) {
-    pool.query(`
-      INSERT INTO public.orders (order_number, invoice_number, user_mobile, shipping_address_snapshot, subtotal_amount, discount_amount, final_amount, payment_method, payment_status, order_status, coupon_code, aura_points_redeemed, tracking_awb, courier_partner, transit_hub, eta_timestamp)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PAID', 0, $9, $10, $11, $12, $13, $14)
-      RETURNING order_id;
-    `, [orderId, invNumber, mobile, JSON.stringify({ ...addr, gst: gstBreakdown }), subtotal, discount, finalTotal, pay, coupon || '', actualAuraPoints, trackingAwb, courierPartner, transitHub, etaTimestamp])
-    .then(async res => {
-      const oId = res.rows[0]?.order_id;
+    try {
+      const ordInsertRes = await pool.query(`
+        INSERT INTO public.orders (order_number, invoice_number, user_mobile, shipping_address_snapshot, subtotal_amount, discount_amount, final_amount, payment_method, payment_status, order_status, coupon_code, aura_points_redeemed, tracking_awb, courier_partner, transit_hub, eta_timestamp)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PAID', 0, $9, $10, $11, $12, $13, $14)
+        RETURNING order_id;
+      `, [orderId, invNumber, mobile, JSON.stringify({ ...addr, gst: gstBreakdown }), subtotal, discount, finalTotal, pay, coupon || '', actualAuraPoints, trackingAwb, courierPartner, transitHub, etaTimestamp]);
+
+      const oId = ordInsertRes.rows[0]?.order_id;
       if (oId) {
         for (let idx = 0; idx < processedItems.length; idx++) {
           const item = processedItems[idx];
-          pool.query(`
+          await pool.query(`
             INSERT INTO public.order_items (order_id, product_id, product_title, category_name, color_name, sku, hsn_code, unit_price, quantity)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
           `, [oId, item.pid || 'p1', item.title, item.cat, item.color, item.sku, item.hsn, item.price, item.qty]).catch(e => console.error('[DB] Item insert error:', e.message));
 
-          // Generate Certificate of Authenticity & 1-Year Digital Warranty
           const certSerial = `ORV-${year}-${randNum}-${idx + 1}`;
           const materialGrade = item.title.includes('Leather') || item.cat === 'Wallets' || item.cat === "Men's Belts"
             ? 'Grade A1 Full-Grain Italian Calfskin Leather'
@@ -1742,18 +1742,16 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
             : 'Atelier Certified Premium Luxury Alloy & Anti-Tarnish Finish';
           const seals = ['SEAL-OBSIDIAN-CERTIFIED', 'SEAL-AURUM-CERTIFIED', 'SEAL-LUMIERE-CERTIFIED', 'SEAL-VELVET-CERTIFIED'];
           const seal = seals[idx % seals.length];
-
           const matchedCatalogProd = PRODUCTS.find(p => p.id === item.pid || p.title === item.title);
           const prodWarrantyCode = matchedCatalogProd?.warrantyCode || generateUniqueWarrantyCode(item.cat || 'ORV', item.pid || item.title);
 
-          pool.query(`
+          await pool.query(`
             INSERT INTO public.authenticity_certificates (certificate_id, order_id, user_mobile, product_id, product_name, variant_title, serial_number, warranty_code, material_grade, artisan_seal, issued_at, warranty_until, status)
             VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW() + INTERVAL '1 year', 'ACTIVE')
             ON CONFLICT (serial_number) DO NOTHING;
           `, [oId, mobile || 'Guest', item.pid || 'p1', item.title, item.color || 'Standard', certSerial, prodWarrantyCode, materialGrade, seal]).catch(e => console.error('[DB] Cert insert error:', e.message));
         }
 
-        // Update user lifetime spend and VIP tier
         if (mobile) {
           const cleanMob = mobile.replace(/[^0-9]/g, '').slice(-10);
           pool.query(`
@@ -1768,7 +1766,9 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
           `, [finalTotal, cleanMob]).catch(e => console.error('[DB] VIP tier update error:', e.message));
         }
       }
-    }).catch(e => console.error('[DB] Order insert error:', e.message));
+    } catch (e) {
+      console.error('[DB] Order insert error:', e.message);
+    }
   }
   res.json({ success: true, message: `Order ${orderId} placed successfully!`, data: orderRecord });
 });
@@ -4961,12 +4961,12 @@ app.put('/api/admin/products/:id', guardSuperAdminWrite, async (req, res) => {
       id: `${existing.id}v${k}`,
       sku: existing.v[k] ? existing.v[k].sku : `ORV-${(cat || existing.cat).slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}-${k + 1}`,
       color: x.color,
-      hex: x.hex,
+      hex: x.hex || existing.v[k]?.hex || '#1C1B29',
       photo: x.photo || existing.v[k]?.photo || (imgs && imgs[0]) || '',
-      mrp: Math.max(x.mrp || x.price, x.price),
-      d: Math.round((1 - x.price / Math.max(x.mrp || x.price, x.price)) * 100),
-      price: x.price,
-      stock: x.stock
+      mrp: Math.max(Number(x.mrp) || Number(x.price) || 0, Number(x.price) || 0),
+      d: Math.round((1 - (Number(x.price) || 0) / Math.max(Number(x.mrp) || Number(x.price) || 1, Number(x.price) || 1)) * 100),
+      price: Number(x.price) || 0,
+      stock: Math.max(0, Number(x.stock) || 0)
     })) : existing.v
   };
 
@@ -5379,8 +5379,8 @@ app.post('/api/admin/wallets/adjust', guardSuperAdminWrite, async (req, res) => 
 
       await pool.query(`
         INSERT INTO public.wallet_transactions (user_mobile, type, points, amount, description, status)
-        VALUES ($1, $2, $3, $3, $4, 'SUCCESS');
-      `, [cleanMob, isCredit ? 'CREDIT' : 'DEBIT', Math.abs(delta), description || (isCredit ? 'Admin loyalty bonus' : 'Admin adjustment')]);
+        VALUES ($1, $2, $3::int, $4::numeric, $5, 'SUCCESS');
+      `, [cleanMob, isCredit ? 'CREDIT' : 'DEBIT', Math.abs(delta), Math.abs(delta), description || (isCredit ? 'Admin loyalty bonus' : 'Admin adjustment')]);
     } catch (e) {
       console.error('[DB] Admin wallet adjust error:', e.message);
     }
@@ -5526,7 +5526,7 @@ app.delete('/api/admin/users/:mobile', guardSuperAdminWrite, async (req, res) =>
         SELECT order_id, order_number, payment_method, shipping_address_snapshot, created_at 
         FROM public.orders 
         WHERE RIGHT(regexp_replace(COALESCE(user_mobile, ''), '[^0-9]', '', 'g'), 10) = $1
-           OR RIGHT(regexp_replace(COALESCE(shipping_address_snapshot->>'phone', ''), '[^0-9]', '', 'g'), 10) = $1
+           OR RIGHT(regexp_replace(COALESCE(shipping_address_snapshot::jsonb->>'phone', ''), '[^0-9]', '', 'g'), 10) = $1
         ORDER BY created_at DESC;
       `, [last10]);
       dbOrders = oRes.rows;

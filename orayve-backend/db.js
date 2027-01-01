@@ -295,6 +295,10 @@ export async function initDatabase() {
         metadata JSONB DEFAULT '{}'
       );
 
+      ALTER TABLE public.authenticity_certificates ADD COLUMN IF NOT EXISTS user_mobile VARCHAR(32);
+      ALTER TABLE public.authenticity_certificates ADD COLUMN IF NOT EXISTS warranty_code VARCHAR(80);
+      SELECT setval(pg_get_serial_sequence('public.categories', 'category_id'), COALESCE((SELECT MAX(category_id) FROM public.categories), 1));
+
       ALTER TABLE public.users ADD COLUMN IF NOT EXISTS lifetime_spent DECIMAL(12, 2) DEFAULT 0;
       ALTER TABLE public.users ADD COLUMN IF NOT EXISTS vip_tier VARCHAR(20) DEFAULT 'SILVER';
 
