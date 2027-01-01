@@ -1435,6 +1435,11 @@ export default function App() {
     };
   }, [menuOpen]);
   const [authModal, setAuthModal] = useState(null); // 'login' | 'reg' | null
+  useEffect(() => {
+    if (currentUser && (authModal === 'login' || authModal === 'reg')) {
+      setAuthModal(null);
+    }
+  }, [currentUser, authModal]);
   const [authAfterRedirect, setAuthAfterRedirect] = useState(false);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [welcomeCelebrationUser, setWelcomeCelebrationUser] = useState(null);
@@ -2615,7 +2620,9 @@ export default function App() {
         else if (targetModal === 'stylist') setShowAiStylist(true);
         else if (targetModal === 'vip') setShowVipModal(true);
         else if (targetModal === 'passbook') setShowWalletPassbook(true);
-        else if (targetModal === 'auth' || targetModal.startsWith('auth_')) setAuthModal(targetModal.startsWith('auth_') ? targetModal.replace('auth_', '') : 'login');
+        else if (targetModal === 'auth' || targetModal.startsWith('auth_')) {
+          if (!currentUser) setAuthModal(targetModal.startsWith('auth_') ? targetModal.replace('auth_', '') : 'login');
+        }
         else if (targetModal.startsWith('info_')) setInfoTopic(targetModal.replace('info_', ''));
         else if (targetModal === 'share') setShareModalData({ title: 'ORAYVE Luxury Leathercraft', text: 'Explore bespoke artisan luxury at ORAYVE', url: window.location.href });
       }
@@ -16015,7 +16022,7 @@ export default function App() {
       {/* AUTH MODAL (LOGIN WITH PASSWORD, REGISTRATION WITH OTP & PASSWORDS,   */}
       {/* AND 2-STEP FORGOT PASSWORD FLOW)                                     */}
       {/* ==================================================================== */}
-      {authModal && (
+      {authModal && (!currentUser || authModal === 'forgot') && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl w-full max-w-[430px] p-6 sm:p-7 space-y-4 shadow-2xl border border-brass/40 my-auto">
             {/* Modal Header */}
