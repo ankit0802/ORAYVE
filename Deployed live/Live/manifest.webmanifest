@@ -1,0 +1,20 @@
+{
+  "name": "ORAYVE — Kanpur Luxury Leather & Accessories",
+  "short_name": "ORAYVE",
+  "description": "Small Details. Big Presence. Handcrafted Kanpur full-grain leather wallets, bags, shoes, watches, belts & luxury accessories.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#1C1B29",
+  "background_color": "#FAF8F5",
+  "categories": ["shopping", "lifestyle", "fashion"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

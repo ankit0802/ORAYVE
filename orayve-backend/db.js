@@ -199,6 +199,8 @@ export async function initDatabase() {
 
       ALTER TABLE public.order_items ADD COLUMN IF NOT EXISTS product_id VARCHAR(64);
       ALTER TABLE order_schema.order_items ADD COLUMN IF NOT EXISTS product_id VARCHAR(64);
+      ALTER TABLE public.order_items ADD COLUMN IF NOT EXISTS selected_size VARCHAR(40);
+      ALTER TABLE order_schema.order_items ADD COLUMN IF NOT EXISTS selected_size VARCHAR(40);
 
       -- Password, Gender & Age authentication support
       ALTER TABLE public.users ADD COLUMN IF NOT EXISTS password_hash TEXT;
@@ -210,6 +212,23 @@ export async function initDatabase() {
       ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS target_gender VARCHAR(24) DEFAULT 'Unisex';
       ALTER TABLE public.products ADD COLUMN IF NOT EXISTS imgs JSONB DEFAULT '[]'::jsonb;
       ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS imgs JSONB DEFAULT '[]'::jsonb;
+      ALTER TABLE public.products ADD COLUMN IF NOT EXISTS sizes JSONB DEFAULT '[]'::jsonb;
+      ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS sizes JSONB DEFAULT '[]'::jsonb;
+
+      CREATE TABLE IF NOT EXISTS public.order_notifications (
+        id VARCHAR(64) PRIMARY KEY,
+        order_number VARCHAR(64),
+        user_mobile VARCHAR(32) NOT NULL,
+        user_email VARCHAR(255),
+        channel VARCHAR(24) NOT NULL DEFAULT 'IN_APP',
+        event_type VARCHAR(48) NOT NULL,
+        subject VARCHAR(255) NOT NULL,
+        message_body TEXT NOT NULL,
+        delivery_status VARCHAR(32) NOT NULL DEFAULT 'DELIVERED',
+        is_read BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_ord_notif_mob ON public.order_notifications (user_mobile, created_at DESC);
 
       CREATE TABLE IF NOT EXISTS public.user_wallets (
         wallet_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

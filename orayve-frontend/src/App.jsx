@@ -1239,6 +1239,82 @@ export default function App() {
     }
   };
 
+  // Production Size Matrix Helper (Shoes, Sandals, Belts, Rings, Socks, Kids)
+  const getProductSizes = useCallback((prod) => {
+    if (!prod) return [];
+    if (Array.isArray(prod.sizes) && prod.sizes.length > 0) return prod.sizes;
+    const c = String(prod.cat || '').toLowerCase();
+    const t = String(prod.title || '').toLowerCase();
+    if (c === 'shoes' || c === 'sandals') return ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
+    if (c === "men's belts") return ['28"', '30"', '32"', '34"', '36"', '38"', '40"'];
+    if (c === 'ladies belts') return ['S (26–28")', 'M (29–32")', 'L (33–36")', 'XL (37–40")'];
+    if (c === 'rings') return ['US 6', 'US 7', 'US 8', 'US 9', 'US 10', 'US 11'];
+    if (c === 'socks') return ['Free Size (UK 6–10)', 'UK 6–8', 'UK 9–11'];
+    if (c === 'kids collection') {
+      if (t.includes('sneaker') || t.includes('shoe') || t.includes('sandal')) return ['UK 1C', 'UK 2C', 'UK 3C', 'UK 4C', 'UK 5C'];
+      if (t.includes('sock')) return ['2–4 Yrs', '5–7 Yrs', '8–10 Yrs'];
+      return ['Standard Junior'];
+    }
+    return [];
+  }, []);
+
+  const [selectedSize, setSelectedSize] = useState('');
+  const [showSizeGuide, setShowSizeGuide] = useState(false);
+  const [crossSellItems, setCrossSellItems] = useState([]);
+  const [cartCrossSellItems, setCartCrossSellItems] = useState([]);
+  const [pwaInstallPrompt, setPwaInstallPrompt] = useState(null);
+  const [userOrderNotifs, setUserOrderNotifs] = useState([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [showNotifDrawer, setShowNotifDrawer] = useState(false);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setPwaInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (pwaInstallPrompt) {
+      pwaInstallPrompt.prompt();
+      const choice = await pwaInstallPrompt.userChoice.catch(() => null);
+      if (choice?.outcome === 'accepted') {
+        showToast('ORAYVE App installed to your device');
+      }
+      setPwaInstallPrompt(null);
+    } else {
+      showToast('Tap your browser Share / Menu → "Add to Home Screen" to install ORAYVE App');
+    }
+  };
+
+  const fetchUserOrderNotifs = useCallback(async () => {
+    if (!currentUser) {
+      setUserOrderNotifs([]);
+      setUnreadNotifCount(0);
+      return;
+    }
+    try {
+      const res = await fetch('/api/notifications');
+      const data = await res.json();
+      if (data.success) {
+        setUserOrderNotifs(Array.isArray(data.data) ? data.data : []);
+        setUnreadNotifCount(Number(data.unreadCount) || 0);
+      }
+    } catch {}
+  }, [currentUser]);
+
+  useEffect(() => {
+    fetchUserOrderNotifs();
+  }, [fetchUserOrderNotifs]);
+
+  const markAllNotifsRead = async () => {
+    setUnreadNotifCount(0);
+    setUserOrderNotifs(prev => prev.map(n => ({ ...n, is_read: true })));
+    try { await fetch('/api/notifications/read-all', { method: 'PATCH' }); } catch {}
+  };
+
   // Phase 2: Digital Certificate of Authenticity & Warranty Vault
   const [certModalOrder, setCertModalOrder] = useState(null);
   const [orderCertificates, setOrderCertificates] = useState([]);
@@ -3456,7 +3532,7 @@ export default function App() {
       const p = products.find(x => x.id === c.pid);
       if (!p) return null;
       const v = p.v.find(x => x.id === c.vid) || p.v[0];
-      return { p, v, q: c.q };
+      return { p, v, q: c.q, size: c.size || '' };
     }).filter(Boolean);
 
     const sub = items.reduce((s, i) => s + i.v.price * i.q, 0);
@@ -4886,30 +4962,35 @@ export default function App() {
   }, [coupons, view]);
 
   // Actions
-  const addToCart = (pid, vid = null) => {
+  const addToCart = (pid, vid = null, sizeOverride = null) => {
     const prod = products.find(p => p.id === pid);
     if (!prod) return;
     const variant = vid ? prod.v.find(v => v.id === vid) : getActiveVariant(prod);
     if (variant.stock < 1) return showToast('Out of stock', true);
 
-    const exist = cart.find(c => c.pid === pid && c.vid === variant.id);
+    const sizes = getProductSizes(prod);
+    const chosenSize = sizeOverride !== null
+      ? sizeOverride
+      : (detailProduct?.id === pid && selectedSize ? selectedSize : (sizes[0] || ''));
+
+    const exist = cart.find(c => c.pid === pid && c.vid === variant.id && (c.size || '') === chosenSize);
     if (exist) {
       if (exist.q >= variant.stock) return showToast('Max stock reached', true);
-      setCart(cart.map(c => c.pid === pid && c.vid === variant.id ? { ...c, q: c.q + 1 } : c));
+      setCart(cart.map(c => (c.pid === pid && c.vid === variant.id && (c.size || '') === chosenSize) ? { ...c, q: c.q + 1 } : c));
     } else {
-      setCart([...cart, { pid, vid: variant.id, q: 1 }]);
+      setCart([...cart, { pid, vid: variant.id, size: chosenSize, q: 1 }]);
     }
-    showToast('Added to your Orayve bag');
+    showToast(chosenSize ? `Added (${chosenSize}) to your Orayve bag` : 'Added to your Orayve bag');
   };
 
-  const updateCartQty = (pid, vid, delta) => {
+  const updateCartQty = (pid, vid, delta, sizeKey = '') => {
     const prod = products.find(p => p.id === pid);
     const variant = prod?.v.find(v => v.id === vid);
     const maxStock = variant?.stock || 99;
 
     setCart(prev => {
       return prev.map(item => {
-        if (item.pid === pid && item.vid === vid) {
+        if (item.pid === pid && item.vid === vid && (!sizeKey || (item.size || '') === sizeKey)) {
           const nextQ = delta === -99 ? 0 : item.q + delta;
           if (nextQ > maxStock) {
             showToast('Maximum available quantity reached', true);
@@ -5141,6 +5222,7 @@ export default function App() {
         title: i.p.title,
         cat: i.p.cat,
         color: i.v.color,
+        size: i.size || '',
         sku: i.v.sku,
         hsn: i.p.hsn,
         price: i.v.price,
@@ -5237,6 +5319,13 @@ export default function App() {
     setDetailTab('spec');
     setShowAllReviews(false);
     setPincodeResult(null);
+    const sizes = getProductSizes(p);
+    setSelectedSize(sizes[0] || '');
+    const activeV = getActiveVariant(p);
+    fetch(`/api/catalog/cross-sell?pids=${encodeURIComponent(p.id)}&colors=${encodeURIComponent(activeV?.color || '')}&cat=${encodeURIComponent(p.cat)}&limit=4`)
+      .then(r => r.json())
+      .then(d => { if (d.success && Array.isArray(d.data)) setCrossSellItems(d.data); })
+      .catch(() => setCrossSellItems([]));
     const sourceView = fromView || view;
     setNavReturnView(sourceView);
     setNavHistory(prev => [...prev, { view: sourceView, scroll: window.scrollY }]);
@@ -5287,21 +5376,32 @@ export default function App() {
   };
 
   // Stepper Component
-  const renderStepper = (pid, vid, q) => (
+  const renderStepper = (pid, vid, q, sizeKey = '') => (
     <div className="inline-flex items-center border border-ink/30 rounded-lg bg-white overflow-hidden text-xs font-bold">
       <button
-        onClick={() => updateCartQty(pid, vid, -1)}
+        onClick={() => updateCartQty(pid, vid, -1, sizeKey)}
         className="w-8 py-1.5 hover:bg-bone text-sm text-ink transition"
         aria-label="Decrease"
       >−</button>
       <span className="w-6 text-center text-ink">{q}</span>
       <button
-        onClick={() => updateCartQty(pid, vid, 1)}
+        onClick={() => updateCartQty(pid, vid, 1, sizeKey)}
         className="w-8 py-1.5 hover:bg-bone text-sm text-ink transition"
         aria-label="Increase"
       >+</button>
     </div>
   );
+
+  useEffect(() => {
+    if (view !== 'cart') return;
+    const pids = cartSummary.items.map(i => i.p.id).join(',');
+    const colors = cartSummary.items.map(i => i.v.color).join(',');
+    const cats = cartSummary.items.map(i => i.p.cat).join(',');
+    fetch(`/api/catalog/cross-sell?pids=${encodeURIComponent(pids)}&colors=${encodeURIComponent(colors)}&cat=${encodeURIComponent(cats)}&limit=4`)
+      .then(r => r.json())
+      .then(d => { if (d.success && Array.isArray(d.data)) setCartCrossSellItems(d.data); })
+      .catch(() => setCartCrossSellItems([]));
+  }, [view, cartSummary.items]);
 
   // Stock status text
   const stockText = (v) => {
@@ -6226,6 +6326,41 @@ export default function App() {
                         </span>
                         <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-bold border border-amber-300">
                           History
+                        </span>
+                      </button>
+                      {currentUser && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setShowNotifDrawer(true);
+                            fetchUserOrderNotifs();
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center justify-between cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Bell className="w-3.5 h-3.5 text-brass" />
+                            <span>Order Alerts</span>
+                          </span>
+                          {unreadNotifCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold">
+                              {unreadNotifCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          handleInstallPwa();
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-bone/70 text-xs font-semibold text-ink flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Smartphone className="w-3.5 h-3.5 text-brass" />
+                          <span>Install ORAYVE App</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-bone text-ink/70 text-[9px] font-bold border border-brass/30">
+                          PWA
                         </span>
                       </button>
                       <button
@@ -8532,6 +8667,45 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Production Size Selector & Interactive Size Guide */}
+                {(() => {
+                  const availSizes = getProductSizes(p);
+                  if (!availSizes.length) return null;
+                  const activeSz = availSizes.includes(selectedSize) ? selectedSize : availSizes[0];
+                  return (
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-ink">
+                          Select Size: <span className="text-amber-900 font-extrabold">{activeSz}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowSizeGuide(true)}
+                          className="text-[11px] font-bold text-amber-900 hover:text-brass underline underline-offset-2 cursor-pointer"
+                        >
+                          Size &amp; Fit Guide
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {availSizes.map(sz => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => setSelectedSize(sz)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                              activeSz === sz
+                                ? 'bg-ink text-bone border-ink shadow-xs'
+                                : 'bg-white text-ink border-ink/20 hover:border-brass'
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Purchase Actions */}
                 <div className="flex items-center gap-2 pt-1">
                   <button
@@ -8564,7 +8738,7 @@ export default function App() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => addToCart(p.id, v.id)}
+                      onClick={() => addToCart(p.id, v.id, selectedSize || getProductSizes(p)[0] || '')}
                       className="flex-1 py-2.5 rounded-xl border-2 border-ink text-ink font-bold text-xs hover:bg-ink hover:text-bone transition cursor-pointer"
                     >
                       Add to Bag
@@ -8575,8 +8749,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!cart.some(c => c.vid === v.id)) {
-                          setCart([...cart, { pid: p.id, vid: v.id, q: 1 }]);
+                        const sz = selectedSize || getProductSizes(p)[0] || '';
+                        if (!cart.some(c => c.vid === v.id && (c.size || '') === sz)) {
+                          setCart([...cart, { pid: p.id, vid: v.id, size: sz, q: 1 }]);
                         }
                         proceedToCheckout();
                       }}
@@ -8754,6 +8929,54 @@ export default function App() {
               const isEligibleBuyer = isUserVerifiedBuyer(p);
 
               return (
+                <>
+                  {crossSellItems.length > 0 && (
+                    <section className="mt-6 bg-white rounded-2xl border border-brass/25 p-4 sm:p-6 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brass">Curated Pairings</span>
+                          <h2 className="serif text-lg sm:text-xl font-bold text-ink">Complete the Look · Pairs Well With</h2>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        {crossSellItems.map(cp => {
+                          const cv = cp.recommendedVariant || cp.v?.[0] || {};
+                          return (
+                            <div key={cp.id} className="bg-[#FAF8F5] rounded-xl border border-ink/10 overflow-hidden flex flex-col justify-between">
+                              <div onClick={() => openProduct(cp.id)} className="cursor-pointer group">
+                                <div className="relative aspect-square bg-bone overflow-hidden">
+                                  <img
+                                    src={imgUrl(cv)}
+                                    alt={cp.title}
+                                    onError={e => { e.currentTarget.src = FB; }}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                  />
+                                  <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-ink/85 text-gold text-[9px] font-bold">
+                                    {cp.pairingTag || cp.cat}
+                                  </span>
+                                </div>
+                                <div className="p-2.5 space-y-0.5">
+                                  <p className="text-xs font-bold text-ink truncate">{cp.title}</p>
+                                  <p className="text-[10px] text-ink/60 truncate">{cv.color}</p>
+                                  <p className="text-xs font-extrabold text-ink pt-0.5">{inr(cv.price || cp.p)}</p>
+                                </div>
+                              </div>
+                              <div className="px-2.5 pb-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => addToCart(cp.id, cv.id)}
+                                  className="w-full py-1.5 rounded-lg bg-ink text-bone hover:bg-brass hover:text-ink text-[11px] font-bold transition cursor-pointer"
+                                >
+                                  + Add to Bag
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
                 <section className="mt-6 bg-white rounded-2xl border border-ink/10 p-5 sm:p-6 shadow-sm space-y-6">
                   {/* Section Header */}
                   <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-ink/10">
@@ -8986,6 +9209,7 @@ export default function App() {
                     </div>
                   )}
                 </section>
+                </>
               );
             })()}
 
@@ -9063,12 +9287,38 @@ export default function App() {
           )}
 
           {cartSummary.items.length > 0 ? (
+            <>
+              {/* Express Insured & 2x Aura Points Progress Bar */}
+              {(() => {
+                const milestone = 2499;
+                const progress = Math.min(100, Math.round((cartSummary.sub / milestone) * 100));
+                const remaining = Math.max(0, milestone - cartSummary.sub);
+                return (
+                  <div className="mb-4 rounded-2xl bg-white border border-brass/30 p-3.5 shadow-2xs space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-ink">
+                        {remaining > 0
+                          ? <>Add <span className="text-amber-900 font-extrabold">{inr(remaining)}</span> more for Complimentary Express + 2x Aura Points</>
+                          : <span className="text-emerald-700 font-extrabold">✓ Unlocked: Complimentary Insured Express + 2x Aura Points!</span>}
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-brass">{progress}%</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-bone overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-brass to-gold transition-all duration-500"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start w-full min-w-0 max-w-full">
               
               {/* Items List */}
               <div className="lg:col-span-2 space-y-3 w-full min-w-0 max-w-full">
-                {cartSummary.items.map(({ p, v, q }) => (
-                  <div key={v.id} className="bg-white p-3 sm:p-4 rounded-xl border border-ink/10 flex gap-3 shadow-sm w-full min-w-0 max-w-full overflow-hidden">
+                {cartSummary.items.map(({ p, v, q, size }) => (
+                  <div key={`${v.id}-${size || 'std'}`} className="bg-white p-3 sm:p-4 rounded-xl border border-ink/10 flex gap-3 shadow-sm w-full min-w-0 max-w-full overflow-hidden">
                     {/* Clickable Product Thumbnail */}
                     <div 
                       onClick={() => openProduct(p.id, 'cart')}
@@ -9093,8 +9343,15 @@ export default function App() {
                         >
                           {p.title}
                         </p>
-                        <p className="text-xs text-ink/60 truncate mt-0.5">
-                          <span>{v.color}</span> · <b className="text-ink">{inr(v.price)}</b>{' '}
+                        <p className="text-xs text-ink/60 truncate mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span>{v.color}</span>
+                          {size && (
+                            <span className="px-1.5 py-0.5 rounded bg-bone border border-brass/30 text-[10px] font-bold text-ink">
+                              Size: {size}
+                            </span>
+                          )}
+                          <span>·</span>
+                          <b className="text-ink">{inr(v.price)}</b>{' '}
                           <span className="line-through text-ink/40">{inr(v.mrp)}</span>{' '}
                           <span className="text-emerald-700 font-semibold">{v.d}% off</span>
                         </p>
@@ -9103,11 +9360,11 @@ export default function App() {
                       {/* Stepper, Total & Remove Button (Responsive Row) */}
                       <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-ink/5 w-full min-w-0">
                         <div className="flex items-center gap-2.5 shrink-0">
-                          {renderStepper(p.id, v.id, q)}
+                          {renderStepper(p.id, v.id, q, size)}
                           <span className="text-xs sm:text-sm font-bold text-ink whitespace-nowrap">{inr(v.price * q)}</span>
                         </div>
                         <button
-                          onClick={() => updateCartQty(p.id, v.id, -99)}
+                          onClick={() => updateCartQty(p.id, v.id, -99, size)}
                           className="text-rose-600 text-xs font-semibold hover:underline cursor-pointer py-0.5 px-1.5 rounded hover:bg-rose-50 transition"
                         >
                           Remove
@@ -9188,6 +9445,52 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            {cartCrossSellItems.length > 0 && (
+              <section className="mt-6 bg-white rounded-2xl border border-brass/25 p-4 sm:p-5 shadow-xs space-y-3.5">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brass">Atelier Pairings</span>
+                  <h2 className="serif text-lg font-bold text-ink">Complete Your Ensemble</h2>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {cartCrossSellItems.map(cp => {
+                    const cv = cp.recommendedVariant || cp.v?.[0] || {};
+                    return (
+                      <div key={cp.id} className="bg-[#FAF8F5] rounded-xl border border-ink/10 overflow-hidden flex flex-col justify-between">
+                        <div onClick={() => openProduct(cp.id, 'cart')} className="cursor-pointer group">
+                          <div className="relative aspect-square bg-bone overflow-hidden">
+                            <img
+                              src={imgUrl(cv)}
+                              alt={cp.title}
+                              onError={e => { e.currentTarget.src = FB; }}
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            />
+                            <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-ink/85 text-gold text-[9px] font-bold">
+                              {cp.pairingTag || cp.cat}
+                            </span>
+                          </div>
+                          <div className="p-2.5 space-y-0.5">
+                            <p className="text-xs font-bold text-ink truncate">{cp.title}</p>
+                            <p className="text-[10px] text-ink/60 truncate">{cv.color}</p>
+                            <p className="text-xs font-extrabold text-ink pt-0.5">{inr(cv.price || cp.p)}</p>
+                          </div>
+                        </div>
+                        <div className="px-2.5 pb-2.5">
+                          <button
+                            type="button"
+                            onClick={() => addToCart(cp.id, cv.id)}
+                            className="w-full py-1.5 rounded-lg bg-ink text-bone hover:bg-brass hover:text-ink text-[11px] font-bold transition cursor-pointer"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            </>
           ) : (
             <div className="py-16 text-center">
               <div className="w-14 h-14 mx-auto rounded-full bg-ink/5 border border-ink/10 flex items-center justify-center text-brass">
@@ -18647,6 +18950,143 @@ export default function App() {
                 Copy Link
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* INTERACTIVE SIZE & FIT GUIDE MODAL                                   */}
+      {/* ==================================================================== */}
+      {showSizeGuide && detailProduct && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150"
+          onClick={e => { if (e.target === e.currentTarget) setShowSizeGuide(false); }}
+        >
+          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl border-2 border-brass/40 space-y-4">
+            <div className="flex items-center justify-between border-b border-ink/10 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-brass">ORAYVE Fit Standard</span>
+                <h3 className="serif text-xl font-bold text-ink">{detailProduct.cat} Size &amp; Fit Guide</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSizeGuide(false)}
+                className="w-8 h-8 rounded-full border border-ink/20 bg-white flex items-center justify-center text-ink cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const c = String(detailProduct.cat || '').toLowerCase();
+              if (c === 'shoes' || c === 'sandals') {
+                return (
+                  <table className="w-full text-xs text-left border-collapse bg-white rounded-xl overflow-hidden border border-ink/10">
+                    <thead className="bg-bone text-ink font-bold">
+                      <tr><th className="p-2.5">UK / India</th><th className="p-2.5">EU</th><th className="p-2.5">Foot Length (cm)</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink/10">
+                      {[['UK 6','40','25.1 cm'],['UK 7','41','25.9 cm'],['UK 8','42','26.7 cm'],['UK 9','43','27.6 cm'],['UK 10','44','28.4 cm'],['UK 11','45','29.2 cm']].map(r => (
+                        <tr key={r[0]}><td className="p-2.5 font-bold">{r[0]}</td><td className="p-2.5">{r[1]}</td><td className="p-2.5">{r[2]}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              }
+              if (c.includes('belt')) {
+                return (
+                  <table className="w-full text-xs text-left border-collapse bg-white rounded-xl overflow-hidden border border-ink/10">
+                    <thead className="bg-bone text-ink font-bold">
+                      <tr><th className="p-2.5">Size</th><th className="p-2.5">Trouser Waist</th><th className="p-2.5">Strap Length</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink/10">
+                      {[['28" / S','26–28 in','95 cm'],['30–32" / M','29–32 in','105 cm'],['34–36" / L','33–36 in','115 cm'],['38–40" / XL','37–40 in','125 cm']].map(r => (
+                        <tr key={r[0]}><td className="p-2.5 font-bold">{r[0]}</td><td className="p-2.5">{r[1]}</td><td className="p-2.5">{r[2]}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              }
+              if (c === 'rings') {
+                return (
+                  <table className="w-full text-xs text-left border-collapse bg-white rounded-xl overflow-hidden border border-ink/10">
+                    <thead className="bg-bone text-ink font-bold">
+                      <tr><th className="p-2.5">US Size</th><th className="p-2.5">Inner Diameter</th><th className="p-2.5">Circumference</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink/10">
+                      {[['US 6','16.5 mm','51.9 mm'],['US 7','17.3 mm','54.4 mm'],['US 8','18.1 mm','57.0 mm'],['US 9','19.0 mm','59.5 mm'],['US 10','19.8 mm','62.1 mm'],['US 11','20.6 mm','64.6 mm']].map(r => (
+                        <tr key={r[0]}><td className="p-2.5 font-bold">{r[0]}</td><td className="p-2.5">{r[1]}</td><td className="p-2.5">{r[2]}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              }
+              return (
+                <p className="text-xs text-ink/80 bg-white p-4 rounded-xl border border-ink/10 leading-relaxed">
+                  Select your preferred size above. All ORAYVE sized pieces include a complimentary 7-day doorstep size exchange.
+                </p>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* USER ORDER & DISPATCH NOTIFICATION CENTER DRAWER                     */}
+      {/* ==================================================================== */}
+      {showNotifDrawer && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150"
+          onClick={e => { if (e.target === e.currentTarget) setShowNotifDrawer(false); }}
+        >
+          <div className="bg-[#FAF8F5] text-ink rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border-2 border-brass/40 space-y-4">
+            <div className="flex items-center justify-between border-b border-ink/10 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-brass">Order Alerts</span>
+                <h3 className="serif text-xl font-bold text-ink">Dispatch &amp; Status Updates</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                {unreadNotifCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllNotifsRead}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-brass/35 text-[11px] font-bold text-ink hover:bg-bone cursor-pointer"
+                  >
+                    Mark all read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowNotifDrawer(false)}
+                  className="w-8 h-8 rounded-full border border-ink/20 bg-white flex items-center justify-center text-ink cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {userOrderNotifs.length === 0 ? (
+              <p className="py-10 text-center text-xs text-ink/60">
+                No order notifications yet. Updates appear automatically when you place or track an order.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {userOrderNotifs.map(n => (
+                  <div
+                    key={n.id}
+                    className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+                      n.is_read ? 'bg-white border-ink/10' : 'bg-amber-50/70 border-brass/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <b className="text-ink">{n.subject}</b>
+                      <span className="text-[10px] font-mono text-ink/50 shrink-0">{n.channel || 'IN_APP'}</span>
+                    </div>
+                    <p className="text-ink/75 leading-relaxed">{n.message_body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

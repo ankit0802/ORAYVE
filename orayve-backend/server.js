@@ -278,6 +278,28 @@ function inferTargetGender(cat = '', title = '', idx = 0) {
   return 'Unisex';
 }
 
+function getSizesForProduct(cat = '', title = '', customSizes = null) {
+  if (Array.isArray(customSizes) && customSizes.length > 0) {
+    return customSizes.map(s => String(s || '').trim()).filter(Boolean).slice(0, 12);
+  }
+  const c = String(cat || '').toLowerCase();
+  const t = String(title || '').toLowerCase();
+  if (c === 'shoes') return ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
+  if (c === 'sandals') return ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
+  if (c === "men's belts") return ['28"', '30"', '32"', '34"', '36"', '38"', '40"'];
+  if (c === 'ladies belts') return ['S (26–28")', 'M (29–32")', 'L (33–36")', 'XL (37–40")'];
+  if (c === 'rings') return ['US 6', 'US 7', 'US 8', 'US 9', 'US 10', 'US 11'];
+  if (c === 'socks') return ['Free Size (UK 6–10)', 'UK 6–8', 'UK 9–11'];
+  if (c === 'kids collection') {
+    if (t.includes('sneaker') || t.includes('shoe') || t.includes('sandal')) {
+      return ['UK 1C', 'UK 2C', 'UK 3C', 'UK 4C', 'UK 5C'];
+    }
+    if (t.includes('sock')) return ['2–4 Yrs', '5–7 Yrs', '8–10 Yrs'];
+    return ['Standard Junior'];
+  }
+  return [];
+}
+
 CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
   const photos = ph.split(' ');
 
@@ -302,6 +324,7 @@ CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
       sold: i % 5 ? 35 + (prodCount * 13) % 140 : 12 + i % 8,
       coupon: true,
       imgs: [],
+      sizes: getSizesForProduct(cat, prodTitle),
       v: SW[sw].map(([c, h], k) => ({
         id: id + 'v' + k,
         sku: `ORV-${sk}-${String(i + 1).padStart(2, '0')}-${k + 1}`,
@@ -333,6 +356,37 @@ let ADDRESSES = [
 
 let ORDERS = [];
 let ADMIN_NOTIFICATIONS = [];
+let ORDER_NOTIFICATIONS = [];
+
+async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody }) {
+  const cleanMob = String(userMobile || '').replace(/[^0-9]/g, '').slice(-10);
+  if (!cleanMob) return null;
+  const id = `onotif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const rec = {
+    id,
+    order_number: orderNumber || '',
+    user_mobile: cleanMob,
+    user_email: userEmail || '',
+    channel: process.env.FAST2SMS_API_KEY ? 'IN_APP+SMS' : 'IN_APP',
+    event_type: eventType || 'ORDER_UPDATE',
+    subject: subject || 'ORAYVE Order Update',
+    message_body: messageBody || '',
+    delivery_status: 'DELIVERED',
+    is_read: false,
+    created_at: new Date().toISOString()
+  };
+  ORDER_NOTIFICATIONS.unshift(rec);
+  if (ORDER_NOTIFICATIONS.length > 500) ORDER_NOTIFICATIONS.length = 500;
+
+  if (pool) {
+    pool.query(`
+      INSERT INTO public.order_notifications (id, order_number, user_mobile, user_email, channel, event_type, subject, message_body, delivery_status, is_read)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE);
+    `, [rec.id, rec.order_number, rec.user_mobile, rec.user_email, rec.channel, rec.event_type, rec.subject, rec.message_body, rec.delivery_status])
+      .catch(e => console.error('[DB] Order notification insert error:', e.message));
+  }
+  return rec;
+}
 
 // ============================================================================
 // 1. PUBLIC STOREFRONT & CATALOG APIS
@@ -529,6 +583,64 @@ app.get('/api/catalog/products/:id', (req, res) => {
   if (!prod) return res.status(404).json({ success: false, message: 'Product not found' });
   prod.views = (prod.views || 0) + 1;
   res.json({ success: true, data: prod });
+});
+
+// GET /api/catalog/cross-sell (Complete the Look / Smart Bag Pairings)
+app.get('/api/catalog/cross-sell', (req, res) => {
+  const excludePids = new Set(String(req.query.pids || '').split(',').map(s => s.trim()).filter(Boolean));
+  const targetColors = String(req.query.colors || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const sourceCats = String(req.query.cat || '').split(',').map(s => s.trim()).filter(Boolean);
+  const limit = Math.min(8, Math.max(2, parseInt(req.query.limit, 10) || 4));
+
+  const pairingMap = {
+    'Wallets': ["Men's Belts", 'Gents Wrist Watches', 'Shoes', 'Ties'],
+    "Men's Belts": ['Wallets', 'Shoes', 'Gents Wrist Watches', 'Socks'],
+    'Shoes': ['Socks', "Men's Belts", 'Wallets', 'Bags & Backpacks'],
+    'Bags & Backpacks': ['Wallets', "Men's Belts", 'Gents Wrist Watches', 'Shoes'],
+    'Gents Wrist Watches': ['Wallets', "Men's Belts", 'Rings', 'Ties'],
+    'Handbags': ['Ladies Belts', 'Ladies Wrist Watches', 'Sandals', 'Chains & Necklaces'],
+    'Ladies Belts': ['Handbags', 'Sandals', 'Ladies Wrist Watches', 'Rings'],
+    'Ladies Wrist Watches': ['Chains & Necklaces', 'Rings', 'Handbags', 'Ladies Belts'],
+    'Sandals': ['Handbags', 'Ladies Belts', 'Chains & Necklaces', 'Socks'],
+    'Chains & Necklaces': ['Rings', 'Ladies Wrist Watches', 'Handbags', 'Gents Wrist Watches'],
+    'Rings': ['Chains & Necklaces', 'Gents Wrist Watches', 'Ladies Wrist Watches', 'Wallets'],
+    'Ties': ['Gents Wrist Watches', "Men's Belts", 'Wallets', 'Socks'],
+    'Socks': ['Shoes', 'Sandals', "Men's Belts", 'Wallets'],
+    'Kids Collection': ['Bags & Backpacks', 'Socks', 'Sandals', 'Shoes']
+  };
+
+  const preferredCats = new Set();
+  sourceCats.forEach(c => (pairingMap[c] || []).forEach(pc => preferredCats.add(pc)));
+  if (preferredCats.size === 0) {
+    ["Men's Belts", 'Wallets', 'Gents Wrist Watches', 'Handbags', 'Shoes'].forEach(c => preferredCats.add(c));
+  }
+
+  const scored = PRODUCTS
+    .filter(p => !excludePids.has(p.id) && !sourceCats.includes(p.cat))
+    .map(p => {
+      let score = preferredCats.has(p.cat) ? 30 : 5;
+      const v0 = (p.v || [])[0] || {};
+      const matchVar = (p.v || []).find(v => targetColors.some(tc => String(v.color || '').toLowerCase().includes(tc)));
+      if (matchVar) score += 20;
+      score += (p.rate || 4.5);
+      return { prod: p, bestVar: matchVar || v0, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const picked = [];
+  const usedCats = new Set();
+  for (const entry of scored) {
+    if (picked.length >= limit) break;
+    if (usedCats.has(entry.prod.cat)) continue;
+    usedCats.add(entry.prod.cat);
+    picked.push({
+      ...entry.prod,
+      recommendedVariant: entry.bestVar,
+      pairingTag: targetColors.length && entry.bestVar?.color ? `Matches ${entry.bestVar.color}` : 'Complete the Look'
+    });
+  }
+
+  res.json({ success: true, data: picked });
 });
 
 // GET /api/coupons (Active coupons for Ticker & Offer Bar)
@@ -1525,10 +1637,15 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     subtotal += variant.price * qty;
     if (prod.coupon) eligibleSub += variant.price * qty;
 
+    const availableSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
+    const requestedSize = item.size ? String(item.size).trim().slice(0, 40) : '';
+    const resolvedSize = requestedSize || (availableSizes.length ? availableSizes[0] : '');
+
     processedItems.push({
       title: prod.title,
       cat: prod.cat,
       color: variant.color,
+      size: resolvedSize,
       sku: variant.sku,
       hsn: prod.hsn,
       price: variant.price,
@@ -1728,9 +1845,9 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
         for (let idx = 0; idx < processedItems.length; idx++) {
           const item = processedItems[idx];
           await pool.query(`
-            INSERT INTO public.order_items (order_id, product_id, product_title, category_name, color_name, sku, hsn_code, unit_price, quantity)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
-          `, [oId, item.pid || 'p1', item.title, item.cat, item.color, item.sku, item.hsn, item.price, item.qty]).catch(e => console.error('[DB] Item insert error:', e.message));
+            INSERT INTO public.order_items (order_id, product_id, product_title, category_name, color_name, selected_size, sku, hsn_code, unit_price, quantity)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+          `, [oId, item.pid || 'p1', item.title, item.cat, item.color, item.size || '', item.sku, item.hsn, item.price, item.qty]).catch(e => console.error('[DB] Item insert error:', e.message));
 
           const certSerial = `ORV-${year}-${randNum}-${idx + 1}`;
           const materialGrade = item.title.includes('Leather') || item.cat === 'Wallets' || item.cat === "Men's Belts"
@@ -1770,6 +1887,14 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
       console.error('[DB] Order insert error:', e.message);
     }
   }
+  dispatchOrderNotification({
+    orderNumber: orderId,
+    userMobile: mobile,
+    userEmail: req.user?.email || '',
+    eventType: 'ORDER_CONFIRMED',
+    subject: `Order Confirmed · ${orderId}`,
+    messageBody: `Your ORAYVE order ${orderId} for ₹${finalTotal} (${processedItems.length} item${processedItems.length > 1 ? 's' : ''}) is confirmed. Tracking AWB: ${trackingAwb}.`
+  });
   res.json({ success: true, message: `Order ${orderId} placed successfully!`, data: orderRecord });
 });
 
@@ -1814,6 +1939,7 @@ app.get('/api/orders', requireAuth, async (req, res) => {
                 'title', oi.product_title,
                 'cat', oi.category_name,
                 'color', oi.color_name,
+                'size', COALESCE(oi.selected_size, ''),
                 'sku', oi.sku,
                 'hsn', oi.hsn_code,
                 'price', oi.unit_price,
@@ -4873,12 +4999,34 @@ app.put('/api/admin/orders/:id/status', guardSuperAdminWrite, async (req, res) =
     }
   }
 
+  if (order) {
+    const statusLabelMap = {
+      0: 'Order Placed',
+      1: 'In Transit',
+      2: 'Out for Delivery',
+      3: 'Delivered',
+      4: 'Cancellation Requested',
+      5: 'Cancelled & Refunded',
+      6: 'Return Requested',
+      7: 'Return Pickup Scheduled',
+      8: 'Returned & Refunded'
+    };
+    const label = statusLabelMap[nextStatus] || `Status Updated (${nextStatus})`;
+    dispatchOrderNotification({
+      orderNumber: req.params.id,
+      userMobile: order.mobile || order.addr?.phone || order.addr?.mobile,
+      eventType: `STATUS_${nextStatus}`,
+      subject: `Order ${req.params.id} · ${label}`,
+      messageBody: `Update for your ORAYVE order ${req.params.id}: status is now "${label}".${order.trackingAwb ? ` Tracking AWB: ${order.trackingAwb}.` : ''}`
+    });
+  }
+
   res.json({ success: true, message: 'Order status updated', data: { id: req.params.id, status: nextStatus, cancelInfo, returnInfo } });
 });
 
 // POST /api/admin/products
 app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
-  const { title, cat, targetGender, design, coupon, imgs, variants } = req.body;
+  const { title, cat, targetGender, design, coupon, imgs, variants, sizes } = req.body;
   if (!title || !cat || !variants || !variants.length) {
     return res.status(400).json({ success: false, message: 'Title, category, and variants required' });
   }
@@ -4889,6 +5037,7 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
   const catCode = cat.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'ORV';
   const warrantyCode = generateUniqueWarrantyCode(catCode);
   const resolvedGender = ['Men', 'Women', 'Kids', 'Unisex'].includes(targetGender) ? targetGender : inferTargetGender(cat, title, 0);
+  const resolvedSizes = getSizesForProduct(cat, title, sizes);
 
   const newProd = {
     id: pid,
@@ -4904,6 +5053,7 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
     sold: 0,
     coupon: Boolean(coupon),
     imgs: imgs || [],
+    sizes: resolvedSizes,
     v: variants.map((x, k) => ({
       id: `${pid}v${k}`,
       sku: `ORV-${cat.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}-${k + 1}`,
@@ -4948,7 +5098,7 @@ app.put('/api/admin/products/:id', guardSuperAdminWrite, async (req, res) => {
   if (index === -1) return res.status(404).json({ success: false, message: 'Product not found' });
   
   const existing = PRODUCTS[index];
-  const { title, cat, design, coupon, imgs, variants } = req.body;
+  const { title, cat, design, coupon, imgs, variants, sizes } = req.body;
 
   PRODUCTS[index] = {
     ...existing,
@@ -4957,6 +5107,7 @@ app.put('/api/admin/products/:id', guardSuperAdminWrite, async (req, res) => {
     design: design ? design.trim() : existing.design,
     coupon: coupon !== undefined ? Boolean(coupon) : existing.coupon,
     imgs: imgs || existing.imgs,
+    sizes: sizes !== undefined ? getSizesForProduct(cat || existing.cat, title || existing.title, sizes) : (existing.sizes || getSizesForProduct(existing.cat, existing.title)),
     v: variants ? variants.map((x, k) => ({
       id: `${existing.id}v${k}`,
       sku: existing.v[k] ? existing.v[k].sku : `ORV-${(cat || existing.cat).slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}-${k + 1}`,
@@ -6265,6 +6416,49 @@ async function loadInventoryFromDatabase() {
     console.error('[DB] Failed synchronizing inventory from Neon:', e.message);
   }
 }
+
+// User Notification Center: GET /api/notifications & PATCH /api/notifications/read-all
+app.get('/api/notifications', requireAuth, async (req, res) => {
+  const cleanMob = String(req.user.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  if (!cleanMob) return res.json({ success: true, unreadCount: 0, data: [] });
+
+  let list = ORDER_NOTIFICATIONS.filter(n => n.user_mobile === cleanMob);
+  if (pool) {
+    try {
+      const q = await pool.query(
+        'SELECT * FROM public.order_notifications WHERE user_mobile = $1 ORDER BY created_at DESC LIMIT 40;',
+        [cleanMob]
+      );
+      if (q.rows.length > 0) list = q.rows;
+    } catch (e) {
+      console.error('[DB] Fetch user notifications error:', e.message);
+    }
+  }
+  const unreadCount = list.filter(n => !n.is_read).length;
+  res.json({ success: true, unreadCount, data: list });
+});
+
+app.patch('/api/notifications/read-all', requireAuth, async (req, res) => {
+  const cleanMob = String(req.user.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  ORDER_NOTIFICATIONS.forEach(n => {
+    if (n.user_mobile === cleanMob) n.is_read = true;
+  });
+  if (pool && cleanMob) {
+    await pool.query('UPDATE public.order_notifications SET is_read = TRUE WHERE user_mobile = $1;', [cleanMob]).catch(() => {});
+  }
+  res.json({ success: true, message: 'All notifications marked as read' });
+});
+
+app.get('/api/admin/order-notifications', async (req, res) => {
+  let list = ORDER_NOTIFICATIONS.slice(0, 60);
+  if (pool) {
+    try {
+      const q = await pool.query('SELECT * FROM public.order_notifications ORDER BY created_at DESC LIMIT 60;');
+      if (q.rows.length > 0) list = q.rows;
+    } catch {}
+  }
+  res.json({ success: true, data: list });
+});
 
 // ============================================================================
 // KANPUR HERITAGE & CRAFT ENCYCLOPEDIA (DB + IN-MEMORY CACHE + SUPER ADMIN CRUD)
