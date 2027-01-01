@@ -404,7 +404,7 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            from: process.env.RESEND_FROM_EMAIL || 'ORAYVE Atelier <orders@orayve.in>',
+            from: process.env.RESEND_FROM_EMAIL || 'Orayve India <orders@orayve.in>',
             to: [resolvedEmail],
             subject: subject || 'ORAYVE Order Update',
             text: messageBody || '',
@@ -429,7 +429,7 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
           auth: { user: smtpUser, pass: smtpPass }
         });
         await transporter.sendMail({
-          from: process.env.SMTP_FROM || `ORAYVE Atelier <${smtpUser}>`,
+          from: process.env.SMTP_FROM || `Orayve India <${smtpUser}>`,
           to: resolvedEmail,
           subject: subject || 'ORAYVE Order Update',
           text: messageBody || '',
