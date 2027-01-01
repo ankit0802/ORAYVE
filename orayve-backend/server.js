@@ -2361,7 +2361,7 @@ app.get('/api/admin/orders', requireAdmin, async (req, res) => {
                      'price', oi.unit_price,
                      'qty', oi.quantity
                    )
-                 ) FILTER (WHERE oi.item_id IS NOT NULL), '[]'
+                 ) FILTER (WHERE oi.sku IS NOT NULL OR oi.product_title IS NOT NULL), '[]'
                ) as items
         FROM public.orders o
         LEFT JOIN public.order_items oi ON oi.order_id = o.order_id
