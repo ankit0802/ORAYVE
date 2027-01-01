@@ -427,9 +427,10 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !wind
         const headers = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || {});
         if (!headers.has('Authorization')) {
           const isAdminReq = url.startsWith('/api/admin/') && !url.startsWith('/api/admin/login');
-          const tok = isAdminReq
-            ? (localStorage.getItem('orv_admin_token') || '')
-            : (localStorage.getItem('orv_auth_token') || '');
+          const adminTok = localStorage.getItem('orv_admin_token') || '';
+          const userTok = localStorage.getItem('orv_auth_token') || '';
+          const useAdminForOrders = url.startsWith('/api/orders') && adminTok && (window.location.search.includes('view=admin') || !userTok);
+          const tok = (isAdminReq || useAdminForOrders) ? adminTok : userTok;
           if (tok) headers.set('Authorization', `Bearer ${tok}`);
         }
         return origFetch(input, { ...init, headers });
@@ -3128,7 +3129,14 @@ export default function App() {
   };
 
   const refreshLiveOrders = () => {
-    fetch(`/api/orders?_t=${Date.now()}`, { cache: 'no-store' })
+    let hasAdminTok = false;
+    try {
+      hasAdminTok = localStorage.getItem('orv_admin_auth') === 'true' && Boolean(localStorage.getItem('orv_admin_token'));
+    } catch {}
+    const endpoint = (adminLoggedIn || view === 'admin' || hasAdminTok)
+      ? `/api/admin/orders?_t=${Date.now()}`
+      : `/api/orders?_t=${Date.now()}`;
+    fetch(endpoint, { cache: 'no-store' })
       .then(r => r.json())
       .then(res => {
         if (res.success && Array.isArray(res.data)) {
@@ -11850,6 +11858,9 @@ export default function App() {
                           } catch {}
                           showToast(data.message || (data.role === 'SUPER_ADMIN' ? 'Super Admin Console Unlocked' : 'Staff Viewer Console Unlocked'));
                           refreshStaffList();
+                          refreshLiveOrders();
+                          refreshLiveUsers();
+                          refreshLiveNotifications();
                         } else {
                           showToast(data.message || 'Invalid administrative credentials', true);
                         }
@@ -12859,17 +12870,18 @@ export default function App() {
                           placeholder="Search Order ID, Customer, Mobile..."
                           className="text-xs w-full sm:w-72 max-w-full font-medium py-2 px-3 rounded-lg border border-ink/15"
                         />
-                        <select
-                          value={adminOrderFilter}
-                          onChange={e => setAdminOrderFilter(e.target.value)}
-                          className="text-xs font-semibold cursor-pointer w-full sm:w-auto py-2 px-3 rounded-lg border border-ink/15"
-                        >
-                          <option value="ALL">All Statuses ({orders.length})</option>
-                          <option value="ISSUES">Returns &amp; Cancellations ({orders.filter(o => [4,5,6,7,8,9,10,11].includes(o.status)).length})</option>
-                          {STAT.map((s, idx) => (
-                            <option key={s} value={idx}>{s} ({orders.filter(o => o.status === idx).length})</option>
-                          ))}
-                        </select>
+                        <div className="w-full sm:w-64">
+                          <CustomSelect
+                            value={String(adminOrderFilter)}
+                            onChange={val => setAdminOrderFilter(val)}
+                            options={[
+                              { value: 'ALL', label: `All Statuses (${orders.length})` },
+                              { value: 'ISSUES', label: `Returns & Cancellations (${orders.filter(o => [4,5,6,7,8,9,10,11].includes(o.status)).length})` },
+                              ...STAT.map((s, idx) => ({ value: String(idx), label: `${s} (${orders.filter(o => o.status === idx).length})` }))
+                            ]}
+                            dark={false}
+                          />
+                        </div>
                       </div>
                       <div className="text-[11px] sm:text-xs text-ink/60 font-semibold">
                         Showing {filteredOrders.length} of {orders.length} orders
@@ -12942,18 +12954,14 @@ export default function App() {
                                     </span>
                                   )}
 
-                                  <select
-                                    value={o.status}
-                                    onChange={e => {
-                                      const nextStatus = parseInt(e.target.value);
-                                      handleAdminOrderStatus(o.id, nextStatus);
-                                    }}
-                                    className="!bg-ink !text-bone font-bold text-xs"
-                                  >
-                                    {STAT.map((s, idx) => (
-                                      <option key={s + idx} value={idx}>{s}</option>
-                                    ))}
-                                  </select>
+                                  <div className="w-full sm:w-48">
+                                    <CustomSelect
+                                      value={String(o.status)}
+                                      onChange={val => handleAdminOrderStatus(o.id, parseInt(val, 10))}
+                                      options={STAT.map((s, idx) => ({ value: String(idx), label: s }))}
+                                      dark={false}
+                                    />
+                                  </div>
                                 </div>
                               </div>
 
@@ -17207,6 +17215,22 @@ export default function App() {
                   >
                     <Printer className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Print / Save</span>
                   </button>
+                  <a
+                    href={(() => {
+                      const rawMob = String(addr.phone || invoiceModalOrder.mobile || '').replace(/\D/g, '').slice(-10);
+                      const itemsTxt = (gst.itemDetails || []).map(it => `• ${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''}) x${it.qty} = ₹${it.total}`).join('\n');
+                      const msg = `*ORAYVE Official GST Tax Invoice*\nInvoice: ${invoiceModalOrder.inv || invoiceModalOrder.id}\nOrder: ${invoiceModalOrder.id}\nCustomer: ${addr.name || 'Valued Customer'}\n\n${itemsTxt}\n\nTotal Paid: ₹${invoiceModalOrder.total}\nThank you for choosing ORAYVE!`;
+                      return rawMob.length === 10
+                        ? `https://wa.me/91${rawMob}?text=${encodeURIComponent(msg)}`
+                        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                    })()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    title="Send formatted GST bill on WhatsApp"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" /> <span className="hidden sm:inline">WhatsApp Bill</span>
+                  </a>
                   <a
                     href={`/api/orders/${invoiceModalOrder.id}/invoice`}
                     target="_blank"

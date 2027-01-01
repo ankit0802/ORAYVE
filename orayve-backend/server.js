@@ -380,17 +380,49 @@ let ORDER_NOTIFICATIONS = [];
 async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody }) {
   const cleanMob = String(userMobile || '').replace(/[^0-9]/g, '').slice(-10);
   if (!cleanMob) return null;
+  let resolvedEmail = String(userEmail || '').trim();
+  if (!resolvedEmail) {
+    const matchedU = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
+    if (matchedU?.email) resolvedEmail = matchedU.email;
+  }
   const id = `onotif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  let channel = process.env.FAST2SMS_API_KEY ? 'IN_APP+SMS' : 'IN_APP';
+  let deliveryStatus = 'DELIVERED';
+
+  if (resolvedEmail && process.env.RESEND_API_KEY) {
+    try {
+      const emRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM_EMAIL || 'ORAYVE Atelier <orders@orayve.in>',
+          to: [resolvedEmail],
+          subject: subject || 'ORAYVE Order Update',
+          text: messageBody || ''
+        })
+      });
+      if (emRes.ok) {
+        channel = channel === 'IN_APP+SMS' ? 'IN_APP+SMS+EMAIL' : 'IN_APP+EMAIL';
+        deliveryStatus = 'EMAIL_SENT';
+      }
+    } catch (e) {
+      console.warn('[Email] Dispatch skipped/failed:', e.message);
+    }
+  }
+
   const rec = {
     id,
     order_number: orderNumber || '',
     user_mobile: cleanMob,
-    user_email: userEmail || '',
-    channel: process.env.FAST2SMS_API_KEY ? 'IN_APP+SMS' : 'IN_APP',
+    user_email: resolvedEmail,
+    channel,
     event_type: eventType || 'ORDER_UPDATE',
     subject: subject || 'ORAYVE Order Update',
     message_body: messageBody || '',
-    delivery_status: 'DELIVERED',
+    delivery_status: deliveryStatus,
     is_read: false,
     created_at: new Date().toISOString()
   };
@@ -2210,6 +2242,67 @@ app.get('/api/orders', requireAuth, async (req, res) => {
     return o;
   });
   res.json({ success: true, data: list });
+});
+
+// GET /api/admin/orders (Dedicated Admin Orders + Returns/Cancellations endpoint)
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+  if (pool) {
+    try {
+      const q = await pool.query(`
+        SELECT o.order_id, o.order_number as id, o.invoice_number as inv, o.user_mobile as mobile,
+               o.shipping_address_snapshot as addr, o.subtotal_amount as sub, o.discount_amount as disc,
+               o.aura_points_redeemed as "auraPoints", o.final_amount as total, o.payment_method as pay,
+               o.order_status as status, o.coupon_code as coupon, o.tracking_awb as "trackingAwb",
+               o.courier_partner as "courierPartner", o.transit_hub as "transitHub",
+               o.cancel_info as "cancelInfo", o.return_info as "returnInfo", o.created_at,
+               COALESCE(
+                 json_agg(
+                   json_build_object(
+                     'title', oi.product_title,
+                     'cat', oi.category_name,
+                     'color', oi.color_name,
+                     'size', oi.selected_size,
+                     'sku', oi.sku,
+                     'hsn', oi.hsn_code,
+                     'price', oi.unit_price,
+                     'qty', oi.quantity,
+                     'pid', oi.product_id,
+                     'vid', oi.variant_id
+                   )
+                 ) FILTER (WHERE oi.item_id IS NOT NULL), '[]'
+               ) as items
+        FROM public.orders o
+        LEFT JOIN public.order_items oi ON oi.order_id = o.order_id
+        GROUP BY o.order_id
+        ORDER BY o.created_at DESC
+        LIMIT 500;
+      `);
+      const dbOrders = q.rows.map(r => {
+        let parsedAddr = r.addr;
+        try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
+        let parsedCancel = r.cancelInfo;
+        try { if (typeof r.cancelInfo === 'string') parsedCancel = JSON.parse(r.cancelInfo); } catch {}
+        let parsedReturn = r.returnInfo;
+        try { if (typeof r.returnInfo === 'string') parsedReturn = JSON.parse(r.returnInfo); } catch {}
+        const mapped = {
+          ...r,
+          at: r.created_at ? new Date(r.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '',
+          addr: parsedAddr || {},
+          cancelInfo: parsedCancel || null,
+          returnInfo: parsedReturn || null,
+          items: Array.isArray(r.items) ? r.items : []
+        };
+        mapped.gst = parsedAddr?.gst || computeServerGstDetails(mapped);
+        return mapped;
+      });
+      if (dbOrders.length > 0) ORDERS = dbOrders;
+      return res.json({ success: true, data: dbOrders });
+    } catch (e) {
+      console.error('[DB] Admin orders fetch error:', e.message);
+    }
+  }
+  const fallback = ORDERS.map(o => ({ ...o, gst: o.gst || computeServerGstDetails(o) }));
+  return res.json({ success: true, data: fallback });
 });
 
 // GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice — Owner or Admin only, with DB fallback)
