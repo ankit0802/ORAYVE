@@ -432,9 +432,19 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
     const matchedU = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMob);
     if (matchedU?.email) resolvedEmail = matchedU.email;
   }
+  if (!resolvedEmail && pool) {
+    try {
+      const emQ = await pool.query(
+        "SELECT email FROM public.users WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $1 AND email IS NOT NULL AND email <> '' LIMIT 1;",
+        [cleanMob]
+      );
+      if (emQ.rows[0]?.email) resolvedEmail = String(emQ.rows[0].email).trim();
+    } catch {}
+  }
   const id = `onotif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const channels = ['IN_APP'];
   let emailSent = false;
+  let emailErr = '';
   let waSent = false;
 
   if (process.env.FAST2SMS_API_KEY) channels.push('SMS');
@@ -485,6 +495,7 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
         emailSent = true;
         channels.push('EMAIL');
       } catch (e) {
+        emailErr = e.message || 'SMTP_ERROR';
         console.warn('[Email/SMTP] Dispatch failed:', e.message);
       }
     }
@@ -537,6 +548,8 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
     ? 'EMAIL_SENT'
     : waSent
     ? 'WHATSAPP_SENT'
+    : emailErr
+    ? `EMAIL_ERR:${emailErr.slice(0, 20)}`
     : 'DELIVERED';
 
   const rec = {
@@ -2151,7 +2164,16 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     }
   }
   const cleanMobUser = String(mobile || '').replace(/[^0-9]/g, '').slice(-10);
-  const matchedProfile = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMobUser) || {};
+  let matchedProfile = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMobUser) || {};
+  if ((!matchedProfile.email || !matchedProfile.name) && pool && cleanMobUser) {
+    try {
+      const uQ = await pool.query(
+        "SELECT full_name as name, email, gender, age FROM public.users WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $1 LIMIT 1;",
+        [cleanMobUser]
+      );
+      if (uQ.rows[0]) matchedProfile = { ...matchedProfile, ...uQ.rows[0] };
+    } catch {}
+  }
   const customerName = String(addr?.name || matchedProfile.name || req.user?.name || 'Valued Customer').trim();
   const customerGender = matchedProfile.gender || req.user?.gender || '';
   const customerAge = matchedProfile.age ?? req.user?.age ?? null;
