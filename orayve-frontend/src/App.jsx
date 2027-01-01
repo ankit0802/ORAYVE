@@ -6443,7 +6443,7 @@ export default function App() {
                     mouseDragStartRef.current.active = false;
                     setIsShowcasePaused(false);
                   }}
-                  className="relative w-full h-[76vh] sm:h-[80vh] min-h-[460px] max-h-[820px] rounded-none overflow-hidden bg-[#F4EFE6] select-none"
+                  className="relative w-full h-[67vh] sm:h-[78vh] min-h-[420px] max-h-[820px] rounded-none overflow-hidden bg-[#F4EFE6] select-none"
                 >
                 {/* Premium Floating Audience Slider (All · Men · Women · Kids) + Transparent Gender Categories Palette */}
                 <div
@@ -6629,32 +6629,40 @@ export default function App() {
                   </button>
                 </div>
               </section>
+
+              {/* Editorial Luxury Kanpur Atelier Bar (Above-the-fold on Mobile, zero overlap) */}
+              <div className="lg:hidden px-3 pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => openHeritageTopic('All')}
+                  className="w-full rounded-2xl bg-gradient-to-r from-[#F6F0E6] via-[#FAF7F2] to-[#F3EBE0] border border-brass/35 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left shadow-2xs active:scale-[0.99] transition cursor-pointer"
+                  aria-label="Explore Kanpur Heritage & Craft Encyclopedia"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-full overflow-hidden border border-brass/50 shrink-0 bg-bone shadow-2xs">
+                      <img
+                        src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Ganga_ghat_Bithoor.jpg"
+                        alt="Kanpur Heritage"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[9px] font-bold uppercase tracking-[0.22em] text-brass">
+                        Kanpur Atelier · Est. 1778
+                      </span>
+                      <span className="serif block text-sm font-semibold text-ink truncate leading-snug">
+                        Heritage &amp; Craft Encyclopedia
+                      </span>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-full bg-ink text-bone text-[10px] font-bold tracking-wider uppercase shrink-0">
+                    Read →
+                  </span>
+                </button>
+              </div>
               </div>
             );
           })()}
-
-          {/* Mobile Handy Kanpur Craft Strip (Cleanly below carousel, zero button overlap) */}
-          {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (
-            <div className="lg:hidden px-3 py-2 bg-[#FAF8F5] border-b border-brass/20">
-              <button
-                type="button"
-                onClick={() => openHeritageTopic('All')}
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-brass/35 shadow-2xs flex items-center justify-between gap-2 text-left active:scale-[0.99] transition cursor-pointer"
-                aria-label="Open Kanpur Craft Encyclopedia"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-7 h-7 rounded-full bg-amber-50 border border-brass/35 flex items-center justify-center shrink-0">
-                    <BookOpen className="w-3.5 h-3.5 text-brass" />
-                  </span>
-                  <span className="min-w-0">
-                    <b className="block text-xs text-ink truncate">Kanpur Craft &amp; Heritage Encyclopedia</b>
-                    <span className="block text-[10px] text-ink/60 truncate">1778 to Present · All Category Craft Stories</span>
-                  </span>
-                </span>
-                <span className="text-[11px] font-bold text-amber-900 shrink-0">Explore →</span>
-              </button>
-            </div>
-          )}
 
           {/* SNITCH-INSPIRED EDGE-TO-EDGE "SHOP BY CATEGORY" STRIP + FULL-BLEED 80% LOOKBOOK FEED */}
           {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
@@ -6788,7 +6796,7 @@ export default function App() {
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }
                           }}
-                          className="lg:col-span-7 relative h-[42vh] sm:h-[52vh] lg:h-auto lg:min-h-[420px] overflow-hidden bg-bone cursor-pointer group"
+                          className="lg:col-span-7 relative h-[46vh] sm:h-[54vh] lg:h-auto lg:min-h-[430px] overflow-hidden bg-bone cursor-pointer group"
                         >
                           <img
                             src={storyVar ? imgUrl(storyVar) : 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1400&q=85'}
@@ -6796,7 +6804,7 @@ export default function App() {
                             loading="lazy"
                             decoding="async"
                             onError={e => { e.currentTarget.src = FB; }}
-                            className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
+                            className="w-full h-full lg:absolute lg:inset-0 object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
                           <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-black tracking-[0.2em] uppercase text-ink border border-brass/30 shadow-sm">
@@ -7115,7 +7123,7 @@ export default function App() {
                           {spotMain && (
                             <div
                               onClick={() => openLook(spotMain)}
-                              className="group relative sm:col-span-7 h-[52vh] sm:h-[68vh] min-h-[320px] overflow-hidden bg-bone cursor-pointer"
+                              className="group relative sm:col-span-7 h-[52vh] sm:h-auto sm:min-h-[360px] overflow-hidden bg-bone cursor-pointer"
                             >
                               <img
                                 src={imgUrl(getActiveVariant(spotMain))}
@@ -7123,7 +7131,7 @@ export default function App() {
                                 loading="lazy"
                                 decoding="async"
                                 onError={e => { e.currentTarget.src = FB; }}
-                                className="w-full h-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
+                                className="w-full h-full sm:absolute sm:inset-0 object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-105"
                               />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
                               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
