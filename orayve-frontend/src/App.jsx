@@ -1287,23 +1287,38 @@ export default function App() {
 
   // Modals & Popovers
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuDismissedAtRef = useRef(0);
 
-  // Close Settings / 3-Dots menu on outside click/tap or Escape (Mobile & PC)
+  // Close Settings / 3-Dots menu on outside click/tap or Escape (Mobile & PC), blocking click-through
   useEffect(() => {
-    if (!menuOpen) return;
     const handleOutsidePointer = (e) => {
+      if (!menuOpen) return;
       if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-settings-menu-root="true"]')) {
         return;
       }
+      menuDismissedAtRef.current = Date.now();
+      setMenuOpen(false);
+    };
+    const handleOutsideClickCapture = (e) => {
+      const recentlyClosed = Date.now() - menuDismissedAtRef.current < 450;
+      if (!menuOpen && !recentlyClosed) return;
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-settings-menu-root="true"]')) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      menuDismissedAtRef.current = 0;
       setMenuOpen(false);
     };
     const handleEscape = (e) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape' && menuOpen) setMenuOpen(false);
     };
     document.addEventListener('pointerdown', handleOutsidePointer, true);
+    document.addEventListener('click', handleOutsideClickCapture, true);
     document.addEventListener('keydown', handleEscape);
     return () => {
       document.removeEventListener('pointerdown', handleOutsidePointer, true);
+      document.removeEventListener('click', handleOutsideClickCapture, true);
       document.removeEventListener('keydown', handleEscape);
     };
   }, [menuOpen]);
@@ -6618,6 +6633,29 @@ export default function App() {
             );
           })()}
 
+          {/* Mobile Handy Kanpur Craft Strip (Cleanly below carousel, zero button overlap) */}
+          {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (
+            <div className="lg:hidden px-3 py-2 bg-[#FAF8F5] border-b border-brass/20">
+              <button
+                type="button"
+                onClick={() => openHeritageTopic('All')}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-brass/35 shadow-2xs flex items-center justify-between gap-2 text-left active:scale-[0.99] transition cursor-pointer"
+                aria-label="Open Kanpur Craft Encyclopedia"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-full bg-amber-50 border border-brass/35 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-3.5 h-3.5 text-brass" />
+                  </span>
+                  <span className="min-w-0">
+                    <b className="block text-xs text-ink truncate">Kanpur Craft &amp; Heritage Encyclopedia</b>
+                    <span className="block text-[10px] text-ink/60 truncate">1778 to Present · All Category Craft Stories</span>
+                  </span>
+                </span>
+                <span className="text-[11px] font-bold text-amber-900 shrink-0">Explore →</span>
+              </button>
+            </div>
+          )}
+
           {/* SNITCH-INSPIRED EDGE-TO-EDGE "SHOP BY CATEGORY" STRIP + FULL-BLEED 80% LOOKBOOK FEED */}
           {!mobileSectionFocused && !onlyWishlist && !searchQuery.trim() && selectedCat === 'All Categories' && (() => {
             const genderPool = products.filter(p => {
@@ -6750,7 +6788,7 @@ export default function App() {
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }
                           }}
-                          className="lg:col-span-7 relative h-[46vh] sm:h-[58vh] min-h-[300px] overflow-hidden bg-bone cursor-pointer group"
+                          className="lg:col-span-7 relative h-[42vh] sm:h-[52vh] lg:h-auto lg:min-h-[420px] overflow-hidden bg-bone cursor-pointer group"
                         >
                           <img
                             src={storyVar ? imgUrl(storyVar) : 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1400&q=85'}
@@ -15360,6 +15398,13 @@ export default function App() {
             <div>
               <p className="font-bold uppercase tracking-wider text-brass mb-3">Company</p>
               <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => openHeritageTopic('All')}
+                  className="block text-left text-amber-900 font-bold hover:text-brass transition cursor-pointer"
+                >
+                  Kanpur Craft Encyclopedia
+                </button>
                 {['about', 'privacy', 'terms'].map(k => (
                   <button
                     key={k}
@@ -19944,19 +19989,6 @@ export default function App() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Mobile Handy Quick-Read Floating Pill for Kanpur Heritage Encyclopedia */}
-      {view === 'store' && (
-        <button
-          type="button"
-          onClick={() => openHeritageTopic('All')}
-          className="fixed bottom-20 right-3 z-30 lg:hidden px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md border border-brass/50 shadow-lg text-ink text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
-          aria-label="Open Kanpur Craft Encyclopedia"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-brass" />
-          <span>Kanpur Craft</span>
-        </button>
       )}
 
       {/* ==================================================================== */}
