@@ -8483,7 +8483,7 @@ export default function App() {
         const sameCatProds = products.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 6);
 
         return (
-          <main className="w-full max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex-1 min-w-0 overflow-x-hidden">
+          <main className="w-full max-w-none mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex-1 min-w-0 overflow-x-hidden">
             {/* Top Back & Breadcrumb Bar */}
             <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-ink/10 w-full min-w-0 max-w-full overflow-hidden">
               <button
@@ -8505,9 +8505,9 @@ export default function App() {
             <div className="grid md:grid-cols-12 gap-4 lg:gap-6 items-start">
               
               {/* Left Column: Compact 2-Second Auto-Carousel Gallery */}
-              <div className="md:col-span-5 lg:col-span-5 min-w-0 w-full md:sticky md:top-16 flex flex-col items-center md:items-stretch">
+              <div className="md:col-span-5 lg:col-span-4 min-w-0 w-full md:sticky md:top-16 flex flex-col items-center md:items-stretch">
                 <div
-                  className="relative overflow-hidden rounded-2xl bg-bone/30 border border-ink/10 aspect-square w-full max-w-[340px] sm:max-w-[400px] md:max-w-full md:aspect-auto md:h-[360px] lg:h-[390px] mx-auto shadow-sm flex items-center justify-center group"
+                  className="relative overflow-hidden rounded-2xl bg-bone/30 border border-ink/10 aspect-square w-full max-w-[340px] sm:max-w-[400px] md:max-w-full md:aspect-auto md:h-[330px] lg:h-[355px] mx-auto shadow-sm flex items-center justify-center group"
                   onMouseEnter={() => setIsGalleryPaused(true)}
                   onMouseLeave={() => setIsGalleryPaused(false)}
                 >
@@ -8623,8 +8623,8 @@ export default function App() {
                 )}
               </div>
 
-              {/* Right Column: Compact Luxury Info & Buy Section */}
-              <div className="md:col-span-7 lg:col-span-7 min-w-0 w-full space-y-2">
+              {/* Right Column: Full-Width Compact Luxury Info & Buy Section */}
+              <div className="md:col-span-7 lg:col-span-8 min-w-0 w-full space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-brass bg-brass/10 px-2 py-0.5 rounded-md">
                     {p.cat} · {p.design}
@@ -8781,25 +8781,26 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Kanpur Atelier Provenance Badge + Interactive Encyclopedia Link */}
-                <div className="px-2.5 py-2 rounded-xl bg-amber-50/70 border border-brass/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink/85">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Award className="w-3.5 h-3.5 text-brass shrink-0" />
-                    <span className="truncate sm:whitespace-normal">
-                      <b className="text-ink">Kanpur Atelier:</b> Handcrafted &amp; curated in Kanpur, India&apos;s leather capital.
-                    </span>
+                {/* Kanpur Atelier Provenance + Doorstep Express Delivery (2-col on PC to save vertical height) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-stretch">
+                  <div className="lg:col-span-5 px-2.5 py-2 rounded-xl bg-amber-50/70 border border-brass/30 flex flex-col justify-between gap-1.5 text-[11px] text-ink/85">
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <Award className="w-3.5 h-3.5 text-brass shrink-0 mt-0.5" />
+                      <span>
+                        <b className="text-ink">Kanpur Atelier:</b> Handcrafted &amp; curated in Kanpur, India&apos;s leather capital.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openHeritageTopic(p.cat)}
+                      className="w-fit px-2 py-1 rounded-lg bg-white border border-brass/40 text-amber-900 font-bold text-[10px] hover:bg-brass hover:text-ink transition cursor-pointer shrink-0"
+                    >
+                      Read {p.cat} &amp; Kanpur History →
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openHeritageTopic(p.cat)}
-                    className="px-2 py-1 rounded-lg bg-white border border-brass/40 text-amber-900 font-bold text-[10px] hover:bg-brass hover:text-ink transition cursor-pointer shrink-0"
-                  >
-                    Read {p.cat} &amp; Kanpur History →
-                  </button>
-                </div>
 
-                {/* Single Compact Delivery & Real Indian Pincode Checker */}
-                <div className="p-2.5 rounded-xl bg-white border border-ink/10 shadow-2xs space-y-1.5 text-xs">
+                  {/* Single Compact Delivery & Real Indian Pincode Checker */}
+                  <div className="lg:col-span-7 p-2.5 rounded-xl bg-white border border-ink/10 shadow-2xs space-y-1.5 text-xs flex flex-col justify-center">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-ink flex items-center gap-1.5">
                       <Truck className="w-3.5 h-3.5 text-brass" /> Doorstep Express Delivery
@@ -8874,6 +8875,7 @@ export default function App() {
                       Est. ~4 days delivery to {primaryAddr.city}, {primaryAddr.state} ({primaryAddr.pin}) · Free Insured Shipping
                     </p>
                   ) : null}
+                  </div>
                 </div>
 
                 {/* Luxury Trust Pillars */}
