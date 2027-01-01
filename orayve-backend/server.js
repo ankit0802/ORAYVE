@@ -378,7 +378,7 @@ let ORDERS = [];
 let ADMIN_NOTIFICATIONS = [];
 let ORDER_NOTIFICATIONS = [];
 
-async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody, htmlBody = '', whatsappText = '' }) {
+async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody, htmlBody = '', whatsappText = '', attachments = [] }) {
   const cleanMob = String(userMobile || '').replace(/[^0-9]/g, '').slice(-10);
   if (!cleanMob) return null;
   let resolvedEmail = String(userEmail || '').trim();
@@ -433,7 +433,8 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
           to: resolvedEmail,
           subject: subject || 'ORAYVE Order Update',
           text: messageBody || '',
-          ...(htmlBody ? { html: htmlBody } : {})
+          ...(htmlBody ? { html: htmlBody } : {}),
+          ...(Array.isArray(attachments) && attachments.length > 0 ? { attachments } : {})
         });
         emailSent = true;
         channels.push('EMAIL');
@@ -1838,6 +1839,7 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
       cat: prod.cat,
       color: variant.color,
       size: resolvedSize,
+      photo: variant.photo || (prod.imgs && prod.imgs[0]) || '',
       sku: variant.sku,
       hsn: prod.hsn,
       price: variant.price,
@@ -2103,27 +2105,66 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     }
   }
   const billLines = processedItems.map(it =>
-    `• ${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''}) x${it.qty} = ₹${it.price * it.qty}`
+    `• ${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''}) x${it.qty} @ ₹${it.price} = ₹${it.price * it.qty}`
   ).join('\n');
-  const billHtmlRows = processedItems.map(it =>
-    `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;">${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''})</td><td style="padding:6px 8px;border-bottom:1px solid #eee;">${it.qty}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;">₹${it.price * it.qty}</td></tr>`
-  ).join('');
-  const billHtml = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#FAF8F5;color:#1C1B29;border:1px solid #C5A059;border-radius:12px;">
-    <h2 style="margin:0 0 6px;">ORAYVE Official GST Tax Invoice</h2>
+  const billHtmlRows = processedItems.map(it => {
+    const thumb = it.photo && String(it.photo).startsWith('http')
+      ? `<img src="${it.photo}" alt="${it.title}" width="56" height="56" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #E5E0D5;display:block;" />`
+      : '';
+    return `<tr>
+      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;width:64px;vertical-align:middle;">${thumb}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;vertical-align:middle;"><b style="color:#1C1B29;">${it.title}</b><br/><span style="font-size:11px;color:#666;">${it.color} · SKU: ${it.sku}</span></td>
+      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:center;vertical-align:middle;font-weight:700;">${it.size || 'Standard'}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:center;vertical-align:middle;">${it.qty}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:right;vertical-align:middle;">₹${Number(it.price).toLocaleString('en-IN')}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:right;vertical-align:middle;font-weight:700;color:#1C1B29;">₹${Number(it.price * it.qty).toLocaleString('en-IN')}</td>
+    </tr>`;
+  }).join('');
+  const billHtml = `<div style="font-family:Arial,sans-serif;max-width:660px;margin:0 auto;padding:22px;background:#FAF8F5;color:#1C1B29;border:1px solid #C5A059;border-radius:14px;">
+    <h2 style="margin:0 0 4px;letter-spacing:1px;">Orayve India · Official GST Tax Invoice</h2>
     <p style="margin:0 0 14px;font-size:13px;color:#555;">Order <b>${orderId}</b> · Invoice <b>${invNumber}</b> · AWB: ${trackingAwb}</p>
-    <table style="width:100%;border-collapse:collapse;background:#fff;font-size:13px;"><thead><tr style="background:#F3EFE7;text-align:left;"><th style="padding:8px;">Item</th><th style="padding:8px;">Qty</th><th style="padding:8px;">Amount</th></tr></thead><tbody>${billHtmlRows}</tbody></table>
-    <p style="margin:14px 0 0;font-size:15px;"><b>Total Paid: ₹${finalTotal}</b> (Incl. GST)</p>
+    <table style="width:100%;border-collapse:collapse;background:#fff;font-size:13px;border:1px solid #E5E0D5;">
+      <thead>
+        <tr style="background:#F3EFE7;text-align:left;color:#1C1B29;">
+          <th style="padding:9px 8px;">Image</th>
+          <th style="padding:9px 8px;">Product</th>
+          <th style="padding:9px 8px;text-align:center;">Size</th>
+          <th style="padding:9px 8px;text-align:center;">Qty</th>
+          <th style="padding:9px 8px;text-align:right;">Price</th>
+          <th style="padding:9px 8px;text-align:right;">Total</th>
+        </tr>
+      </thead>
+      <tbody>${billHtmlRows}</tbody>
+    </table>
+    <div style="margin-top:14px;padding:12px;background:#fff;border:1px solid #E5E0D5;border-radius:10px;font-size:13px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Subtotal:</span><b>₹${Number(subtotal).toLocaleString('en-IN')}</b></div>
+      ${discount > 0 ? `<div style="display:flex;justify-content:space-between;color:#1E4D3B;margin-bottom:4px;"><span>Coupon Discount (${appliedCouponCode || 'PROMO'}):</span><b>-₹${Number(discount).toLocaleString('en-IN')}</b></div>` : ''}
+      ${actualAuraPoints > 0 ? `<div style="display:flex;justify-content:space-between;color:#B8905C;margin-bottom:4px;"><span>Aura Points Redeemed:</span><b>-₹${Number(actualAuraPoints).toLocaleString('en-IN')}</b></div>` : ''}
+      <div style="display:flex;justify-content:space-between;font-size:15px;border-top:1px solid #EFECE6;padding-top:6px;margin-top:6px;"><span><b>Grand Total Paid (Incl. GST):</b></span><b>₹${Number(finalTotal).toLocaleString('en-IN')}</b></div>
+    </div>
+    <p style="margin:12px 0 0;font-size:11px;color:#666;">Your legal PDF GST Tax Invoice is attached to this email.</p>
   </div>`;
+
+  let pdfAttachments = [];
+  try {
+    const pdfBuf = await generateInvoicePdfBuffer(orderRecord);
+    if (pdfBuf) {
+      pdfAttachments = [{ filename: `ORAYVE_GST_INVOICE_${orderId}.pdf`, content: pdfBuf, contentType: 'application/pdf' }];
+    }
+  } catch (e) {
+    console.warn('[PDF Email Attachment] Generation warning:', e.message);
+  }
 
   dispatchOrderNotification({
     orderNumber: orderId,
     userMobile: mobile,
     userEmail: req.user?.email || '',
     eventType: 'ORDER_CONFIRMED',
-    subject: `ORAYVE Order & GST Bill · ${orderId}`,
-    messageBody: `Your ORAYVE order ${orderId} (Invoice ${invNumber}) for ₹${finalTotal} is confirmed. Tracking AWB: ${trackingAwb}.\n\n${billLines}`,
+    subject: `Orayve India Order & GST Bill · ${orderId}`,
+    messageBody: `Your Orayve India order ${orderId} (Invoice ${invNumber}) for ₹${finalTotal} is confirmed. Tracking AWB: ${trackingAwb}.\n\n${billLines}`,
     htmlBody: billHtml,
-    whatsappText: `*ORAYVE Official GST Tax Invoice*\nOrder: ${orderId}\nInvoice: ${invNumber}\nAWB: ${trackingAwb}\n\n${billLines}\n\n*Total Paid: ₹${finalTotal}*\nThank you for choosing ORAYVE!`
+    whatsappText: `*Orayve India Official GST Tax Invoice*\nOrder: ${orderId}\nInvoice: ${invNumber}\nAWB: ${trackingAwb}\n\n${billLines}\n\n*Total Paid: ₹${finalTotal}*\nThank you for choosing Orayve India!`,
+    attachments: pdfAttachments
   });
   res.json({ success: true, message: `Order ${orderId} placed successfully!`, data: orderRecord });
 });
@@ -2397,43 +2438,14 @@ app.get('/api/admin/orders', requireAdmin, async (req, res) => {
   return res.json({ success: true, data: fallback });
 });
 
-// GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice — Owner or Admin only, with DB fallback)
-app.get('/api/orders/:id/invoice', requireAuth, async (req, res) => {
-  let order = ORDERS.find(o => o.id === req.params.id || o.inv === req.params.id);
-  if (!order && pool) {
-    try {
-      const q = await pool.query(`
-        SELECT order_id, order_number as id, invoice_number as inv, user_mobile as mobile,
-               shipping_address_snapshot as addr, subtotal_amount as sub, discount_amount as disc,
-               aura_points_redeemed as "auraPoints", final_amount as total, payment_method as pay,
-               order_status as status, coupon_code as coupon, created_at as at
-        FROM public.orders
-        WHERE order_number = $1 OR invoice_number = $1
-        LIMIT 1;
-      `, [req.params.id]);
-      if (q.rows.length > 0) {
-        const r = q.rows[0];
-        let parsedAddr = r.addr;
-        try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
-        const itQ = await pool.query('SELECT product_title as title, color_name as color, selected_size as size, sku, hsn_code as hsn, unit_price as price, quantity as qty FROM public.order_items WHERE order_id = $1;', [r.order_id]);
-        order = { ...r, addr: parsedAddr || {}, items: itQ.rows || [] };
-      }
-    } catch (e) {
-      console.error('[DB] Invoice fallback error:', e.message);
-    }
-  }
-  if (!order) {
-    return res.status(404).json({ success: false, message: 'Invoice / Order not found' });
-  }
-  if (!orderBelongsToUser(order, req.user)) {
-    return res.status(403).json({ success: false, message: 'Access denied: you do not own this invoice' });
-  }
-  const cleanPdfStr = (v, max = 80) => String(v ?? '').replace(/[\r\n\x00-\x1F\x7F]/g, ' ').trim().slice(0, max);
-  const doc = new PDFDocument({ margin: 35, size: 'A4' });
-
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename=ORAYVE_GST_INVOICE_${cleanPdfStr(order.id, 40).replace(/[^A-Za-z0-9_-]/g, '')}.pdf`);
-  doc.pipe(res);
+function generateInvoicePdfBuffer(order) {
+  return new Promise((resolve, reject) => {
+    const cleanPdfStr = (v, max = 80) => String(v ?? '').replace(/[\r\n\x00-\x1F\x7F]/g, ' ').trim().slice(0, max);
+    const doc = new PDFDocument({ margin: 35, size: 'A4' });
+    const chunks = [];
+    doc.on('data', chunk => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
 
   const gst = computeServerGstDetails(order);
 
@@ -2591,6 +2603,45 @@ app.get('/api/orders/:id/invoice', requireAuth, async (req, res) => {
   doc.text('• Computer generated invoice. Authorized Signatory for ORAYVE Retail India Pvt. Ltd.', 42, 782);
 
   doc.end();
+  });
+}
+
+// GET /api/orders/:id/invoice (Stream Legal PDF GST Tax Invoice — Owner or Admin only, with DB fallback)
+app.get('/api/orders/:id/invoice', requireAuth, async (req, res) => {
+  let order = ORDERS.find(o => o.id === req.params.id || o.inv === req.params.id);
+  if (!order && pool) {
+    try {
+      const q = await pool.query(`
+        SELECT order_id, order_number as id, invoice_number as inv, user_mobile as mobile,
+               shipping_address_snapshot as addr, subtotal_amount as sub, discount_amount as disc,
+               aura_points_redeemed as "auraPoints", final_amount as total, payment_method as pay,
+               order_status as status, coupon_code as coupon, created_at as at
+        FROM public.orders
+        WHERE order_number = $1 OR invoice_number = $1
+        LIMIT 1;
+      `, [req.params.id]);
+      if (q.rows.length > 0) {
+        const r = q.rows[0];
+        let parsedAddr = r.addr;
+        try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
+        const itQ = await pool.query('SELECT product_title as title, color_name as color, selected_size as size, sku, hsn_code as hsn, unit_price as price, quantity as qty FROM public.order_items WHERE order_id = $1;', [r.order_id]);
+        order = { ...r, addr: parsedAddr || {}, items: itQ.rows || [] };
+      }
+    } catch (e) {
+      console.error('[DB] Invoice fallback error:', e.message);
+    }
+  }
+  if (!order) {
+    return res.status(404).json({ success: false, message: 'Invoice / Order not found' });
+  }
+  if (!orderBelongsToUser(order, req.user)) {
+    return res.status(403).json({ success: false, message: 'Access denied: you do not own this invoice' });
+  }
+  const cleanPdfStr = (v, max = 80) => String(v ?? '').replace(/[\r\n\x00-\x1F\x7F]/g, ' ').trim().slice(0, max);
+  const pdfBuffer = await generateInvoicePdfBuffer(order);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename=ORAYVE_GST_INVOICE_${cleanPdfStr(order.id, 40).replace(/[^A-Za-z0-9_-]/g, '')}.pdf`);
+  res.send(pdfBuffer);
 });
 
 // ============================================================================
