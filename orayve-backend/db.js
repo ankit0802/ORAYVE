@@ -214,6 +214,8 @@ export async function initDatabase() {
       ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS imgs JSONB DEFAULT '[]'::jsonb;
       ALTER TABLE public.products ADD COLUMN IF NOT EXISTS sizes JSONB DEFAULT '[]'::jsonb;
       ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS sizes JSONB DEFAULT '[]'::jsonb;
+      ALTER TABLE public.product_variants ADD COLUMN IF NOT EXISTS size_stock JSONB DEFAULT '{}'::jsonb;
+      ALTER TABLE catalog_schema.product_variants ADD COLUMN IF NOT EXISTS size_stock JSONB DEFAULT '{}'::jsonb;
 
       CREATE TABLE IF NOT EXISTS public.order_notifications (
         id VARCHAR(64) PRIMARY KEY,

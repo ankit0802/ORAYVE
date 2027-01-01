@@ -300,6 +300,25 @@ function getSizesForProduct(cat = '', title = '', customSizes = null) {
   return [];
 }
 
+function buildSizeStockMap(sizes = [], totalStock = 0, existingSizeStock = null) {
+  if (!Array.isArray(sizes) || sizes.length === 0) return {};
+  const map = {};
+  if (existingSizeStock && typeof existingSizeStock === 'object' && !Array.isArray(existingSizeStock) && Object.keys(existingSizeStock).length > 0) {
+    for (const sz of sizes) {
+      map[sz] = Math.max(0, parseInt(existingSizeStock[sz] ?? 0, 10) || 0);
+    }
+    return map;
+  }
+  const safeTotal = Math.max(0, parseInt(totalStock, 10) || 0);
+  if (safeTotal === 0) {
+    for (const sz of sizes) map[sz] = 0;
+    return map;
+  }
+  const perSize = Math.max(1, Math.floor(safeTotal / sizes.length));
+  for (const sz of sizes) map[sz] = perSize;
+  return map;
+}
+
 CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
   const photos = ph.split(' ');
 
@@ -1260,15 +1279,63 @@ app.post('/api/users/addresses', requireAuth, async (req, res) => {
     state: resolvedState,
     pin: pinCheck.pincode
   };
-  ADDRESSES.push(newAddr);
 
   if (pool) {
-    pool.query(`
-      INSERT INTO public.user_addresses (mobile, recipient_name, phone, street_line1, city, state, pincode)
-      VALUES ($1, $2, $3, $4, $5, $6, $7);
-    `, [mobile, name, phone, street, resolvedCity, resolvedState, pinCheck.pincode]).catch(err => console.error('[DB] Address insert error:', err.message));
+    try {
+      const dbIns = await pool.query(`
+        INSERT INTO public.user_addresses (mobile, recipient_name, phone, street_line1, city, state, pincode)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING address_id as id;
+      `, [mobile, name, phone, street, resolvedCity, resolvedState, pinCheck.pincode]);
+      if (dbIns.rows[0]?.id !== undefined && dbIns.rows[0]?.id !== null) {
+        newAddr.id = String(dbIns.rows[0].id);
+      }
+    } catch (err) {
+      console.error('[DB] Address insert error:', err.message);
+    }
   }
+  ADDRESSES.push(newAddr);
   res.json({ success: true, message: 'Address saved', data: newAddr });
+});
+
+// DELETE /api/users/addresses/:id
+app.delete('/api/users/addresses/:id', requireAuth, async (req, res) => {
+  const addrId = String(req.params.id || '').trim();
+  const mobile = isAdminRole(req.user.role) && req.query.mobile ? String(req.query.mobile) : req.user.mobile;
+  const last10 = String(mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  const pinHint = String(req.query.pin || '').trim();
+  const streetHint = String(req.query.street || '').trim();
+
+  for (let i = ADDRESSES.length - 1; i >= 0; i--) {
+    const a = ADDRESSES[i];
+    const sameUser = String(a.m || '').replace(/[^0-9]/g, '').slice(-10) === last10 || isAdminRole(req.user.role);
+    if (sameUser && (String(a.id) === addrId || (pinHint && streetHint && a.pin === pinHint && a.street === streetHint))) {
+      ADDRESSES.splice(i, 1);
+    }
+  }
+
+  if (pool) {
+    try {
+      if (pinHint && streetHint) {
+        await pool.query(`
+          DELETE FROM public.user_addresses
+          WHERE (mobile = $1 OR RIGHT(regexp_replace(mobile, '[^0-9]', '', 'g'), 10) = $2)
+            AND (address_id::text = $3 OR (pincode = $4 AND street_line1 = $5));
+        `, [mobile, last10, addrId, pinHint, streetHint]);
+      } else {
+        await pool.query(`
+          DELETE FROM public.user_addresses
+          WHERE (mobile = $1 OR RIGHT(regexp_replace(mobile, '[^0-9]', '', 'g'), 10) = $2)
+            AND address_id::text = $3;
+        `, [mobile, last10, addrId]);
+      }
+    } catch (err) {
+      console.error('[DB] Address delete error:', err.message);
+      return res.status(500).json({ success: false, message: 'Failed to delete address from database' });
+    }
+  }
+
+  res.json({ success: true, message: 'Address deleted permanently' });
 });
 
 // GET /api/users/addresses
@@ -1636,17 +1703,23 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     const variant = prod.v.find(v => v.id === item.vid) || prod.v[0];
     const qty = Math.min(20, Math.max(1, parseInt(item.qty || item.q || 1) || 1));
 
-    // Verify stock
-    if (variant.stock < qty) {
+    const availableSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
+    const requestedSize = item.size ? String(item.size).trim().slice(0, 40) : '';
+    const resolvedSize = requestedSize || (availableSizes.length ? availableSizes[0] : '');
+
+    // Verify stock (size-level when product has sizes)
+    if (availableSizes.length > 0) {
+      const sMap = variant.sizeStock && typeof variant.sizeStock === 'object' ? variant.sizeStock : buildSizeStockMap(availableSizes, variant.stock);
+      const sizeAvail = Number(sMap[resolvedSize] ?? 0);
+      if (sizeAvail < qty) {
+        return res.status(400).json({ success: false, message: `Insufficient stock for ${prod.title} (${variant.color}, Size ${resolvedSize})` });
+      }
+    } else if (variant.stock < qty) {
       return res.status(400).json({ success: false, message: `Insufficient stock for ${prod.title} (${variant.color})` });
     }
 
     subtotal += variant.price * qty;
     if (prod.coupon) eligibleSub += variant.price * qty;
-
-    const availableSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
-    const requestedSize = item.size ? String(item.size).trim().slice(0, 40) : '';
-    const resolvedSize = requestedSize || (availableSizes.length ? availableSizes[0] : '');
 
     processedItems.push({
       title: prod.title,
@@ -1760,22 +1833,45 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     });
   }
 
-  // Decrement stock and increment sold counter in memory AND Neon PostgreSQL
+  // Decrement stock (including per-size stock) and increment sold counter in memory AND Neon PostgreSQL
   for (const item of processedItems) {
     const prod = PRODUCTS.find(p => p.id === item.pid);
+    let updatedSizeStock = null;
+    let updatedVariantStock = null;
     if (prod) {
       const v = prod.v.find(x => x.id === item.vid);
-      if (v) v.stock = Math.max(0, v.stock - item.qty);
+      if (v) {
+        const prodSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
+        if (prodSizes.length > 0 && item.size) {
+          if (!v.sizeStock || typeof v.sizeStock !== 'object') {
+            v.sizeStock = buildSizeStockMap(prodSizes, v.stock);
+          }
+          v.sizeStock[item.size] = Math.max(0, (Number(v.sizeStock[item.size]) || 0) - item.qty);
+          updatedSizeStock = v.sizeStock;
+          v.stock = Object.values(v.sizeStock).reduce((s, n) => s + (Number(n) || 0), 0);
+        } else {
+          v.stock = Math.max(0, v.stock - item.qty);
+        }
+        updatedVariantStock = v.stock;
+      }
       prod.sold = (prod.sold || 0) + item.qty;
     }
 
     // Persist real-time stock reduction and sold count to Neon PostgreSQL
     if (pool) {
-      pool.query(`
-        UPDATE public.product_variants 
-        SET stock_quantity = GREATEST(0, stock_quantity - $1) 
-        WHERE sku = $2;
-      `, [item.qty, item.sku]).catch(e => console.error('[DB] Stock update error:', e.message));
+      if (updatedSizeStock !== null && updatedVariantStock !== null) {
+        pool.query(`
+          UPDATE public.product_variants 
+          SET stock_quantity = $1, size_stock = $2::jsonb
+          WHERE sku = $3;
+        `, [updatedVariantStock, JSON.stringify(updatedSizeStock), item.sku]).catch(e => console.error('[DB] Size stock update error:', e.message));
+      } else {
+        pool.query(`
+          UPDATE public.product_variants 
+          SET stock_quantity = GREATEST(0, stock_quantity - $1) 
+          WHERE sku = $2;
+        `, [item.qty, item.sku]).catch(e => console.error('[DB] Stock update error:', e.message));
+      }
 
       pool.query(`
         UPDATE public.products 
@@ -5085,11 +5181,12 @@ app.post('/api/admin/products', guardSuperAdminWrite, (req, res) => {
       `, [newProd.id, newProd.title, newProd.cat, newProd.targetGender, newProd.id, newProd.design, newProd.hsn, JSON.stringify(newProd.imgs), newProd.warrantyCode]).catch(() => {});
 
       for (const v of newProd.v) {
+        v.sizeStock = buildSizeStockMap(newProd.sizes, v.stock, v.sizeStock);
         pool.query(`
-          INSERT INTO public.product_variants (variant_id, product_id, sku, color_name, color_hex, photo_url, mrp_price, discount_percent, sale_price, stock_quantity)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-          ON CONFLICT (sku) DO UPDATE SET stock_quantity = EXCLUDED.stock_quantity;
-        `, [v.id, newProd.id, v.sku, v.color, v.hex, v.photo, v.mrp, v.d, v.price, v.stock]).catch(() => {});
+          INSERT INTO public.product_variants (variant_id, product_id, sku, color_name, color_hex, photo_url, mrp_price, discount_percent, sale_price, stock_quantity, size_stock)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
+          ON CONFLICT (sku) DO UPDATE SET stock_quantity = EXCLUDED.stock_quantity, size_stock = EXCLUDED.size_stock;
+        `, [v.id, newProd.id, v.sku, v.color, v.hex, v.photo, v.mrp, v.d, v.price, v.stock, JSON.stringify(v.sizeStock || {})]).catch(() => {});
       }
     } catch (e) {
       console.error('[DB] Error persisting product to Neon:', e.message);
@@ -5115,32 +5212,39 @@ app.put('/api/admin/products/:id', guardSuperAdminWrite, async (req, res) => {
     coupon: coupon !== undefined ? Boolean(coupon) : existing.coupon,
     imgs: imgs || existing.imgs,
     sizes: sizes !== undefined ? getSizesForProduct(cat || existing.cat, title || existing.title, sizes) : (existing.sizes || getSizesForProduct(existing.cat, existing.title)),
-    v: variants ? variants.map((x, k) => ({
-      id: `${existing.id}v${k}`,
-      sku: existing.v[k] ? existing.v[k].sku : `ORV-${(cat || existing.cat).slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}-${k + 1}`,
-      color: x.color,
-      hex: x.hex || existing.v[k]?.hex || '#1C1B29',
-      photo: x.photo || existing.v[k]?.photo || (imgs && imgs[0]) || '',
-      mrp: Math.max(Number(x.mrp) || Number(x.price) || 0, Number(x.price) || 0),
-      d: Math.round((1 - (Number(x.price) || 0) / Math.max(Number(x.mrp) || Number(x.price) || 1, Number(x.price) || 1)) * 100),
-      price: Number(x.price) || 0,
-      stock: Math.max(0, Number(x.stock) || 0)
-    })) : existing.v
+    v: variants ? variants.map((x, k) => {
+      const prodSizes = sizes !== undefined ? getSizesForProduct(cat || existing.cat, title || existing.title, sizes) : (existing.sizes || getSizesForProduct(existing.cat, existing.title));
+      const rawStk = Math.max(0, Number(x.stock) || 0);
+      const sStock = buildSizeStockMap(prodSizes, rawStk, x.sizeStock || existing.v[k]?.sizeStock);
+      const finalStk = prodSizes.length > 0 && x.sizeStock ? Object.values(sStock).reduce((s, n) => s + (Number(n) || 0), 0) : rawStk;
+      return {
+        id: `${existing.id}v${k}`,
+        sku: existing.v[k] ? existing.v[k].sku : `ORV-${(cat || existing.cat).slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}-${k + 1}`,
+        color: x.color,
+        hex: x.hex || existing.v[k]?.hex || '#1C1B29',
+        photo: x.photo || existing.v[k]?.photo || (imgs && imgs[0]) || '',
+        mrp: Math.max(Number(x.mrp) || Number(x.price) || 0, Number(x.price) || 0),
+        d: Math.round((1 - (Number(x.price) || 0) / Math.max(Number(x.mrp) || Number(x.price) || 1, Number(x.price) || 1)) * 100),
+        price: Number(x.price) || 0,
+        stock: finalStk,
+        sizeStock: sStock
+      };
+    }) : existing.v
   };
 
   if (pool) {
     try {
       await pool.query(`
         UPDATE public.products 
-        SET title = $1, category_name = $2, design_style = $3, imgs = $4
-        WHERE product_id = $5;
-      `, [PRODUCTS[index].title, PRODUCTS[index].cat, PRODUCTS[index].design, JSON.stringify(PRODUCTS[index].imgs), req.params.id]);
+        SET title = $1, category_name = $2, design_style = $3, imgs = $4, sizes = $5::jsonb
+        WHERE product_id = $6;
+      `, [PRODUCTS[index].title, PRODUCTS[index].cat, PRODUCTS[index].design, JSON.stringify(PRODUCTS[index].imgs), JSON.stringify(PRODUCTS[index].sizes || []), req.params.id]);
 
       if (variants && variants.length) {
         for (const v of PRODUCTS[index].v) {
           await pool.query(`
-            INSERT INTO public.product_variants (variant_id, product_id, sku, color_name, color_hex, photo_url, mrp_price, discount_percent, sale_price, stock_quantity)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            INSERT INTO public.product_variants (variant_id, product_id, sku, color_name, color_hex, photo_url, mrp_price, discount_percent, sale_price, stock_quantity, size_stock)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
             ON CONFLICT (sku) DO UPDATE SET 
               color_name = EXCLUDED.color_name,
               color_hex = EXCLUDED.color_hex,
@@ -5148,8 +5252,9 @@ app.put('/api/admin/products/:id', guardSuperAdminWrite, async (req, res) => {
               mrp_price = EXCLUDED.mrp_price,
               discount_percent = EXCLUDED.discount_percent,
               sale_price = EXCLUDED.sale_price,
-              stock_quantity = EXCLUDED.stock_quantity;
-          `, [v.id, req.params.id, v.sku, v.color, v.hex, v.photo, v.mrp, v.d, v.price, v.stock]);
+              stock_quantity = EXCLUDED.stock_quantity,
+              size_stock = EXCLUDED.size_stock;
+          `, [v.id, req.params.id, v.sku, v.color, v.hex, v.photo, v.mrp, v.d, v.price, v.stock, JSON.stringify(v.sizeStock || {})]);
         }
       }
     } catch (e) {
@@ -6329,7 +6434,8 @@ async function loadInventoryFromDatabase() {
                    'mrp', pv.mrp_price,
                    'd', pv.discount_percent,
                    'price', pv.sale_price,
-                   'stock', pv.stock_quantity
+                   'stock', pv.stock_quantity,
+                   'sizeStock', COALESCE(pv.size_stock, '{}'::jsonb)
                  )
                ) FILTER (WHERE pv.variant_id IS NOT NULL), '[]'
              ) as variants
@@ -6358,27 +6464,40 @@ async function loadInventoryFromDatabase() {
           sold: parseInt(row.total_units_sold) || 0,
           coupon: true,
           imgs: imgs,
-          v: (row.variants || []).map(v => ({
-            id: v.id,
-            sku: v.sku,
-            color: v.color,
-            hex: v.hex || '#1C1B29',
-            photo: v.photo || (imgs[0] || ''),
-            mrp: parseFloat(v.mrp || v.price),
-            d: parseFloat(v.d || 0),
-            price: parseFloat(v.price),
-            stock: parseInt(v.stock || 0)
-          }))
+          v: (row.variants || []).map(v => {
+            const pSizes = getSizesForProduct(row.category_name, row.title);
+            const rawStk = parseInt(v.stock || 0);
+            const sStock = buildSizeStockMap(pSizes, rawStk, v.sizeStock);
+            return {
+              id: v.id,
+              sku: v.sku,
+              color: v.color,
+              hex: v.hex || '#1C1B29',
+              photo: v.photo || (imgs[0] || ''),
+              mrp: parseFloat(v.mrp || v.price),
+              d: parseFloat(v.d || 0),
+              price: parseFloat(v.price),
+              stock: rawStk,
+              sizeStock: sStock
+            };
+          })
         };
+        customProd.sizes = getSizesForProduct(customProd.cat, customProd.title);
         PRODUCTS.unshift(customProd);
         existingIds.add(row.product_id);
       }
     }
 
-    // 2. Synchronize product stock and sales counters
-    const qV = await pool.query('SELECT sku, stock_quantity FROM public.product_variants;');
+    // 2. Synchronize product stock (including per-size stock) and sales counters
+    const qV = await pool.query('SELECT sku, stock_quantity, size_stock FROM public.product_variants;');
     const stockMap = new Map();
-    qV.rows.forEach(r => stockMap.set(r.sku, r.stock_quantity));
+    const sizeStockMap = new Map();
+    qV.rows.forEach(r => {
+      stockMap.set(r.sku, r.stock_quantity);
+      if (r.size_stock && typeof r.size_stock === 'object' && Object.keys(r.size_stock).length > 0) {
+        sizeStockMap.set(r.sku, r.size_stock);
+      }
+    });
 
     const qP = await pool.query('SELECT product_id, title, total_units_sold, warranty_code FROM public.products;');
     const soldMap = new Map();
@@ -6400,9 +6519,17 @@ async function loadInventoryFromDatabase() {
       } else if (p.warrantyCode) {
         pool.query('UPDATE public.products SET warranty_code = $1 WHERE product_id = $2 AND warranty_code IS NULL;', [p.warrantyCode, p.id]).catch(() => {});
       }
+      const pSizes = getSizesForProduct(p.cat, p.title, p.sizes);
       for (const v of p.v) {
         if (stockMap.has(v.sku)) {
           v.stock = stockMap.get(v.sku);
+        }
+        if (pSizes.length > 0) {
+          const dbSizeObj = sizeStockMap.get(v.sku) || null;
+          v.sizeStock = buildSizeStockMap(pSizes, v.stock, dbSizeObj);
+          if (dbSizeObj) {
+            v.stock = Object.values(v.sizeStock).reduce((s, n) => s + (Number(n) || 0), 0);
+          }
         }
       }
     }

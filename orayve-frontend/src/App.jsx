@@ -1277,7 +1277,21 @@ export default function App() {
     return [];
   }, []);
 
+  const getSizeStock = useCallback((prod, variant, sz) => {
+    const baseStock = Math.max(0, Number(variant?.stock ?? 0));
+    const sizes = getProductSizes(prod);
+    if (!sizes.length || !sz) return baseStock;
+    const sMap = variant?.sizeStock;
+    if (sMap && typeof sMap === 'object' && !Array.isArray(sMap) && Object.keys(sMap).length > 0) {
+      return Math.max(0, Number(sMap[sz] ?? 0));
+    }
+    return baseStock;
+  }, [getProductSizes]);
+
   const [selectedSize, setSelectedSize] = useState('');
+  const [confirmDeleteAddr, setConfirmDeleteAddr] = useState(null);
+  const [isDeletingAddr, setIsDeletingAddr] = useState(false);
+  const isOrderConfirmedRef = useRef(false);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [crossSellItems, setCrossSellItems] = useState([]);
   const [cartCrossSellItems, setCartCrossSellItems] = useState([]);
@@ -1374,6 +1388,9 @@ export default function App() {
     } catch {}
     return 1;
   });
+  useEffect(() => {
+    isOrderConfirmedRef.current = view === 'checkout' && checkoutStep === 3;
+  }, [view, checkoutStep]);
   const [selectedAddrId, setSelectedAddrId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [lastPlacedOrder, setLastPlacedOrder] = useState(null);
@@ -2564,9 +2581,9 @@ export default function App() {
       // Pressing Back from My Orders will naturally return to Order Confirmed (step 3) first so user can still view the bill
       if (
         !wasClosingModal &&
-        prevSnap?.view === 'checkout' &&
-        prevSnap?.checkoutStep === 3
+        (isOrderConfirmedRef.current || (prevSnap?.view === 'checkout' && prevSnap?.checkoutStep === 3))
       ) {
+        isOrderConfirmedRef.current = false;
         orderCompletedFlowRef.current = false;
         closeAllModals();
         setCheckoutStep(1);
@@ -5339,7 +5356,9 @@ export default function App() {
     setShowAllReviews(false);
     setPincodeResult(null);
     const sizes = getProductSizes(p);
-    setSelectedSize(sizes[0] || '');
+    const firstVar = p.v?.[activeVariants[p.id] || 0] || p.v?.[0];
+    const firstAvail = sizes.find(sz => getSizeStock(p, firstVar, sz) > 0) || sizes[0] || '';
+    setSelectedSize(firstAvail);
     const activeV = getActiveVariant(p);
     fetch(`/api/catalog/cross-sell?pids=${encodeURIComponent(p.id)}&colors=${encodeURIComponent(activeV?.color || '')}&cat=${encodeURIComponent(p.cat)}&limit=4`)
       .then(r => r.json())
@@ -7697,9 +7716,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT & AURA CLUB (Shown when browsing sections on Mobile, Laptop & PC) */}
+          {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT, AURA CLUB & CURATED LOOK */}
           <div className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden'} w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5`}>
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3.5">
               
               {/* Card 1: The Private Vault & AI Stylist (Light Warm Champagne Theme) */}
               <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EDE2CF] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
@@ -7807,6 +7826,50 @@ export default function App() {
                   </div>
                 </div>
               )}
+
+              {/* Card 3: Curated Look & AI Luxury Stylist (Light Warm Champagne Theme) */}
+              <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F5EFE4] to-[#EBDDC8] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
+                <img
+                  src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=800&q=85"
+                  alt="Curated Look AI Stylist"
+                  className="absolute inset-0 w-full h-full object-cover object-center opacity-15 group-hover:scale-105 transition-transform duration-700 pointer-events-none"
+                  loading="lazy"
+                />
+                <div className="relative z-10 flex flex-col justify-between h-full">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
+                      <Sparkles className="w-2.5 h-2.5 text-brass" />
+                      <span>Curated Look</span>
+                    </span>
+                    <span className="text-[8px] sm:text-[10px] font-mono text-brass font-bold tracking-tight">
+                      AI STYLIST
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5 my-auto">
+                    <h3 className="serif text-xs sm:text-base font-bold text-ink truncate">
+                      AI Luxury Stylist
+                    </h3>
+                    <p className="text-[9px] sm:text-xs text-ink/70 font-medium truncate">
+                      Personalised Atelier Ensembles
+                    </p>
+                  </div>
+
+                  <div className="pt-1.5 sm:pt-2 mt-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStylist(true);
+                        if (!stylistBundle) fetchStylistRecommendation('black-tie');
+                      }}
+                      className="w-full py-1 sm:py-1.5 rounded-lg bg-ink text-bone hover:bg-brass hover:text-ink text-[10px] sm:text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer text-center active:scale-95"
+                    >
+                      <Sparkles className="w-3 h-3 text-gold" />
+                      <span>Curate My Look →</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
 
             </div>
           </div>
@@ -8686,16 +8749,20 @@ export default function App() {
                   <span className={`text-[11px] font-semibold ${stCls}`}>{stMsg}</span>
                 </div>
 
-                {/* Production Size Selector & Interactive Size Guide */}
+                {/* Production Size Selector & Interactive Size Guide (with Per-Size Stock) */}
                 {(() => {
                   const availSizes = getProductSizes(p);
                   if (!availSizes.length) return null;
-                  const activeSz = availSizes.includes(selectedSize) ? selectedSize : availSizes[0];
+                  const activeSz = availSizes.includes(selectedSize) ? selectedSize : (availSizes.find(sz => getSizeStock(p, v, sz) > 0) || availSizes[0]);
+                  const activeSzStock = getSizeStock(p, v, activeSz);
                   return (
-                    <div className="space-y-2 pt-1">
+                    <div className="space-y-1.5 pt-0.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-ink">
                           Select Size: <span className="text-amber-900 font-extrabold">{activeSz}</span>
+                          <span className={`ml-2 text-[10px] font-semibold ${activeSzStock < 1 ? 'text-rose-600' : activeSzStock <= 4 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                            {activeSzStock < 1 ? '· Out of stock' : activeSzStock <= 4 ? `· Only ${activeSzStock} left` : '· Available'}
+                          </span>
                         </span>
                         <button
                           type="button"
@@ -8706,26 +8773,36 @@ export default function App() {
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {availSizes.map(sz => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() => setSelectedSize(sz)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                              activeSz === sz
-                                ? 'bg-ink text-bone border-ink shadow-xs'
-                                : 'bg-white text-ink border-ink/20 hover:border-brass'
-                            }`}
-                          >
-                            {sz}
-                          </button>
-                        ))}
+                        {availSizes.map(sz => {
+                          const szStock = getSizeStock(p, v, sz);
+                          const isOut = szStock < 1;
+                          return (
+                            <button
+                              key={sz}
+                              type="button"
+                              onClick={() => setSelectedSize(sz)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                activeSz === sz
+                                  ? (isOut ? 'bg-rose-50 text-rose-700 border-rose-400 shadow-xs' : 'bg-ink text-bone border-ink shadow-xs')
+                                  : (isOut ? 'bg-bone/60 text-ink/40 border-ink/10 line-through hover:border-rose-300' : 'bg-white text-ink border-ink/20 hover:border-brass')
+                              }`}
+                              title={isOut ? `${sz} — Out of stock` : `${sz} (${szStock} in stock)`}
+                            >
+                              {sz}{isOut ? ' (Out)' : ''}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );
                 })()}
 
                 {/* Purchase Actions */}
+                {(() => {
+                  const availSizes = getProductSizes(p);
+                  const activeSz = availSizes.length ? (availSizes.includes(selectedSize) ? selectedSize : (availSizes.find(sz => getSizeStock(p, v, sz) > 0) || availSizes[0])) : '';
+                  const effectiveStock = availSizes.length ? getSizeStock(p, v, activeSz) : v.stock;
+                  return (
                 <div className="flex items-center gap-2 pt-0.5">
                   <button
                     type="button"
@@ -8736,12 +8813,12 @@ export default function App() {
                     <Share2 className="w-3.5 h-3.5 text-brass" />
                     <span className="hidden sm:inline">Share</span>
                   </button>
-                  {v.stock < 1 ? (
+                  {effectiveStock < 1 ? (
                     <button
                       disabled
-                      className="flex-1 py-2 rounded-xl bg-ink/15 text-ink/50 font-bold text-xs cursor-not-allowed"
+                      className="flex-1 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs cursor-not-allowed"
                     >
-                      Out of stock
+                      Out of stock{activeSz ? ` (${activeSz})` : ''}
                     </button>
                   ) : cartQty > 0 ? (
                     <div className="flex-1 flex items-center gap-2">
@@ -8757,20 +8834,19 @@ export default function App() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => addToCart(p.id, v.id, selectedSize || getProductSizes(p)[0] || '')}
+                      onClick={() => addToCart(p.id, v.id, activeSz)}
                       className="flex-1 py-2 rounded-xl border-2 border-ink text-ink font-bold text-xs hover:bg-ink hover:text-bone transition cursor-pointer"
                     >
                       Add to Bag
                     </button>
                   )}
 
-                  {v.stock >= 1 && (
+                  {effectiveStock >= 1 && (
                     <button
                       type="button"
                       onClick={() => {
-                        const sz = selectedSize || getProductSizes(p)[0] || '';
-                        if (!cart.some(c => c.vid === v.id && (c.size || '') === sz)) {
-                          setCart([...cart, { pid: p.id, vid: v.id, size: sz, q: 1 }]);
+                        if (!cart.some(c => c.vid === v.id && (c.size || '') === activeSz)) {
+                          setCart([...cart, { pid: p.id, vid: v.id, size: activeSz, q: 1 }]);
                         }
                         proceedToCheckout();
                       }}
@@ -8780,6 +8856,8 @@ export default function App() {
                     </button>
                   )}
                 </div>
+                  );
+                })()}
 
                 {/* Kanpur Atelier Provenance + Doorstep Express Delivery (2-col on PC to save vertical height) */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-stretch">
@@ -9342,7 +9420,7 @@ export default function App() {
                 const progress = Math.min(100, Math.round((cartSummary.sub / milestone) * 100));
                 const remaining = Math.max(0, milestone - cartSummary.sub);
                 return (
-                  <div className="mb-4 rounded-2xl bg-white border border-brass/30 p-3.5 shadow-2xs space-y-2">
+                  <div className="mb-2.5 rounded-xl bg-white border border-brass/30 px-3 py-2 shadow-2xs space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-ink">
                         {remaining > 0
@@ -9363,14 +9441,14 @@ export default function App() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start w-full min-w-0 max-w-full">
               
-              {/* Items List */}
+              {/* Items List + Left-Column Budget Add-Ons (fills empty space & boosts cart value) */}
               <div className="lg:col-span-2 space-y-3 w-full min-w-0 max-w-full">
                 {cartSummary.items.map(({ p, v, q, size }) => (
-                  <div key={`${v.id}-${size || 'std'}`} className="bg-white p-3 sm:p-4 rounded-xl border border-ink/10 flex gap-3 shadow-sm w-full min-w-0 max-w-full overflow-hidden">
+                  <div key={`${v.id}-${size || 'std'}`} className="bg-white p-3 rounded-xl border border-ink/10 flex gap-3 shadow-sm w-full min-w-0 max-w-full overflow-hidden">
                     {/* Clickable Product Thumbnail */}
                     <div 
                       onClick={() => openProduct(p.id, 'cart')}
-                      className="w-18 h-18 sm:w-20 sm:h-20 rounded-lg overflow-hidden shrink-0 bg-ink cursor-pointer hover:opacity-90 transition group"
+                      className="w-16 h-16 sm:w-18 sm:h-18 rounded-lg overflow-hidden shrink-0 bg-ink cursor-pointer hover:opacity-90 transition group"
                       title="View product details"
                     >
                       <img
@@ -9406,7 +9484,7 @@ export default function App() {
                       </div>
 
                       {/* Stepper, Total & Remove Button (Responsive Row) */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-ink/5 w-full min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-ink/5 w-full min-w-0">
                         <div className="flex items-center gap-2.5 shrink-0">
                           {renderStepper(p.id, v.id, q, size)}
                           <span className="text-xs sm:text-sm font-bold text-ink whitespace-nowrap">{inr(v.price * q)}</span>
@@ -9421,10 +9499,68 @@ export default function App() {
                     </div>
                   </div>
                 ))}
+
+                {/* Frequently Bought Together / Affordable Add-Ons (Excludes items already in bag) */}
+                {(() => {
+                  const inBagPids = new Set(cartSummary.items.map(it => it.p.id));
+                  const budgetAddOns = products
+                    .filter(pr => !inBagPids.has(pr.id) && pr.v?.[0] && Number(pr.v[0].stock || 0) > 0)
+                    .slice()
+                    .sort((a, b) => (a.v[0]?.price || a.p || 9999) - (b.v[0]?.price || b.p || 9999))
+                    .slice(0, 4);
+                  if (!budgetAddOns.length) return null;
+                  return (
+                    <div className="bg-white rounded-2xl border border-brass/25 p-3 sm:p-4 shadow-xs space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-widest text-brass">Frequently Bought Together</span>
+                          <h3 className="serif text-sm sm:text-base font-bold text-ink">Value Add-Ons &amp; Bag Boosters</h3>
+                        </div>
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          Quick Add
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {budgetAddOns.map(bp => {
+                          const bv = bp.v[0];
+                          const bpSizes = getProductSizes(bp);
+                          const bpSize = bpSizes.find(sz => getSizeStock(bp, bv, sz) > 0) || bpSizes[0] || '';
+                          return (
+                            <div key={bp.id} className="flex items-center gap-2.5 p-2 rounded-xl bg-[#FAF8F5] border border-ink/10 hover:border-brass/50 transition">
+                              <img
+                                src={imgUrl(bv)}
+                                alt={bp.title}
+                                onClick={() => openProduct(bp.id, 'cart')}
+                                onError={e => { e.currentTarget.src = FB; }}
+                                className="w-12 h-12 rounded-lg object-cover shrink-0 cursor-pointer bg-bone"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p onClick={() => openProduct(bp.id, 'cart')} className="text-xs font-bold text-ink truncate cursor-pointer hover:text-brass">{bp.title}</p>
+                                <p className="text-[10px] text-ink/60 truncate">{bp.cat} · {bv.color}</p>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <span className="text-xs font-black text-ink">{inr(bv.price)}</span>
+                                  <span className="text-[10px] text-ink/40 line-through">{inr(bv.mrp)}</span>
+                                  <span className="text-[10px] font-bold text-emerald-700">{bv.d}% off</span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => addToCart(bp.id, bv.id, bpSize)}
+                                className="px-2.5 py-1.5 rounded-lg bg-ink text-bone hover:bg-brass hover:text-ink text-[11px] font-bold transition shrink-0 cursor-pointer"
+                              >
+                                + Add
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
-              {/* Order Summary Sidebar */}
-              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-ink/10 space-y-3.5 text-xs shadow-sm w-full min-w-0 max-w-full overflow-hidden">
+              {/* Compact Order Summary Sidebar (Proceed to Checkout visible immediately) */}
+              <div className="bg-white p-3 sm:p-4 rounded-2xl border border-ink/10 space-y-2.5 text-xs shadow-sm w-full min-w-0 max-w-full overflow-hidden lg:sticky lg:top-16">
                 <div className="w-full min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 w-full min-w-0">
                     <p className="font-bold text-xs text-ink flex items-center gap-1.5 shrink-0">
@@ -9661,12 +9797,7 @@ export default function App() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setAddresses(prev => prev.filter(x => x.id !== a.id));
-                                if (selectedAddrId === a.id) {
-                                  const rem = userAddrs.filter(x => x.id !== a.id);
-                                  setSelectedAddrId(rem[0]?.id || null);
-                                }
-                                showToast('Address removed');
+                                setConfirmDeleteAddr(a);
                               }}
                               className="text-ink/40 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer"
                               title="Delete address"
@@ -16368,8 +16499,6 @@ export default function App() {
                         if (authAfterRedirect) {
                           setAuthAfterRedirect(false);
                           proceedToCheckout();
-                        } else {
-                          setView('store');
                         }
                       } catch {
                         const nu = {
@@ -16393,8 +16522,6 @@ export default function App() {
                         if (authAfterRedirect) {
                           setAuthAfterRedirect(false);
                           proceedToCheckout();
-                        } else {
-                          setView('store');
                         }
                       }
                     }
@@ -19036,6 +19163,89 @@ export default function App() {
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-brass to-gold text-ink font-bold text-xs uppercase tracking-wider hover:brightness-110 transition shadow-md shrink-0 cursor-pointer"
               >
                 Copy Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* DELETE SAVED ADDRESS CONFIRMATION MODAL                              */}
+      {/* ==================================================================== */}
+      {confirmDeleteAddr && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={e => { if (e.target === e.currentTarget && !isDeletingAddr) setConfirmDeleteAddr(null); }}
+        >
+          <div className="bg-[#FAF8F5] text-ink rounded-2xl max-w-md w-full p-5 shadow-2xl border border-brass/40 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-rose-600">Confirm Deletion</span>
+                <h3 className="serif text-lg font-bold text-ink mt-0.5">Delete Saved Address?</h3>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingAddr}
+                onClick={() => setConfirmDeleteAddr(null)}
+                className="w-7 h-7 rounded-full border border-ink/20 bg-white flex items-center justify-center text-ink cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="p-3 rounded-xl bg-white border border-ink/10 text-xs space-y-1">
+              <p className="font-bold text-ink">{confirmDeleteAddr.name} · +91 {confirmDeleteAddr.phone}</p>
+              <p className="text-ink/70">{confirmDeleteAddr.flat ? `${confirmDeleteAddr.flat}, ` : ''}{confirmDeleteAddr.street}</p>
+              <p className="text-ink/70">{confirmDeleteAddr.city}, {confirmDeleteAddr.state || 'India'} — <span className="font-mono font-bold text-ink">{confirmDeleteAddr.pin}</span></p>
+            </div>
+            <p className="text-xs text-ink/70">
+              Are you sure you want to permanently remove this saved address from your account? This action cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingAddr}
+                onClick={() => setConfirmDeleteAddr(null)}
+                className="px-4 py-2 rounded-xl border border-ink/20 bg-white text-ink text-xs font-bold hover:bg-bone transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingAddr}
+                onClick={async () => {
+                  const target = confirmDeleteAddr;
+                  if (!target) return;
+                  setIsDeletingAddr(true);
+                  try {
+                    const res = await fetch(
+                      `/api/users/addresses/${encodeURIComponent(target.id)}?pin=${encodeURIComponent(target.pin || '')}&street=${encodeURIComponent(target.street || '')}`,
+                      { method: 'DELETE' }
+                    );
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.success) {
+                      showToast(json.message || 'Failed to delete address from database', true);
+                      return;
+                    }
+                    setAddresses(prev => {
+                      const next = prev.filter(x => x.id !== target.id);
+                      if (selectedAddrId === target.id) {
+                        const curMob = String(currentUser?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+                        const rem = next.filter(x => !x.m || String(x.m).replace(/[^0-9]/g, '').slice(-10) === curMob);
+                        setSelectedAddrId(rem[0]?.id || null);
+                      }
+                      return next;
+                    });
+                    setConfirmDeleteAddr(null);
+                    showToast('Address deleted permanently');
+                  } catch {
+                    showToast('Network error deleting address. Please try again.', true);
+                  } finally {
+                    setIsDeletingAddr(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingAddr ? 'Deleting...' : 'Delete Permanently'}
               </button>
             </div>
           </div>
