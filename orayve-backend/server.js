@@ -2345,10 +2345,16 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   const billLines = processedItems.map(it =>
     `• ${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''}) x${it.qty} @ ₹${it.price} = ₹${it.price * it.qty}`
   ).join('\n');
+  const resolveEmailImg = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=240&q=80';
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    if (s.startsWith('/')) return `https://orayve-backend.onrender.com${s}`;
+    return `https://images.unsplash.com/${s.startsWith('photo-') ? s : `photo-${s}`}?auto=format&fit=crop&w=240&q=80`;
+  };
   const billHtmlRows = processedItems.map(it => {
-    const thumb = it.photo && String(it.photo).startsWith('http')
-      ? `<img src="${it.photo}" alt="${it.title}" width="54" height="54" style="width:54px;height:54px;max-width:54px;object-fit:cover;border-radius:8px;border:1px solid #E5E0D5;display:block;" />`
-      : '';
+    const imgSrc = resolveEmailImg(it.photo);
+    const thumb = `<img src="${imgSrc}" alt="${it.title}" width="54" height="54" style="width:54px;height:54px;max-width:54px;object-fit:cover;border-radius:8px;border:1px solid #E5E0D5;display:block;" />`;
     return `<tr>
       <td style="padding:10px 6px;border-bottom:1px solid #EFECE6;width:60px;vertical-align:top;">${thumb}</td>
       <td style="padding:10px 6px;border-bottom:1px solid #EFECE6;vertical-align:top;word-break:break-word;">
