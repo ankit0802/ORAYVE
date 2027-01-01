@@ -1853,7 +1853,7 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   }
   const orderPin = addr.pin || addr.pincode;
   const orderPinCheck = await verifyIndianPincode(orderPin);
-  if (!orderPinCheck.valid) {
+  if (!orderPinCheck.valid && orderPinCheck.status !== 503) {
     return res.status(400).json({ success: false, message: orderPinCheck.message || 'Please enter a valid Indian pincode' });
   }
   const hasAnyRazorpayField = Boolean(razorpayPaymentId || razorpayOrderId || razorpaySignature);

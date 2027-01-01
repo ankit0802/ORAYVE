@@ -5288,41 +5288,8 @@ export default function App() {
     };
     orderData.gst = computeOrderGstDetails(orderData);
 
-    // If Aura points were redeemed, deduct from user passbook immediately
-    if (auraPtsUsed > 0) {
-      setWalletPoints(prev => Math.max(0, prev - auraPtsUsed));
-      setWalletTransactions(prev => [
-        {
-          id: 'tx_redeem_' + Date.now(),
-          type: 'DEBIT',
-          points: auraPtsUsed,
-          amount: auraPtsUsed,
-          orderId: orderId,
-          description: `Redeemed ${auraPtsUsed} Aura Points for Order #${orderId}`,
-          status: 'SUCCESS',
-          date: 'Just now'
-        },
-        ...prev
-      ]);
-      setApplyAuraPoints(false);
-      setRedeemedAuraPoints(0);
-    }
-
-    // Decrement stock client-side immediately
-    setProducts(prev => prev.map(p => {
-      const match = cartSummary.items.filter(it => it.p.id === p.id);
-      if (!match.length) return p;
-      return {
-        ...p,
-        sold: (p.sold || 0) + match.reduce((s, it) => s + it.q, 0),
-        v: p.v.map(v => {
-          const m = match.find(it => it.v.id === v.id);
-          return m ? { ...v, stock: Math.max(0, v.stock - m.q) } : v;
-        })
-      };
-    }));
-
-    // Post order to live backend (Neon PostgreSQL)
+    // Post order to live backend (Neon PostgreSQL) FIRST — never fake-confirm on API rejection
+    let confirmedOrder = null;
     try {
       const res = await fetch('/api/checkout/place-order', {
         method: 'POST',
@@ -5338,18 +5305,43 @@ export default function App() {
           auraPoints: auraPtsUsed
         })
       });
-      const data = await res.json();
-      if (data.success && data.data) {
-        setOrders(prev => [data.data, ...prev.filter(o => o.id !== data.data.id)]);
-        setLastPlacedOrder(data.data);
-      } else {
-        setOrders(prev => [orderData, ...prev]);
-        setLastPlacedOrder(orderData);
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        showToast('Session expired. Please sign in again to place your order.', true);
+        setAuthModal('login');
+        setAuthAfterRedirect(true);
+        return;
       }
+      if (!res.ok || !data.success || !data.data) {
+        return showToast(data.message || 'Unable to place order. Please try again.', true);
+      }
+      confirmedOrder = data.data;
     } catch {
-      setOrders(prev => [orderData, ...prev]);
-      setLastPlacedOrder(orderData);
+      return showToast('Network error connecting to server. Please check your connection and retry.', true);
     }
+
+    // If Aura points were redeemed, deduct from user passbook after backend confirms
+    if (auraPtsUsed > 0) {
+      setWalletPoints(prev => Math.max(0, prev - auraPtsUsed));
+      setWalletTransactions(prev => [
+        {
+          id: 'tx_redeem_' + Date.now(),
+          type: 'DEBIT',
+          points: auraPtsUsed,
+          amount: auraPtsUsed,
+          orderId: confirmedOrder.id,
+          description: `Redeemed ${auraPtsUsed} Aura Points for Order #${confirmedOrder.id}`,
+          status: 'SUCCESS',
+          date: 'Just now'
+        },
+        ...prev
+      ]);
+      setApplyAuraPoints(false);
+      setRedeemedAuraPoints(0);
+    }
+
+    setOrders(prev => [confirmedOrder, ...prev.filter(o => o.id !== confirmedOrder.id)]);
+    setLastPlacedOrder(confirmedOrder);
 
     // Refresh live inventory & orders from Neon DB
     refreshLiveProducts();
@@ -5361,7 +5353,7 @@ export default function App() {
     orderCompletedFlowRef.current = true;
     setCheckoutStep(3);
     playOrderSuccessSound();
-    showToast(`Order ${orderId} confirmed!`);
+    showToast(`Order ${confirmedOrder.id} confirmed!`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
