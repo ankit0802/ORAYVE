@@ -240,6 +240,7 @@ export const computeOrderGstDetails = (order) => {
       index: idx + 1,
       title: it.title || 'Luxury Product',
       color: it.color || 'Standard',
+      size: it.size || it.selected_size || '',
       sku: it.sku || `ORV-${idx + 1}`,
       cat: it.cat || catName,
       hsn: itemHsn,
@@ -1653,6 +1654,7 @@ export default function App() {
   const [returnSelectedItems, setReturnSelectedItems] = useState([]);
   const [returnRefundPref, setReturnRefundPref] = useState('WALLET'); // 'WALLET' | 'ORIGINAL'
   const [returnReplacementVariant, setReturnReplacementVariant] = useState('Same product & colorway replacement');
+  const [returnExchangeSize, setReturnExchangeSize] = useState('');
   const [returnPhotos, setReturnPhotos] = useState([]);
   const [returnPhotoInput, setReturnPhotoInput] = useState('');
   const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
@@ -4307,6 +4309,7 @@ export default function App() {
     setReturnSelectedItems(order.items ? [...order.items] : []);
     setReturnRefundPref('WALLET');
     setReturnReplacementVariant('Same product & colorway replacement');
+    setReturnExchangeSize('');
     setReturnPhotos([]);
     setReturnPhotoInput('');
   };
@@ -4366,6 +4369,7 @@ export default function App() {
       items: returnSelectedItems,
       refundMethod: isWallet ? 'WALLET' : 'ORIGINAL',
       replacementVariant: returnReplacementVariant,
+      exchangeSize: isReplace ? returnExchangeSize : '',
       photos: returnPhotos
     };
 
@@ -4376,13 +4380,6 @@ export default function App() {
       status: 'IN_PROCESS'
     };
 
-    // Update frontend state immediately
-    setOrders(prev => prev.map(o => o.id === returnModalOrder.id ? {
-      ...o,
-      status: nextStatus,
-      returnInfo: newReturnInfo
-    } : o));
-
     try {
       const returnRes = await fetch(`/api/orders/${returnModalOrder.id}/return`, {
         method: 'POST',
@@ -4390,15 +4387,22 @@ export default function App() {
         body: JSON.stringify(returnPayload)
       });
       const returnJson = await returnRes.json().catch(() => null);
-      if (returnJson?.success && returnJson?.data) {
-        setOrders(prev => prev.map(o => o.id === returnModalOrder.id ? {
-          ...o,
-          status: returnJson.data.status,
-          returnInfo: returnJson.data.returnInfo
-        } : o));
+      if (!returnRes.ok || (returnJson && returnJson.success === false)) {
+        setIsSubmittingReturn(false);
+        return showToast(returnJson?.message || 'Unable to submit return/exchange request', true);
       }
+      setOrders(prev => prev.map(o => o.id === returnModalOrder.id ? {
+        ...o,
+        status: returnJson?.data?.status ?? nextStatus,
+        returnInfo: returnJson?.data?.returnInfo ?? newReturnInfo
+      } : o));
     } catch (err) {
       console.warn('Backend return sync warning:', err);
+      setOrders(prev => prev.map(o => o.id === returnModalOrder.id ? {
+        ...o,
+        status: nextStatus,
+        returnInfo: newReturnInfo
+      } : o));
     }
 
     refreshLiveOrders();
@@ -10971,11 +10975,18 @@ export default function App() {
                                           {item.title}
                                         </button>
 
-                                        <div className="flex items-center justify-between text-[11px] text-ink/70 mb-2">
-                                          <span className="px-1.5 py-0.2 rounded bg-bone border border-ink/10 text-[10px] font-medium truncate max-w-[80px]">
-                                            {item.color || 'Standard'}
-                                          </span>
-                                          <span className="font-semibold text-ink text-xs">
+                                        <div className="flex items-center justify-between gap-1.5 text-[11px] text-ink/70 mb-2">
+                                          <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                            <span className="px-1.5 py-0.2 rounded bg-bone border border-ink/10 text-[10px] font-medium truncate max-w-[80px]">
+                                              {item.color || 'Standard'}
+                                            </span>
+                                            {(item.size || item.selected_size) && (
+                                              <span className="px-1.5 py-0.2 rounded bg-amber-50 border border-brass/40 text-[10px] font-bold text-ink">
+                                                Size: {item.size || item.selected_size}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="font-semibold text-ink text-xs shrink-0">
                                             {inr(p * q)}
                                           </span>
                                         </div>
@@ -17285,7 +17296,9 @@ export default function App() {
                           <td className="p-2.5 text-ink/50 text-center font-mono">{item.index}</td>
                           <td className="p-2.5">
                             <b className="text-ink block">{item.title}</b>
-                            <span className="text-[10px] text-ink/60 block">{item.cat} · {item.color} · SKU: {item.sku}</span>
+                            <span className="text-[10px] text-ink/60 block">
+                              {item.cat} · {item.color}{item.size ? ` · Size: ${item.size}` : ''} · SKU: {item.sku}
+                            </span>
                           </td>
                           <td className="p-2.5 text-center font-mono text-[11px]">{item.hsn}</td>
                           <td className="p-2.5 text-center font-bold">{item.qty}</td>
@@ -18143,7 +18156,9 @@ export default function App() {
                                 className="text-brass focus:ring-brass rounded"
                               />
                               <span className="text-xs text-ink">{item.title}</span>
-                              <span className="text-[10px] text-ink/50 font-mono">({item.color || 'Standard'})</span>
+                              <span className="text-[10px] text-ink/50 font-mono">
+                                ({item.color || 'Standard'}{(item.size || item.selected_size) ? ` · Size: ${item.size || item.selected_size}` : ''})
+                              </span>
                             </div>
                             <span className="text-xs text-ink font-semibold">{inr(item.price)}</span>
                           </label>
@@ -18219,20 +18234,88 @@ export default function App() {
                   />
                 </div>
 
-                {/* Replacement preference or Refund preference */}
-                {returnModalType === 'REPLACE' ? (
-                  <div>
-                    <label className="block text-[11px] font-bold text-ink/80 mb-1">
-                      Replacement Preference *
-                    </label>
-                    <input
-                      value={returnReplacementVariant}
-                      onChange={e => setReturnReplacementVariant(e.target.value)}
-                      placeholder="e.g. Same product in Pitch Black or Cognac Tan"
-                      className="w-full text-xs"
-                    />
+                {/* Replacement preference (with Size Exchange & Stock Availability check) or Refund preference */}
+                {returnModalType === 'REPLACE' ? (() => {
+                  const targetItem = returnSelectedItems[0] || returnModalOrder.items?.[0];
+                  const matchedProd = targetItem ? (products.find(p => (targetItem.pid && p.id === targetItem.pid) || p.title === targetItem.title) || products.find(p => p.cat === targetItem.cat)) : null;
+                  const matchedVar = matchedProd ? (matchedProd.v?.find(v => v.id === targetItem?.vid || v.color === targetItem?.color) || matchedProd.v?.[0]) : null;
+                  const availSizes = matchedProd ? getProductSizes(matchedProd) : [];
+                  const currentOrdSize = targetItem?.size || targetItem?.selected_size || '';
+                  const inStockAltSizes = availSizes.filter(sz => sz !== currentOrdSize && getSizeStock(matchedProd, matchedVar, sz) > 0);
+                  return (
+                  <div className="space-y-3">
+                    {availSizes.length > 0 && (
+                      <div className="p-3 rounded-xl bg-bone/50 border border-brass/30 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-[11px] font-bold text-ink">
+                            Select New Size for Exchange *
+                          </label>
+                          {currentOrdSize && (
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white border border-ink/15 text-ink/70">
+                              Ordered: {currentOrdSize}
+                            </span>
+                          )}
+                        </div>
+                        {inStockAltSizes.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {availSizes.map(sz => {
+                              const szStk = getSizeStock(matchedProd, matchedVar, sz);
+                              const isCurrent = sz === currentOrdSize;
+                              const isOut = szStk < 1;
+                              const disabled = isCurrent || isOut;
+                              return (
+                                <button
+                                  key={sz}
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => setReturnExchangeSize(sz)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                                    returnExchangeSize === sz
+                                      ? 'bg-ink text-bone border-ink shadow-xs cursor-pointer'
+                                      : disabled
+                                      ? 'bg-white/60 text-ink/35 border-ink/10 line-through cursor-not-allowed'
+                                      : 'bg-white text-ink border-ink/20 hover:border-brass cursor-pointer'
+                                  }`}
+                                  title={isCurrent ? 'Currently ordered size' : isOut ? 'Out of stock' : `${szStk} available`}
+                                >
+                                  {sz}{isCurrent ? ' (Yours)' : isOut ? ' (Out)' : ''}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] space-y-2">
+                            <p className="font-semibold">
+                              Other sizes are currently out of stock. Please try again after some time when restocked, or you can choose <b>Return &amp; Refund</b> instead.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReturnModalType('RETURN');
+                                setReturnReason('Size / Dimension not suitable');
+                              }}
+                              className="px-3 py-1 rounded-lg bg-ink text-bone text-[10px] font-bold hover:bg-brass hover:text-ink transition cursor-pointer"
+                            >
+                              Switch to Return &amp; Refund →
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div>
+                      <label className="block text-[11px] font-bold text-ink/80 mb-1">
+                        Replacement Preference *
+                      </label>
+                      <input
+                        value={returnReplacementVariant}
+                        onChange={e => setReturnReplacementVariant(e.target.value)}
+                        placeholder="e.g. Same product in Pitch Black or Cognac Tan"
+                        className="w-full text-xs"
+                      />
+                    </div>
                   </div>
-                ) : (
+                  );
+                })() : (
                   <div className="space-y-3">
                     <div>
                       <label className="block text-[11px] font-bold text-ink/80 mb-1.5">

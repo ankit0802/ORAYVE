@@ -1610,6 +1610,7 @@ function computeServerGstDetails(order) {
       index: idx + 1,
       title: it.title || 'Luxury Product',
       color: it.color || 'Standard',
+      size: it.size || it.selected_size || '',
       sku: it.sku || `ORV-${idx + 1}`,
       cat: it.cat || catName,
       hsn: itemHsn,
@@ -2229,7 +2230,7 @@ app.get('/api/orders/:id/invoice', requireAuth, async (req, res) => {
         const r = q.rows[0];
         let parsedAddr = r.addr;
         try { if (typeof r.addr === 'string') parsedAddr = JSON.parse(r.addr); } catch {}
-        const itQ = await pool.query('SELECT product_title as title, color_name as color, sku, hsn_code as hsn, unit_price as price, quantity as qty FROM public.order_items WHERE order_id = $1;', [r.order_id]);
+        const itQ = await pool.query('SELECT product_title as title, color_name as color, selected_size as size, sku, hsn_code as hsn, unit_price as price, quantity as qty FROM public.order_items WHERE order_id = $1;', [r.order_id]);
         order = { ...r, addr: parsedAddr || {}, items: itQ.rows || [] };
       }
     } catch (e) {
@@ -2312,7 +2313,7 @@ app.get('/api/orders/:id/invoice', requireAuth, async (req, res) => {
       doc.rect(35, y - 2, 525, 18).fill('#FCFBF9');
     }
     doc.fillColor('#1C1B29').font('Helvetica-Bold').text(it.title, 40, y, { width: 160, lineBreak: false });
-    doc.font('Helvetica').fillColor('#666666').text(`${it.color} · ${it.sku}`, 40, y + 8, { width: 160, lineBreak: false });
+    doc.font('Helvetica').fillColor('#666666').text(`${it.color}${it.size ? ` · Size: ${it.size}` : ''} · ${it.sku}`, 40, y + 8, { width: 160, lineBreak: false });
     doc.fillColor('#333333');
     doc.text(it.hsn, 205, y);
     doc.text(String(it.qty), 255, y);
@@ -4095,7 +4096,7 @@ app.post('/api/orders/:id/cancel', requireAuth, async (req, res) => {
 
 // POST /api/orders/:id/return (Authenticated order owner or Admin requests return or replacement)
 app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
-  const { type, reason, condition, comments, items, refundMethod, replacementVariant, photos } = req.body;
+  const { type, reason, condition, comments, items, refundMethod, replacementVariant, exchangeSize, photos } = req.body;
   const orderId = req.params.id;
 
   let order = ORDERS.find(o => o.id === orderId);
@@ -4136,6 +4137,27 @@ app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
   }
 
   const isReplace = (type || '').toUpperCase() === 'REPLACE';
+  const cleanExchangeSize = isReplace && exchangeSize ? String(exchangeSize).trim().slice(0, 40) : '';
+  if (isReplace && cleanExchangeSize) {
+    const targetItem = (Array.isArray(items) && items.length ? items[0] : (order.items && order.items[0])) || null;
+    if (targetItem) {
+      const prod = PRODUCTS.find(p => (targetItem.pid && p.id === targetItem.pid) || p.title === targetItem.title);
+      if (prod) {
+        const variant = prod.v.find(v => v.id === targetItem.vid || v.color === targetItem.color) || prod.v[0];
+        const prodSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
+        if (variant && prodSizes.length > 0) {
+          const sMap = variant.sizeStock && typeof variant.sizeStock === 'object' ? variant.sizeStock : buildSizeStockMap(prodSizes, variant.stock);
+          if (Number(sMap[cleanExchangeSize] ?? 0) < 1) {
+            return res.status(400).json({
+              success: false,
+              message: `Size ${cleanExchangeSize} is currently out of stock. Please try again after some time when restocked or choose Return & Refund.`
+            });
+          }
+        }
+      }
+    }
+  }
+
   const isWalletRefund = !isReplace && String(refundMethod || '').toUpperCase().includes('WALLET');
   const targetRefundMethod = isWalletRefund
     ? 'Orayve Aura Wallet (Instant Credit upon pickup)'
@@ -4151,7 +4173,8 @@ app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
     comments: comments || '',
     items: Array.isArray(items) && items.length ? items : (order.items || []),
     refundMethod: isReplace ? 'Exchange Variant' : targetRefundMethod,
-    replacementVariant: replacementVariant || 'Same Colorway Replacement',
+    replacementVariant: cleanExchangeSize ? `Size Exchange: ${cleanExchangeSize}${replacementVariant ? ` (${replacementVariant})` : ''}` : (replacementVariant || 'Same Colorway Replacement'),
+    exchangeSize: cleanExchangeSize,
     photos: Array.isArray(photos) ? photos : [],
     status: 'IN_PROCESS'
   };
