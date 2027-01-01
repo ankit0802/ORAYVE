@@ -1997,6 +1997,14 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   // Recalculate totals & verify LIVE PostgreSQL stock atomically (FOR UPDATE row lock prevents multi-user race conditions)
   let subtotal = 0;
   let eligibleSub = 0;
+  let discount = 0;
+  let appliedCouponCode = coupon ? String(coupon).trim().toUpperCase() : '';
+  let actualAuraPoints = 0;
+  let finalTotal = 0;
+  const year = new Date().getFullYear();
+  const randNum = crypto.randomInt(100000, 1000000);
+  const orderId = `ORD-${year}-${randNum}`;
+  const invNumber = `INV-${year}-${randNum}`;
   const processedItems = [];
   let dbClient = null;
   const lockedUpdates = [];
@@ -2069,8 +2077,6 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     }
 
   // Coupon discount computation (check PostgreSQL first, fallback to in-memory COUPONS)
-  let discount = 0;
-  let appliedCouponCode = coupon ? String(coupon).trim().toUpperCase() : '';
   if (appliedCouponCode) {
     let cp = COUPONS.find(c => c.code.toUpperCase() === appliedCouponCode && c.on) || null;
     if (pool) {
@@ -2114,9 +2120,9 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   // Aura Points Redemption Calculation & Rule Enforcement
   // Rule 1: Max 80% of user's wallet points can be redeemed in one bill.
   // Rule 2: Cannot pay 100% of bill with points (min 30% gateway payment required, i.e. max 70% of bill can be covered by points).
-  let actualAuraPoints = 0;
   const rawRequestedAura = parseInt(auraPoints || 0, 10);
   if (rawRequestedAura < 0) {
+    if (dbClient) { await dbClient.query('ROLLBACK').catch(() => {}); dbClient.release(); dbClient = null; }
     return res.status(400).json({ success: false, message: 'Aura Points cannot be negative.' });
   }
   const requestedAura = Math.max(0, rawRequestedAura || 0);
@@ -2151,11 +2157,7 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     actualAuraPoints = requestedAura;
   }
 
-  const finalTotal = Math.max(0, netBeforeAura - actualAuraPoints);
-  const year = new Date().getFullYear();
-  const randNum = crypto.randomInt(100000, 1000000);
-  const orderId = `ORD-${year}-${randNum}`;
-  const invNumber = `INV-${year}-${randNum}`;
+  finalTotal = Math.max(0, netBeforeAura - actualAuraPoints);
 
   // Deduct Aura points atomically BEFORE decrementing stock or creating the order
   if (actualAuraPoints > 0) {
@@ -4363,12 +4365,6 @@ async function debitWallet(mobile, points, orderId, description) {
         INSERT INTO public.wallet_transactions (user_mobile, type, points, amount, order_id, description, status)
         VALUES ($1, 'DEBIT', $2, $3, $4, $5, 'SUCCESS');
       `, [cleanMob, pts, pts, orderId || null, description || 'Aura Points Redeemed']);
-
-      await pool.query(`
-        UPDATE public.users 
-        SET wallet_points = $1
-        WHERE RIGHT(regexp_replace(mobile_number, '[^0-9]', '', 'g'), 10) = $2 OR mobile_number = $2;
-      `, [upd.rows[0].balance_points, cleanMob]);
       return true;
     } catch (e) {
       console.error('[DB] debitWallet error:', e.message);
