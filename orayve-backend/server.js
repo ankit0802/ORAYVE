@@ -378,6 +378,52 @@ let ORDERS = [];
 let ADMIN_NOTIFICATIONS = [];
 let ORDER_NOTIFICATIONS = [];
 
+function buildPersonalisedThankYou({ name = 'Valued Patron', gender = '', age = null, orderId = '' }) {
+  const firstName = String(name || 'Valued Patron').trim().split(/\s+/)[0] || 'Valued Patron';
+  const g = String(gender || '').toLowerCase();
+  const numAge = parseInt(age, 10);
+
+  let poolNotes = [
+    `Thank you for choosing Orayve India, ${firstName}. Every stitch in your order ${orderId} carries Kanpur's finest leathercraft heritage, curated to elevate your everyday presence.`,
+    `We are honoured to craft for you, ${firstName}. Your Orayve India selection (${orderId}) is being hand-inspected at our atelier before insured dispatch.`,
+    `Small details make a big presence — thank you for trusting Orayve India with order ${orderId}, ${firstName}. We hope this piece stays with you for years to come.`
+  ];
+
+  if (g.includes('women') || g === 'female') {
+    poolNotes = (!isNaN(numAge) && numAge >= 35)
+      ? [
+          `Grace in every detail — thank you, ${firstName}, for welcoming Orayve India (${orderId}) into your timeless wardrobe.`,
+          `Crafted with quiet elegance for a discerning taste. Thank you for ordering with Orayve India, ${firstName}.`,
+          `Dear ${firstName}, your hand-finished Orayve India piece (${orderId}) is being prepared with care and timeless refinement.`
+        ]
+      : [
+          `Effortless poise meets modern craft — thank you, ${firstName}, for choosing Orayve India (${orderId})!`,
+          `Designed to turn heads wherever you step, ${firstName}. Thank you for your Orayve India order (${orderId}).`,
+          `Thank you for ordering from Orayve India, ${firstName}! Your signature piece (${orderId}) is being packed in our luxury keepsake box.`
+        ];
+  } else if (g.includes('men') || g === 'male') {
+    poolNotes = (!isNaN(numAge) && numAge >= 35)
+      ? [
+          `Built with enduring character and solid brass hardware — thank you, ${firstName}, for choosing Orayve India (${orderId}).`,
+          `Timeless Kanpur craftsmanship for a gentleman of distinction. Thank you for your order (${orderId}), ${firstName}.`,
+          `Dear ${firstName}, your Orayve India piece (${orderId}) is undergoing final quality inspection before express dispatch.`
+        ]
+      : [
+          `Sharp, confident, and unmistakable — thank you, ${firstName}, for ordering with Orayve India (${orderId})!`,
+          `Elevate every room you walk into, ${firstName}. Thank you for choosing Orayve India (${orderId}).`,
+          `Thank you for your order (${orderId}), ${firstName}! Our Kanpur atelier team is preparing your signature piece now.`
+        ];
+  } else if (g.includes('kid') || (!isNaN(numAge) && numAge > 0 && numAge <= 17)) {
+    poolNotes = [
+      `A special Orayve India surprise is on its way for you, ${firstName}! Thank you for your order (${orderId}).`,
+      `Playful comfort meets genuine craft — thank you for ordering from Orayve India (${orderId}), ${firstName}!`,
+      `Thank you, ${firstName}! Your Orayve India package (${orderId}) is being packed with extra care.`
+    ];
+  }
+
+  return poolNotes[Math.floor(Math.random() * poolNotes.length)];
+}
+
 async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody, htmlBody = '', whatsappText = '', attachments = [] }) {
   const cleanMob = String(userMobile || '').replace(/[^0-9]/g, '').slice(-10);
   if (!cleanMob) return null;
@@ -2104,45 +2150,60 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
       console.error('[DB] Order insert error:', e.message);
     }
   }
+  const cleanMobUser = String(mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  const matchedProfile = USERS.find(u => String(u.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanMobUser) || {};
+  const customerName = String(addr?.name || matchedProfile.name || req.user?.name || 'Valued Customer').trim();
+  const customerGender = matchedProfile.gender || req.user?.gender || '';
+  const customerAge = matchedProfile.age ?? req.user?.age ?? null;
+  const thankYouNote = buildPersonalisedThankYou({ name: customerName, gender: customerGender, age: customerAge, orderId });
+
   const billLines = processedItems.map(it =>
     `• ${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''}) x${it.qty} @ ₹${it.price} = ₹${it.price * it.qty}`
   ).join('\n');
   const billHtmlRows = processedItems.map(it => {
     const thumb = it.photo && String(it.photo).startsWith('http')
-      ? `<img src="${it.photo}" alt="${it.title}" width="56" height="56" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #E5E0D5;display:block;" />`
+      ? `<img src="${it.photo}" alt="${it.title}" width="54" height="54" style="width:54px;height:54px;max-width:54px;object-fit:cover;border-radius:8px;border:1px solid #E5E0D5;display:block;" />`
       : '';
     return `<tr>
-      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;width:64px;vertical-align:middle;">${thumb}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;vertical-align:middle;"><b style="color:#1C1B29;">${it.title}</b><br/><span style="font-size:11px;color:#666;">${it.color} · SKU: ${it.sku}</span></td>
-      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:center;vertical-align:middle;font-weight:700;">${it.size || 'Standard'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:center;vertical-align:middle;">${it.qty}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:right;vertical-align:middle;">₹${Number(it.price).toLocaleString('en-IN')}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid #EFECE6;text-align:right;vertical-align:middle;font-weight:700;color:#1C1B29;">₹${Number(it.price * it.qty).toLocaleString('en-IN')}</td>
+      <td style="padding:10px 6px;border-bottom:1px solid #EFECE6;width:60px;vertical-align:top;">${thumb}</td>
+      <td style="padding:10px 6px;border-bottom:1px solid #EFECE6;vertical-align:top;word-break:break-word;">
+        <div style="font-weight:700;color:#1C1B29;font-size:13px;line-height:1.3;">${it.title}</div>
+        <div style="font-size:11px;color:#666;margin-top:2px;">${it.color} · SKU: ${it.sku}</div>
+        <div style="font-size:11px;color:#1C1B29;margin-top:4px;">
+          <span style="display:inline-block;background:#F3EFE7;border:1px solid #E0D6C3;border-radius:4px;padding:1px 6px;font-weight:700;">Size: ${it.size || 'Standard'}</span>
+          <span style="margin-left:6px;">Qty: <b>${it.qty}</b></span>
+          <span style="margin-left:6px;">Rate: ₹${Number(it.price).toLocaleString('en-IN')}</span>
+        </div>
+      </td>
+      <td style="padding:10px 6px;border-bottom:1px solid #EFECE6;width:78px;text-align:right;vertical-align:top;font-weight:700;font-size:13px;color:#1C1B29;white-space:nowrap;">₹${Number(it.price * it.qty).toLocaleString('en-IN')}</td>
     </tr>`;
   }).join('');
-  const billHtml = `<div style="font-family:Arial,sans-serif;max-width:660px;margin:0 auto;padding:22px;background:#FAF8F5;color:#1C1B29;border:1px solid #C5A059;border-radius:14px;">
-    <h2 style="margin:0 0 4px;letter-spacing:1px;">Orayve India · Official GST Tax Invoice</h2>
-    <p style="margin:0 0 14px;font-size:13px;color:#555;">Order <b>${orderId}</b> · Invoice <b>${invNumber}</b> · AWB: ${trackingAwb}</p>
-    <table style="width:100%;border-collapse:collapse;background:#fff;font-size:13px;border:1px solid #E5E0D5;">
+  const billHtml = `<div style="font-family:Arial,sans-serif;max-width:620px;width:100%;box-sizing:border-box;margin:0 auto;padding:16px;background:#FAF8F5;color:#1C1B29;border:1px solid #C5A059;border-radius:14px;">
+    <div style="border-bottom:1px solid #E5E0D5;padding-bottom:10px;margin-bottom:12px;">
+      <h2 style="margin:0 0 2px;font-size:18px;letter-spacing:1px;color:#1C1B29;">Orayve India · Official GST Tax Invoice</h2>
+      <p style="margin:0;font-size:12px;color:#666;">Order <b>${orderId}</b> · Invoice <b>${invNumber}</b> · AWB: ${trackingAwb}</p>
+    </div>
+    <div style="background:#FFFFFF;border:1px solid #E5E0D5;border-radius:10px;padding:12px;margin-bottom:12px;">
+      <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#1C1B29;">Dear ${customerName},</p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#444;">${thankYouNote}</p>
+    </div>
+    <table style="width:100%;table-layout:fixed;border-collapse:collapse;background:#FFFFFF;font-size:12px;border:1px solid #E5E0D5;border-radius:8px;">
       <thead>
-        <tr style="background:#F3EFE7;text-align:left;color:#1C1B29;">
-          <th style="padding:9px 8px;">Image</th>
-          <th style="padding:9px 8px;">Product</th>
-          <th style="padding:9px 8px;text-align:center;">Size</th>
-          <th style="padding:9px 8px;text-align:center;">Qty</th>
-          <th style="padding:9px 8px;text-align:right;">Price</th>
-          <th style="padding:9px 8px;text-align:right;">Total</th>
+        <tr style="background:#F3EFE7;color:#1C1B29;">
+          <th style="padding:8px 6px;width:60px;text-align:left;">Item</th>
+          <th style="padding:8px 6px;text-align:left;">Product, Size, Qty &amp; Price</th>
+          <th style="padding:8px 6px;width:78px;text-align:right;">Total</th>
         </tr>
       </thead>
       <tbody>${billHtmlRows}</tbody>
     </table>
-    <div style="margin-top:14px;padding:12px;background:#fff;border:1px solid #E5E0D5;border-radius:10px;font-size:13px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Subtotal:</span><b>₹${Number(subtotal).toLocaleString('en-IN')}</b></div>
-      ${discount > 0 ? `<div style="display:flex;justify-content:space-between;color:#1E4D3B;margin-bottom:4px;"><span>Coupon Discount (${appliedCouponCode || 'PROMO'}):</span><b>-₹${Number(discount).toLocaleString('en-IN')}</b></div>` : ''}
-      ${actualAuraPoints > 0 ? `<div style="display:flex;justify-content:space-between;color:#B8905C;margin-bottom:4px;"><span>Aura Points Redeemed:</span><b>-₹${Number(actualAuraPoints).toLocaleString('en-IN')}</b></div>` : ''}
-      <div style="display:flex;justify-content:space-between;font-size:15px;border-top:1px solid #EFECE6;padding-top:6px;margin-top:6px;"><span><b>Grand Total Paid (Incl. GST):</b></span><b>₹${Number(finalTotal).toLocaleString('en-IN')}</b></div>
-    </div>
-    <p style="margin:12px 0 0;font-size:11px;color:#666;">Your legal PDF GST Tax Invoice is attached to this email.</p>
+    <table style="width:100%;border-collapse:collapse;margin-top:12px;background:#FFFFFF;border:1px solid #E5E0D5;border-radius:10px;font-size:13px;">
+      <tr><td style="padding:8px 12px;color:#555;">Subtotal (Gross Value)</td><td style="padding:8px 12px;text-align:right;font-weight:700;">₹${Number(subtotal).toLocaleString('en-IN')}</td></tr>
+      ${discount > 0 ? `<tr><td style="padding:6px 12px;color:#1E4D3B;">Coupon Discount (${appliedCouponCode || 'PROMO'})</td><td style="padding:6px 12px;text-align:right;font-weight:700;color:#1E4D3B;">-₹${Number(discount).toLocaleString('en-IN')}</td></tr>` : ''}
+      ${actualAuraPoints > 0 ? `<tr><td style="padding:6px 12px;color:#B8905C;">Aura Points Redeemed</td><td style="padding:6px 12px;text-align:right;font-weight:700;color:#B8905C;">-₹${Number(actualAuraPoints).toLocaleString('en-IN')}</td></tr>` : ''}
+      <tr><td style="padding:10px 12px;border-top:1px solid #EFECE6;font-size:15px;font-weight:700;color:#1C1B29;">Grand Total Paid (Incl. GST)</td><td style="padding:10px 12px;border-top:1px solid #EFECE6;text-align:right;font-size:15px;font-weight:700;color:#1C1B29;">₹${Number(finalTotal).toLocaleString('en-IN')}</td></tr>
+    </table>
+    <p style="margin:12px 0 0;font-size:11px;color:#666;">Your legal PDF GST Tax Invoice (matching the website invoice) is attached to this email.</p>
   </div>`;
 
   let pdfAttachments = [];
@@ -2158,12 +2219,12 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   dispatchOrderNotification({
     orderNumber: orderId,
     userMobile: mobile,
-    userEmail: req.user?.email || '',
+    userEmail: req.user?.email || matchedProfile.email || '',
     eventType: 'ORDER_CONFIRMED',
     subject: `Orayve India Order & GST Bill · ${orderId}`,
-    messageBody: `Your Orayve India order ${orderId} (Invoice ${invNumber}) for ₹${finalTotal} is confirmed. Tracking AWB: ${trackingAwb}.\n\n${billLines}`,
+    messageBody: `Dear ${customerName},\n\n${thankYouNote}\n\nOrder ${orderId} (Invoice ${invNumber}) for ₹${finalTotal} is confirmed. Tracking AWB: ${trackingAwb}.\n\n${billLines}`,
     htmlBody: billHtml,
-    whatsappText: `*Orayve India Official GST Tax Invoice*\nOrder: ${orderId}\nInvoice: ${invNumber}\nAWB: ${trackingAwb}\n\n${billLines}\n\n*Total Paid: ₹${finalTotal}*\nThank you for choosing Orayve India!`,
+    whatsappText: `*Orayve India Official GST Tax Invoice*\nDear ${customerName},\n${thankYouNote}\n\nOrder: ${orderId}\nInvoice: ${invNumber}\nAWB: ${trackingAwb}\n\n${billLines}\n\n*Total Paid: ₹${finalTotal}*\nThank you for choosing Orayve India!`,
     attachments: pdfAttachments
   });
   res.json({ success: true, message: `Order ${orderId} placed successfully!`, data: orderRecord });
@@ -2510,7 +2571,7 @@ function generateInvoicePdfBuffer(order) {
       doc.rect(35, y - 2, 525, 18).fill('#FCFBF9');
     }
     doc.fillColor('#1C1B29').font('Helvetica-Bold').text(it.title, 40, y, { width: 160, lineBreak: false });
-    doc.font('Helvetica').fillColor('#666666').text(`${it.color}${it.size ? ` · Size: ${it.size}` : ''} · ${it.sku}`, 40, y + 8, { width: 160, lineBreak: false });
+    doc.font('Helvetica').fillColor('#666666').text(`${it.cat ? `${it.cat} · ` : ''}${it.color}${it.size ? ` · Size: ${it.size}` : ''} · SKU: ${it.sku}`, 40, y + 8, { width: 160, lineBreak: false });
     doc.fillColor('#333333');
     doc.text(it.hsn, 205, y);
     doc.text(String(it.qty), 255, y);
