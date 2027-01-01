@@ -676,113 +676,107 @@ app.get('/api/coupons', async (req, res) => {
   res.json({ success: true, data: COUPONS.filter(c => c.on) });
 });
 
-// GET /api/delivery/check-pincode?pin=560038
-app.get('/api/delivery/check-pincode', (req, res) => {
-  const pin = req.query.pin || req.query.pincode;
-  if (!pin || !/^[1-9][0-9]{5}$/.test(pin)) {
-    return res.status(400).json({ success: false, message: 'Please enter a valid 6-digit Indian pincode' });
-  }
+const PINCODE_CACHE = new Map();
 
-  if (/^(19|744|9)/.test(pin)) {
-    return res.json({ success: true, serviceable: false, message: `Sorry, we can't deliver to ${pin} right now.` });
-  }
-
-  const days = /^(11|40|41|56|60|50|70|38)/.test(pin) ? 3 : /^[1-6]/.test(pin) ? 5 : 7;
+function buildFourDayDeliveryEta() {
   const d = new Date();
-  let count = 0;
-  while (count < days) {
-    d.setDate(d.getDate() + 1);
-    if (d.getDay() !== 0) count++;
-  }
-  const etaFormatted = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  d.setDate(d.getDate() + 4);
+  const etaDay = d.toLocaleDateString('en-IN', { weekday: 'long' });
+  const etaDate = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const expectedDelivery = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return { etaDays: 4, etaDay, etaDate, expectedDelivery };
+}
 
-  res.json({
-    success: true,
-    serviceable: true,
-    pincode: pin,
-    businessDays: days,
-    expectedDelivery: etaFormatted,
-    message: `Delivery to ${pin} by ${etaFormatted} (Free Delivery)`
-  });
-});
-
-// GET /api/pincode/:pin (Auto-resolve District & State from 6-digit Indian Pincode)
-app.get('/api/pincode/:pin', async (req, res) => {
-  const pin = String(req.params.pin || '').trim();
+async function verifyIndianPincode(rawPin) {
+  const pin = String(rawPin || '').trim();
   if (!/^[1-9][0-9]{5}$/.test(pin)) {
-    return res.status(400).json({ success: false, message: 'Invalid 6-digit Indian pincode' });
+    return { valid: false, status: 400, message: 'Please enter a valid Indian pincode' };
+  }
+
+  const cached = PINCODE_CACHE.get(pin);
+  if (cached && Date.now() - cached.ts < 24 * 60 * 60 * 1000) {
+    if (!cached.valid) return { valid: false, status: 404, message: 'Please enter a valid Indian pincode' };
+    return { ...cached.data, ...buildFourDayDeliveryEta() };
   }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 5000);
     const resp = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { signal: controller.signal });
     clearTimeout(timer);
     const json = await resp.json();
     const first = Array.isArray(json) ? json[0] : null;
+
     if (first?.Status === 'Success' && Array.isArray(first.PostOffice) && first.PostOffice.length > 0) {
       const po = first.PostOffice[0];
-      return res.json({
-        success: true,
-        data: {
-          pincode: pin,
-          district: po.District || po.Block || po.Name || '',
-          state: po.State || '',
-          source: 'IndiaPost'
-        }
-      });
+      const district = po.District || po.Block || po.Name || '';
+      const state = po.State || '';
+      const baseData = {
+        valid: true,
+        pincode: pin,
+        city: district,
+        district,
+        state,
+        postOffice: po.Name || district,
+        source: 'IndiaPost'
+      };
+      PINCODE_CACHE.set(pin, { ts: Date.now(), valid: true, data: baseData });
+      return { ...baseData, ...buildFourDayDeliveryEta() };
     }
+
+    PINCODE_CACHE.set(pin, { ts: Date.now(), valid: false });
+    return { valid: false, status: 404, message: 'Please enter a valid Indian pincode' };
   } catch (e) {
-    // Fallback to Indian postal prefix table below
+    return { valid: false, status: 503, message: 'Unable to verify Indian pincode right now. Please try again.' };
   }
+}
 
-  const p2 = pin.slice(0, 2);
-  const p3 = pin.slice(0, 3);
-  const PREFIX_MAP = {
-    '110': ['New Delhi', 'Delhi'],
-    '122': ['Gurugram', 'Haryana'],
-    '201': ['Gautam Buddha Nagar', 'Uttar Pradesh'],
-    '302': ['Jaipur', 'Rajasthan'],
-    '380': ['Ahmedabad', 'Gujarat'],
-    '400': ['Mumbai', 'Maharashtra'],
-    '411': ['Pune', 'Maharashtra'],
-    '500': ['Hyderabad', 'Telangana'],
-    '560': ['Bengaluru', 'Karnataka'],
-    '600': ['Chennai', 'Tamil Nadu'],
-    '700': ['Kolkata', 'West Bengal'],
-    '800': ['Patna', 'Bihar']
-  };
-  const STATE_PREFIX = {
-    '11': 'Delhi', '12': 'Haryana', '13': 'Haryana', '14': 'Punjab', '15': 'Punjab', '16': 'Chandigarh',
-    '17': 'Himachal Pradesh', '18': 'Jammu and Kashmir', '19': 'Jammu and Kashmir',
-    '20': 'Uttar Pradesh', '21': 'Uttar Pradesh', '22': 'Uttar Pradesh', '23': 'Uttar Pradesh', '24': 'Uttar Pradesh', '25': 'Uttar Pradesh', '26': 'Uttar Pradesh', '27': 'Uttar Pradesh', '28': 'Uttar Pradesh',
-    '30': 'Rajasthan', '31': 'Rajasthan', '32': 'Rajasthan', '33': 'Rajasthan', '34': 'Rajasthan',
-    '36': 'Gujarat', '37': 'Gujarat', '38': 'Gujarat', '39': 'Gujarat',
-    '40': 'Maharashtra', '41': 'Maharashtra', '42': 'Maharashtra', '43': 'Maharashtra', '44': 'Maharashtra',
-    '45': 'Madhya Pradesh', '46': 'Madhya Pradesh', '47': 'Madhya Pradesh', '48': 'Madhya Pradesh', '49': 'Chhattisgarh',
-    '50': 'Telangana', '51': 'Andhra Pradesh', '52': 'Andhra Pradesh', '53': 'Andhra Pradesh',
-    '56': 'Karnataka', '57': 'Karnataka', '58': 'Karnataka', '59': 'Karnataka',
-    '60': 'Tamil Nadu', '61': 'Tamil Nadu', '62': 'Tamil Nadu', '63': 'Tamil Nadu', '64': 'Tamil Nadu',
-    '67': 'Kerala', '68': 'Kerala', '69': 'Kerala',
-    '70': 'West Bengal', '71': 'West Bengal', '72': 'West Bengal', '73': 'West Bengal', '74': 'West Bengal',
-    '75': 'Odisha', '76': 'Odisha', '77': 'Odisha',
-    '78': 'Assam', '79': 'Meghalaya',
-    '80': 'Bihar', '81': 'Bihar', '82': 'Jharkhand', '83': 'Jharkhand', '84': 'Bihar', '85': 'Bihar'
-  };
+// GET /api/delivery/check-pincode?pin=560038
+app.get('/api/delivery/check-pincode', async (req, res) => {
+  const pin = req.query.pin || req.query.pincode;
+  const check = await verifyIndianPincode(pin);
+  if (!check.valid) {
+    return res.status(check.status || 400).json({ success: false, serviceable: false, message: check.message });
+  }
+  if (/^(19|744|9)/.test(check.pincode)) {
+    return res.json({ success: true, serviceable: false, pincode: check.pincode, city: check.city, state: check.state, message: `Sorry, we can't deliver to ${check.pincode} (${check.city}, ${check.state}) right now.` });
+  }
+  res.json({
+    success: true,
+    serviceable: true,
+    pincode: check.pincode,
+    city: check.city,
+    district: check.district,
+    state: check.state,
+    businessDays: check.etaDays,
+    etaDays: check.etaDays,
+    etaDay: check.etaDay,
+    etaDate: check.etaDate,
+    expectedDelivery: check.expectedDelivery,
+    message: `Delivery to ${check.city}, ${check.state} (${check.pincode}) in ~${check.etaDays} days · Expected by ${check.expectedDelivery}`
+  });
+});
 
-  if (PREFIX_MAP[p3]) {
-    return res.json({
-      success: true,
-      data: { pincode: pin, district: PREFIX_MAP[p3][0], state: PREFIX_MAP[p3][1], source: 'PrefixFallback' }
-    });
+// GET /api/pincode/:pin (Strict India Post Verification + District, State & 4-Day ETA)
+app.get('/api/pincode/:pin', async (req, res) => {
+  const check = await verifyIndianPincode(req.params.pin);
+  if (!check.valid) {
+    return res.status(check.status || 404).json({ success: false, message: check.message });
   }
-  if (STATE_PREFIX[p2]) {
-    return res.json({
-      success: true,
-      data: { pincode: pin, district: '', state: STATE_PREFIX[p2], source: 'StateFallback' }
-    });
-  }
-  return res.status(404).json({ success: false, message: 'Pincode details not found' });
+  return res.json({
+    success: true,
+    data: {
+      pincode: check.pincode,
+      city: check.city,
+      district: check.district,
+      state: check.state,
+      etaDays: check.etaDays,
+      etaDay: check.etaDay,
+      etaDate: check.etaDate,
+      expectedDelivery: check.expectedDelivery,
+      source: check.source
+    }
+  });
 });
 
 // ============================================================================
@@ -1243,10 +1237,18 @@ app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
 });
 
 // POST /api/users/addresses
-app.post('/api/users/addresses', requireAuth, (req, res) => {
+app.post('/api/users/addresses', requireAuth, async (req, res) => {
   const { name, phone, street, city, pin, state } = req.body;
   const mobile = isAdminRole(req.user.role) && req.body.mobile ? req.body.mobile : req.user.mobile;
   if (!mobile || !name || !phone || !street || !pin) return res.status(400).json({ success: false, message: 'Missing address fields' });
+
+  const pinCheck = await verifyIndianPincode(pin);
+  if (!pinCheck.valid) {
+    return res.status(400).json({ success: false, message: pinCheck.message || 'Please enter a valid Indian pincode' });
+  }
+
+  const resolvedCity = String(city || '').trim() || pinCheck.city || 'Bengaluru';
+  const resolvedState = String(state || '').trim() || pinCheck.state || 'Maharashtra';
 
   const newAddr = {
     id: 'a' + Date.now(),
@@ -1254,9 +1256,9 @@ app.post('/api/users/addresses', requireAuth, (req, res) => {
     name,
     phone,
     street,
-    city: city || 'Bengaluru',
-    state: state || 'Maharashtra',
-    pin
+    city: resolvedCity,
+    state: resolvedState,
+    pin: pinCheck.pincode
   };
   ADDRESSES.push(newAddr);
 
@@ -1264,7 +1266,7 @@ app.post('/api/users/addresses', requireAuth, (req, res) => {
     pool.query(`
       INSERT INTO public.user_addresses (mobile, recipient_name, phone, street_line1, city, state, pincode)
       VALUES ($1, $2, $3, $4, $5, $6, $7);
-    `, [mobile, name, phone, street, city || 'Bengaluru', state || 'Maharashtra', pin]).catch(err => console.error('[DB] Address insert error:', err.message));
+    `, [mobile, name, phone, street, resolvedCity, resolvedState, pinCheck.pincode]).catch(err => console.error('[DB] Address insert error:', err.message));
   }
   res.json({ success: true, message: 'Address saved', data: newAddr });
 });
@@ -1609,6 +1611,11 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   }
   if (!Array.isArray(items) || items.length === 0 || items.length > 50 || !addr) {
     return res.status(400).json({ success: false, message: 'Valid cart items (1-50) and address required' });
+  }
+  const orderPin = addr.pin || addr.pincode;
+  const orderPinCheck = await verifyIndianPincode(orderPin);
+  if (!orderPinCheck.valid) {
+    return res.status(400).json({ success: false, message: orderPinCheck.message || 'Please enter a valid Indian pincode' });
   }
   const hasAnyRazorpayField = Boolean(razorpayPaymentId || razorpayOrderId || razorpaySignature);
   const requireGatewayProof = IS_PROD && Boolean(process.env.RAZORPAY_KEY_SECRET) && String(pay || '').toUpperCase() !== 'COD';

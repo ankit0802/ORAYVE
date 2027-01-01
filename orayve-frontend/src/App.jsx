@@ -879,24 +879,36 @@ export default function App() {
   const orderCompletedFlowRef = useRef(false);
   const closingModalViaBackRef = useRef(false);
   const [addrPin, setAddrPin] = useState('');
+  const [addrPinValid, setAddrPinValid] = useState(null);
   const [addrCity, setAddrCity] = useState('');
   const [addrState, setAddrState] = useState('Maharashtra');
   const [isLookingUpPin, setIsLookingUpPin] = useState(false);
   const [pinLookupMsg, setPinLookupMsg] = useState('');
 
+  const verifyPinViaApi = async (cleanPin) => {
+    const res = await fetch(`/api/pincode/${encodeURIComponent(cleanPin)}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success || !json.data) {
+      return { valid: false, message: json.message || 'Please enter a valid Indian pincode' };
+    }
+    return { valid: true, data: json.data };
+  };
+
   const handleAddrPinChange = async (rawVal) => {
     const clean = String(rawVal || '').replace(/\D/g, '').slice(0, 6);
     setAddrPin(clean);
+    setAddrPinValid(null);
     setPinLookupMsg('');
     if (clean.length === 6) {
       setIsLookingUpPin(true);
       try {
-        const res = await fetch(`/api/pincode/${clean}`);
-        const json = await res.json();
-        if (json.success && json.data) {
-          if (json.data.district) setAddrCity(json.data.district);
-          if (json.data.state) {
-            const rawSt = String(json.data.state).trim().toLowerCase();
+        const result = await verifyPinViaApi(clean);
+        if (result.valid && result.data) {
+          const d = result.data;
+          setAddrPinValid(true);
+          if (d.city || d.district) setAddrCity(d.city || d.district);
+          if (d.state) {
+            const rawSt = String(d.state).trim().toLowerCase();
             const matchedState = INDIAN_STATES.find(s =>
               s.toLowerCase() === rawSt ||
               rawSt.includes(s.toLowerCase()) ||
@@ -904,10 +916,17 @@ export default function App() {
             );
             if (matchedState) setAddrState(matchedState);
           }
-          setPinLookupMsg(json.data.district ? `Auto-filled: ${json.data.district}, ${json.data.state}` : `State detected: ${json.data.state}`);
+          setPinLookupMsg(`✓ ${d.city || d.district}, ${d.state} · Est. ~${d.etaDays || 4} days (${d.expectedDelivery || ''})`);
+        } else {
+          setAddrPinValid(false);
+          setAddrCity('');
+          setPinLookupMsg(result.message || 'Please enter a valid Indian pincode');
+          showToast(result.message || 'Please enter a valid Indian pincode', true);
         }
       } catch {
-        // Silent fallback: user can still type city/state manually
+        setAddrPinValid(false);
+        setPinLookupMsg('Unable to verify pincode right now. Please try again.');
+        showToast('Unable to verify pincode right now. Please try again.', true);
       } finally {
         setIsLookingUpPin(false);
       }
@@ -8464,13 +8483,13 @@ export default function App() {
         const sameCatProds = products.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 6);
 
         return (
-          <main className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0 overflow-x-hidden">
+          <main className="w-full max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex-1 min-w-0 overflow-x-hidden">
             {/* Top Back & Breadcrumb Bar */}
-            <div className="flex items-center justify-between gap-2 mb-4 pb-2.5 border-b border-ink/10 w-full min-w-0 max-w-full overflow-hidden">
+            <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-ink/10 w-full min-w-0 max-w-full overflow-hidden">
               <button
                 type="button"
                 onClick={handleBackFromProduct}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink/15 bg-white text-xs font-bold text-ink hover:bg-brass/20 hover:border-brass transition shadow-2xs group cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-ink/15 bg-white text-xs font-bold text-ink hover:bg-brass/20 hover:border-brass transition shadow-2xs group cursor-pointer shrink-0"
               >
                 <span className="transition-transform group-hover:-translate-x-1 font-mono text-sm">←</span>
                 <span>{navReturnView === 'cart' ? 'Back to Bag' : navReturnView === 'orders' ? 'Back to My Orders' : navReturnView === 'admin' ? 'Back to Admin Orders' : 'Back to Storefront'}</span>
@@ -8483,12 +8502,12 @@ export default function App() {
               </div>
             </div>
 
-            <div className="grid md:grid-cols-12 gap-6 lg:gap-8 items-start">
+            <div className="grid md:grid-cols-12 gap-4 lg:gap-6 items-start">
               
-              {/* Left Column: 2-Second Auto-Carousel Gallery (Centered on Mobile & Tablet) */}
-              <div className="md:col-span-6 lg:col-span-5 md:sticky md:top-20 flex flex-col items-center md:items-stretch">
+              {/* Left Column: Compact 2-Second Auto-Carousel Gallery */}
+              <div className="md:col-span-5 lg:col-span-5 min-w-0 w-full md:sticky md:top-16 flex flex-col items-center md:items-stretch">
                 <div
-                  className="relative overflow-hidden rounded-2xl bg-bone/30 border border-ink/10 aspect-square w-full max-w-[340px] sm:max-w-[420px] md:max-w-none mx-auto shadow-sm flex items-center justify-center group"
+                  className="relative overflow-hidden rounded-2xl bg-bone/30 border border-ink/10 aspect-square w-full max-w-[340px] sm:max-w-[400px] md:max-w-full md:aspect-auto md:h-[360px] lg:h-[390px] mx-auto shadow-sm flex items-center justify-center group"
                   onMouseEnter={() => setIsGalleryPaused(true)}
                   onMouseLeave={() => setIsGalleryPaused(false)}
                 >
@@ -8580,13 +8599,13 @@ export default function App() {
 
                 {/* Thumbnails row (Centered on Mobile & Tablet) */}
                 {gList.length > 1 && (
-                  <div className="flex gap-2 mt-2.5 overflow-x-auto pb-1 scrollbar-thin justify-center md:justify-start w-full max-w-[340px] sm:max-w-[420px] md:max-w-none mx-auto">
+                  <div className="flex gap-1.5 mt-2 overflow-x-auto pb-1 scrollbar-thin justify-center md:justify-start w-full max-w-[340px] sm:max-w-[400px] md:max-w-none mx-auto">
                     {gList.map((ph, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setGalleryIndex(idx)}
-                        className={`w-14 h-14 rounded-xl overflow-hidden shrink-0 border transition-all cursor-pointer ${
+                        className={`w-11 h-11 md:w-12 md:h-12 rounded-xl overflow-hidden shrink-0 border transition-all cursor-pointer ${
                           idx === (galleryIndex % gList.length)
                             ? 'ring-2 ring-brass ring-offset-1 border-transparent shadow-xs scale-102'
                             : 'border-ink/15 opacity-70 hover:opacity-100'
@@ -8604,19 +8623,19 @@ export default function App() {
                 )}
               </div>
 
-              {/* Right Column: Refined Luxury Info & Buy Section */}
-              <div className="md:col-span-6 lg:col-span-7 space-y-3.5">
+              {/* Right Column: Compact Luxury Info & Buy Section */}
+              <div className="md:col-span-7 lg:col-span-7 min-w-0 w-full space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-brass bg-brass/10 px-2.5 py-0.5 rounded-md">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-brass bg-brass/10 px-2 py-0.5 rounded-md">
                     {p.cat} · {p.design}
                   </span>
                   <span className="text-[10px] font-mono text-ink/50">SKU: {v.sku}</span>
                 </div>
 
-                <h1 className="serif text-xl sm:text-2xl font-bold text-ink leading-snug">{p.title}</h1>
+                <h1 className="serif text-lg sm:text-xl lg:text-[22px] font-bold text-ink leading-tight">{p.title}</h1>
 
                 {/* Rating Bar */}
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-[11px]">
                   <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-900 border border-amber-300/50 font-bold flex items-center gap-1">
                     ★ {p.rate}
                   </span>
@@ -8624,10 +8643,10 @@ export default function App() {
                 </div>
 
                 {/* Compact Price Card */}
-                <div className="p-3 rounded-xl bg-bone/40 border border-ink/10 flex items-center justify-between">
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="text-2xl sm:text-3xl font-black text-ink">{inr(v.price)}</span>
-                    <span className="text-xs sm:text-sm text-ink/40 line-through">{inr(v.mrp)}</span>
+                <div className="px-3 py-2 rounded-xl bg-bone/40 border border-ink/10 flex items-center justify-between">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xl sm:text-2xl font-black text-ink">{inr(v.price)}</span>
+                    <span className="text-xs text-ink/40 line-through">{inr(v.mrp)}</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                       Save {inr(v.mrp - v.price)} ({v.d}%)
                     </span>
@@ -8641,30 +8660,30 @@ export default function App() {
                 </div>
 
                 {/* Swatches Selection */}
-                <div className="space-y-1.5 pt-0.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-ink">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-ink">
                       Colour: <span className="text-brass font-bold">{v.color}</span>
                     </span>
-                    <span className={`text-[11px] font-semibold ${stCls}`}>{stMsg}</span>
+                    <div className="flex items-center gap-1.5">
+                      {p.v.map((x, i) => (
+                        <button
+                          key={x.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveVariants(prev => ({ ...prev, [p.id]: i }));
+                            setGalleryIndex(0);
+                          }}
+                          title={x.color}
+                          className={`w-6 h-6 rounded-full border border-ink/30 transition-all cursor-pointer ${
+                            x.id === v.id ? 'ring-2 ring-offset-1 ring-brass scale-105 shadow-xs' : 'hover:scale-105'
+                          }`}
+                          style={{ background: x.hex }}
+                        />
+                      ))}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {p.v.map((x, i) => (
-                      <button
-                        key={x.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveVariants(prev => ({ ...prev, [p.id]: i }));
-                          setGalleryIndex(0);
-                        }}
-                        title={x.color}
-                        className={`w-7 h-7 rounded-full border border-ink/30 transition-all cursor-pointer ${
-                          x.id === v.id ? 'ring-2 ring-offset-2 ring-brass scale-110 shadow-xs' : 'hover:scale-105'
-                        }`}
-                        style={{ background: x.hex }}
-                      />
-                    ))}
-                  </div>
+                  <span className={`text-[11px] font-semibold ${stCls}`}>{stMsg}</span>
                 </div>
 
                 {/* Production Size Selector & Interactive Size Guide */}
@@ -8692,7 +8711,7 @@ export default function App() {
                             key={sz}
                             type="button"
                             onClick={() => setSelectedSize(sz)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                               activeSz === sz
                                 ? 'bg-ink text-bone border-ink shadow-xs'
                                 : 'bg-white text-ink border-ink/20 hover:border-brass'
@@ -8707,11 +8726,11 @@ export default function App() {
                 })()}
 
                 {/* Purchase Actions */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-0.5">
                   <button
                     type="button"
                     onClick={() => handleShare(p)}
-                    className="px-3 py-2.5 rounded-xl border border-ink/20 hover:border-brass/70 bg-white text-ink text-xs font-bold hover:bg-bone transition shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                    className="px-2.5 py-2 rounded-xl border border-ink/20 hover:border-brass/70 bg-white text-ink text-xs font-bold hover:bg-bone transition shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                     title="Share this luxury piece"
                   >
                     <Share2 className="w-3.5 h-3.5 text-brass" />
@@ -8720,7 +8739,7 @@ export default function App() {
                   {v.stock < 1 ? (
                     <button
                       disabled
-                      className="flex-1 py-2.5 rounded-xl bg-ink/15 text-ink/50 font-bold text-xs cursor-not-allowed"
+                      className="flex-1 py-2 rounded-xl bg-ink/15 text-ink/50 font-bold text-xs cursor-not-allowed"
                     >
                       Out of stock
                     </button>
@@ -8730,7 +8749,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setView('cart')}
-                        className="flex-1 py-2.5 rounded-xl bg-brass text-ink font-bold text-xs hover:opacity-90 transition shadow-xs cursor-pointer"
+                        className="flex-1 py-2 rounded-xl bg-brass text-ink font-bold text-xs hover:opacity-90 transition shadow-xs cursor-pointer"
                       >
                         Go to Bag
                       </button>
@@ -8739,7 +8758,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => addToCart(p.id, v.id, selectedSize || getProductSizes(p)[0] || '')}
-                      className="flex-1 py-2.5 rounded-xl border-2 border-ink text-ink font-bold text-xs hover:bg-ink hover:text-bone transition cursor-pointer"
+                      className="flex-1 py-2 rounded-xl border-2 border-ink text-ink font-bold text-xs hover:bg-ink hover:text-bone transition cursor-pointer"
                     >
                       Add to Bag
                     </button>
@@ -8755,7 +8774,7 @@ export default function App() {
                         }
                         proceedToCheckout();
                       }}
-                      className="flex-1 py-2.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-xs transition shadow-xs cursor-pointer"
+                      className="flex-1 py-2 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-xs transition shadow-xs cursor-pointer"
                     >
                       Buy Now
                     </button>
@@ -8763,40 +8782,67 @@ export default function App() {
                 </div>
 
                 {/* Kanpur Atelier Provenance Badge + Interactive Encyclopedia Link */}
-                <div className="p-3 rounded-xl bg-amber-50/70 border border-brass/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink/85">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Award className="w-4 h-4 text-brass shrink-0" />
-                    <span>
-                      <b className="text-ink">Kanpur Atelier Provenance:</b> Handcrafted &amp; curated from Kanpur, India&apos;s world-famous leather capital.
+                <div className="px-2.5 py-2 rounded-xl bg-amber-50/70 border border-brass/30 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink/85">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Award className="w-3.5 h-3.5 text-brass shrink-0" />
+                    <span className="truncate sm:whitespace-normal">
+                      <b className="text-ink">Kanpur Atelier:</b> Handcrafted &amp; curated in Kanpur, India&apos;s leather capital.
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => openHeritageTopic(p.cat)}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-brass/40 text-amber-900 font-bold text-[10px] hover:bg-brass hover:text-ink transition cursor-pointer shrink-0"
+                    className="px-2 py-1 rounded-lg bg-white border border-brass/40 text-amber-900 font-bold text-[10px] hover:bg-brass hover:text-ink transition cursor-pointer shrink-0"
                   >
                     Read {p.cat} &amp; Kanpur History →
                   </button>
                 </div>
 
-                {/* Single Compact Delivery & Pincode Checker */}
-                <div className="p-3 rounded-xl bg-white border border-ink/10 shadow-2xs space-y-2 text-xs">
+                {/* Single Compact Delivery & Real Indian Pincode Checker */}
+                <div className="p-2.5 rounded-xl bg-white border border-ink/10 shadow-2xs space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-ink flex items-center gap-1.5">
-                      <Truck className="w-4 h-4 text-brass" /> Doorstep Express Delivery
+                      <Truck className="w-3.5 h-3.5 text-brass" /> Doorstep Express Delivery
                     </span>
                     {primaryAddr && (
                       <span className="text-[10px] text-emerald-700 font-semibold">
-                        To {primaryAddr.city} ({primaryAddr.pin})
+                        To {primaryAddr.city}, {primaryAddr.state} ({primaryAddr.pin})
                       </span>
                     )}
                   </div>
 
                   <form
-                    onSubmit={e => {
+                    onSubmit={async e => {
                       e.preventDefault();
-                      const res = checkPincodeRule(pincodeInput);
-                      setPincodeResult(res);
+                      const cleanPin = sanitizeDigits(pincodeInput, 6);
+                      if (!/^[1-9][0-9]{5}$/.test(cleanPin)) {
+                        const msg = 'Please enter a valid Indian pincode';
+                        setPincodeResult({ ok: false, msg });
+                        showToast(msg, true);
+                        return;
+                      }
+                      setPincodeResult({ ok: true, msg: 'Verifying Indian pincode...' });
+                      try {
+                        const resp = await fetch(`/api/delivery/check-pincode?pin=${encodeURIComponent(cleanPin)}`);
+                        const data = await resp.json().catch(() => ({}));
+                        if (!resp.ok || !data.success) {
+                          const msg = data.message || 'Please enter a valid Indian pincode';
+                          setPincodeResult({ ok: false, msg });
+                          showToast(msg, true);
+                          return;
+                        }
+                        if (!data.serviceable) {
+                          setPincodeResult({ ok: false, msg: data.message });
+                          showToast(data.message, true);
+                          return;
+                        }
+                        const etaText = `✓ Deliverable to ${data.city}, ${data.state} (${data.pincode}) · Est. ~${data.etaDays || 4} days (${data.expectedDelivery})`;
+                        setPincodeResult({ ok: true, msg: etaText });
+                      } catch {
+                        const msg = 'Unable to verify pincode right now. Please try again.';
+                        setPincodeResult({ ok: false, msg });
+                        showToast(msg, true);
+                      }
                     }}
                     className="flex gap-2"
                   >
@@ -8805,19 +8851,19 @@ export default function App() {
                       onChange={e => setPincodeInput(sanitizeDigits(e.target.value, 6))}
                       maxLength={6}
                       inputMode="numeric"
-                      placeholder="Enter 6-digit delivery pincode..."
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-ink/15 text-xs font-mono font-semibold tracking-wider placeholder:font-sans placeholder:tracking-normal focus:border-brass outline-none"
+                      placeholder="Enter 6-digit Indian pincode..."
+                      className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs font-mono font-semibold tracking-wider placeholder:font-sans placeholder:tracking-normal focus:border-brass outline-none"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-1.5 rounded-lg bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink transition shrink-0 shadow-2xs cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-lg bg-ink text-bone text-xs font-bold hover:bg-brass hover:text-ink transition shrink-0 shadow-2xs cursor-pointer"
                     >
                       Check
                     </button>
                   </form>
 
                   {pincodeResult ? (
-                    <div className={`p-2 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 ${
+                    <div className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 ${
                       pincodeResult.ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
                     }`}>
                       {pincodeResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
@@ -8825,26 +8871,26 @@ export default function App() {
                     </div>
                   ) : primaryAddr ? (
                     <p className="text-[10px] text-emerald-700 font-medium">
-                      {checkPincodeRule(primaryAddr.pin).msg}
+                      Est. ~4 days delivery to {primaryAddr.city}, {primaryAddr.state} ({primaryAddr.pin}) · Free Insured Shipping
                     </p>
                   ) : null}
                 </div>
 
                 {/* Luxury Trust Pillars */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[10px] text-ink/70 font-medium">
-                  <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-0.5 text-[10px] text-ink/70 font-medium">
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-bone/40 border border-ink/5">
                     <ShieldCheck className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>100% Authentic</span>
                   </div>
-                  <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-bone/40 border border-ink/5">
                     <Gift className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>Luxury Box</span>
                   </div>
-                  <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-bone/40 border border-ink/5">
                     <Truck className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>Free Shipping</span>
                   </div>
-                  <div className="flex items-center gap-1.5 p-2 rounded-lg bg-bone/40 border border-ink/5">
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-bone/40 border border-ink/5">
                     <RefreshCw className="w-3.5 h-3.5 text-brass shrink-0" />
                     <span>7-Day Return</span>
                   </div>
@@ -9634,59 +9680,99 @@ export default function App() {
                   {/* Add New Address Form (Open by default if 0 addresses, or toggled) */}
                   {isAddingNew && (
                     <form
-                      onSubmit={e => {
+                      onSubmit={async e => {
                         e.preventDefault();
-                        const fd = new FormData(e.currentTarget);
+                        const formEl = e.currentTarget;
+                        const fd = new FormData(formEl);
                         const name = (fd.get('name') || '').trim();
                         const phone = (fd.get('phone') || '').trim();
                         const flat = (fd.get('flat') || '').trim();
                         const street = (fd.get('street') || '').trim();
                         const city = (fd.get('city') || '').trim();
                         const state = (fd.get('state') || '').trim();
-                        const pin = (fd.get('pin') || '').trim();
+                        const pin = (fd.get('pin') || '').replace(/\D/g, '').trim();
 
                         if (!name || name.length < 2 || !/[a-zA-Z]/.test(name)) return showToast('Please enter a valid recipient name', true);
                         const cleanPhone = phone.replace(/\D/g, '');
                         if (cleanPhone.length !== 10) return showToast('Please enter a valid 10-digit mobile number', true);
                         if (!street || street.length < 3) return showToast('Please enter street or locality', true);
-                        if (!city || !/[a-zA-Z]/.test(city)) return showToast('Please enter a valid city or district', true);
-                        if (!pin || pin.replace(/\D/g, '').length !== 6) return showToast('Please enter a valid 6-digit pincode', true);
+                        if (!/^[1-9][0-9]{5}$/.test(pin)) return showToast('Please enter a valid Indian pincode', true);
+
+                        let finalCity = city;
+                        let finalState = state;
+                        if (addrPinValid !== true) {
+                          setIsLookingUpPin(true);
+                          try {
+                            const check = await verifyPinViaApi(pin);
+                            if (!check.valid) {
+                              setAddrPinValid(false);
+                              setPinLookupMsg(check.message || 'Please enter a valid Indian pincode');
+                              return showToast(check.message || 'Please enter a valid Indian pincode', true);
+                            }
+                            setAddrPinValid(true);
+                            if (!finalCity && (check.data?.city || check.data?.district)) {
+                              finalCity = check.data.city || check.data.district;
+                              setAddrCity(finalCity);
+                            }
+                            if (check.data?.state) {
+                              const rawSt = String(check.data.state).trim().toLowerCase();
+                              const matchedSt = INDIAN_STATES.find(s => s.toLowerCase() === rawSt || rawSt.includes(s.toLowerCase()) || s.toLowerCase().includes(rawSt));
+                              if (matchedSt) {
+                                finalState = matchedSt;
+                                setAddrState(matchedSt);
+                              }
+                            }
+                          } finally {
+                            setIsLookingUpPin(false);
+                          }
+                        }
+
+                        if (!finalCity || !/[a-zA-Z]/.test(finalCity)) return showToast('Please enter a valid city or district', true);
 
                         const fullStreet = flat ? `${flat}, ${street}` : street;
                         const newA = {
                           id: 'a' + Date.now(),
                           m: currentUser?.mobile,
                           name,
-                          phone: phone.replace(/\D/g, '').slice(-10),
+                          phone: cleanPhone.slice(-10),
                           flat,
                           street: fullStreet,
-                          city,
-                          state: state || 'Maharashtra',
+                          city: finalCity,
+                          state: finalState || 'Maharashtra',
                           pin,
                           type: addrType || 'Home'
                         };
+
+                        // Sync to backend API and verify persistence
+                        try {
+                          const apiRes = await fetch('/api/users/addresses', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              mobile: currentUser?.mobile,
+                              name: newA.name,
+                              phone: newA.phone,
+                              street: newA.street,
+                              city: newA.city,
+                              state: newA.state,
+                              pin: newA.pin
+                            })
+                          });
+                          const apiJson = await apiRes.json().catch(() => ({}));
+                          if (!apiRes.ok || !apiJson.success) {
+                            return showToast(apiJson.message || 'Please enter a valid Indian pincode', true);
+                          }
+                        } catch {
+                          // allow offline/local fallback if already verified above
+                        }
 
                         setAddresses(prev => [...prev, newA]);
                         setSelectedAddrId(newA.id);
                         setShowNewAddrForm(false);
 
-                        // Sync to backend API
-                        fetch('/api/users/addresses', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            mobile: currentUser?.mobile,
-                            name: newA.name,
-                            phone: newA.phone,
-                            street: newA.street,
-                            city: newA.city,
-                            state: newA.state,
-                            pin: newA.pin
-                          })
-                        }).catch(() => {});
-
-                        e.currentTarget.reset();
+                        formEl.reset();
                         setAddrPin('');
+                        setAddrPinValid(null);
                         setAddrCity('');
                         setAddrState('Maharashtra');
                         setPinLookupMsg('');
@@ -9801,7 +9887,7 @@ export default function App() {
                             <p className="text-[10px] text-brass font-semibold mt-1">Detecting district &amp; state...</p>
                           )}
                           {!isLookingUpPin && pinLookupMsg && (
-                            <p className="text-[10px] text-emerald-700 font-semibold mt-1">{pinLookupMsg}</p>
+                            <p className={`text-[10px] font-semibold mt-1 ${addrPinValid === false ? 'text-rose-600' : 'text-emerald-700'}`}>{pinLookupMsg}</p>
                           )}
                         </div>
                         <div>
