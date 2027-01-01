@@ -2359,9 +2359,7 @@ app.get('/api/admin/orders', requireAdmin, async (req, res) => {
                      'sku', oi.sku,
                      'hsn', oi.hsn_code,
                      'price', oi.unit_price,
-                     'qty', oi.quantity,
-                     'pid', oi.product_id,
-                     'vid', oi.variant_id
+                     'qty', oi.quantity
                    )
                  ) FILTER (WHERE oi.item_id IS NOT NULL), '[]'
                ) as items
