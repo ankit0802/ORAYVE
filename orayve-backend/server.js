@@ -563,13 +563,14 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
   }
 
   // 2. Automatic WhatsApp Dispatch (Meta WhatsApp Cloud API or Custom Webhook)
+  let waErr = '';
   const waBody = whatsappText || messageBody || '';
   if (process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) {
     try {
-      const waRes = await fetch(`https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+      const waRes = await fetch(`https://graph.facebook.com/v20.0/${String(process.env.WHATSAPP_PHONE_NUMBER_ID).trim()}/messages`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${process.env.WHATSAPP_CLOUD_TOKEN}`,
+          'Authorization': `Bearer ${String(process.env.WHATSAPP_CLOUD_TOKEN).trim()}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -582,8 +583,11 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
       if (waRes.ok) {
         waSent = true;
         channels.push('WHATSAPP');
+      } else {
+        waErr = `WA_HTTP_${waRes.status}`;
       }
     } catch (e) {
+      waErr = e.message || 'WA_ERR';
       console.warn('[WhatsApp/Cloud] Dispatch failed:', e.message);
     }
   } else if (process.env.WHATSAPP_WEBHOOK_URL) {
@@ -596,8 +600,11 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
       if (whRes.ok) {
         waSent = true;
         channels.push('WHATSAPP');
+      } else {
+        waErr = `WA_WH_HTTP_${whRes.status}`;
       }
     } catch (e) {
+      waErr = e.message || 'WA_WH_ERR';
       console.warn('[WhatsApp/Webhook] Dispatch failed:', e.message);
     }
   }
@@ -606,11 +613,11 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
   const deliveryStatus = emailSent && waSent
     ? 'EMAIL+WHATSAPP_SENT'
     : emailSent
-    ? 'EMAIL_SENT'
+    ? (waErr ? `EMAIL_SENT+${waErr}` : 'EMAIL_SENT')
     : waSent
-    ? 'WHATSAPP_SENT'
-    : emailErr
-    ? `EMAIL_ERR:${emailErr.slice(0, 20)}`
+    ? (emailErr ? `WA_SENT+EMAIL_ERR:${emailErr.slice(0, 18)}` : 'WHATSAPP_SENT')
+    : emailErr || waErr
+    ? [emailErr ? `EMAIL_ERR:${emailErr.slice(0, 18)}` : '', waErr].filter(Boolean).join('+')
     : 'DELIVERED';
 
   const rec = {
@@ -2394,7 +2401,7 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     console.warn('[PDF Email Attachment] Generation warning:', e.message);
   }
 
-  dispatchOrderNotification({
+  await dispatchOrderNotification({
     orderNumber: orderId,
     userMobile: mobile,
     userEmail: req.user?.email || matchedProfile.email || '',
@@ -5607,7 +5614,7 @@ app.put('/api/admin/orders/:id/status', guardSuperAdminWrite, async (req, res) =
       8: 'Returned & Refunded'
     };
     const label = statusLabelMap[nextStatus] || `Status Updated (${nextStatus})`;
-    dispatchOrderNotification({
+    await dispatchOrderNotification({
       orderNumber: req.params.id,
       userMobile: order.mobile || order.addr?.phone || order.addr?.mobile,
       eventType: `STATUS_${nextStatus}`,
