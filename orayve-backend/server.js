@@ -262,8 +262,6 @@ function generateUniqueWarrantyCode(pidHint = '', deterministicSeed = '') {
   return code;
 }
 
-CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
-  const photos = ph.split(' ');
 function inferTargetGender(cat = '', title = '', idx = 0) {
   const c = String(cat || '').toLowerCase();
   const t = String(title || '').toLowerCase();
@@ -279,6 +277,9 @@ function inferTargetGender(cat = '', title = '', idx = 0) {
   }
   return 'Unisex';
 }
+
+CAT_DEFS.forEach(([cat, hsn, sk, base, noun, sty, sw, ph], ci) => {
+  const photos = ph.split(' ');
 
   for (let i = 0; i < 20; i++) {
     prodCount++;
@@ -565,7 +566,7 @@ app.get('/api/coupons', async (req, res) => {
 
 // GET /api/delivery/check-pincode?pin=560038
 app.get('/api/delivery/check-pincode', (req, res) => {
-  const pin = req.query.pin;
+  const pin = req.query.pin || req.query.pincode;
   if (!pin || !/^[1-9][0-9]{5}$/.test(pin)) {
     return res.status(400).json({ success: false, message: 'Please enter a valid 6-digit Indian pincode' });
   }
@@ -1309,16 +1310,19 @@ app.put('/api/users/profile', requireAuth, async (req, res) => {
     mem.email = email;
   }
 
+  const updatedUserObj = {
+    name,
+    age: parsedAge,
+    gender,
+    email,
+    mobile: mem?.mobile || mobile
+  };
+
   return res.json({
     success: true,
     message: 'Profile updated and saved securely!',
-    data: {
-      name,
-      age: parsedAge,
-      gender,
-      email,
-      mobile: mem?.mobile || mobile
-    }
+    user: updatedUserObj,
+    data: updatedUserObj
   });
 });
 
@@ -2516,6 +2520,9 @@ app.get('/api/analytics/visitors', async (req, res) => {
   let liveActiveCount = 1;
   let recentSessions = [];
 
+  const optUser = getOptionalUser(req);
+  const isAuthedAdmin = Boolean(optUser && isAdminRole(optUser.role));
+
   if (pool) {
     try {
       const counterRes = await pool.query('SELECT total_visits, unique_visitors FROM public.visitor_counters WHERE id = $1', ['global_storefront']);
@@ -2533,14 +2540,16 @@ app.get('/api/analytics/visitors', async (req, res) => {
         liveActiveCount = Math.max(1, parseInt(liveRes.rows[0].live_count, 10) || 1);
       }
 
-      const recentRes = await pool.query(`
-        SELECT session_id, user_name, path, user_agent, last_seen, created_at
-        FROM public.visitor_sessions
-        ORDER BY last_seen DESC
-        LIMIT 25;
-      `);
-      if (recentRes.rows) {
-        recentSessions = recentRes.rows;
+      if (isAuthedAdmin) {
+        const recentRes = await pool.query(`
+          SELECT session_id, user_name, path, user_agent, last_seen, created_at
+          FROM public.visitor_sessions
+          ORDER BY last_seen DESC
+          LIMIT 25;
+        `);
+        if (recentRes.rows) {
+          recentSessions = recentRes.rows;
+        }
       }
     } catch (e) {
       console.error('[DB] Error fetching visitor stats:', e.message);
@@ -3947,7 +3956,7 @@ app.post('/api/orders/:id/return', requireAuth, async (req, res) => {
 });
 
 // POST /api/orders/:id/simulate-time (Fast-forward simulation for local dev testing only)
-app.post('/api/orders/:id/simulate-time', requireAdmin, async (req, res) => {
+app.post('/api/orders/:id/simulate-time', guardSuperAdminWrite, async (req, res) => {
   if (IS_PROD) {
     return res.status(403).json({ success: false, message: 'Simulation endpoint is disabled in production.' });
   }
@@ -5278,7 +5287,10 @@ app.get('/api/admin/users', async (req, res) => {
       console.error('[DB] Error fetching users:', e.message);
     }
   }
-  const mapped = USERS.map(u => ({ ...u, points: u.points !== undefined ? u.points : 500 }));
+  const mapped = USERS.map(u => {
+    const { password_hash, ...safeU } = u;
+    return { ...safeU, points: safeU.points !== undefined ? safeU.points : 500 };
+  });
   res.json({ success: true, data: mapped });
 });
 
@@ -5413,25 +5425,29 @@ app.post('/api/admin/wallets/adjust', guardSuperAdminWrite, async (req, res) => 
 });
 
 app.post('/api/admin/users', async (req, res) => {
-  const { name, age, email, mobile } = req.body;
+  const { name, age, email, mobile, password, gender } = req.body;
   if (!name || !age || !email || !mobile) return res.status(400).json({ success: false, message: 'All fields required' });
   const m = mobile.trim();
   const em = email.trim();
+  const normalizedGender = ['Men', 'Women', 'Kids', 'Other', 'Prefer not to say'].includes(String(gender || '').trim())
+    ? String(gender).trim()
+    : 'Prefer not to say';
+  const passHash = password && String(password).trim().length >= 8 ? bcrypt.hashSync(String(password).trim(), 10) : null;
 
   if (pool) {
     try {
       const existing = await pool.query('SELECT 1 FROM public.users WHERE mobile_number = $1 OR email = $2', [m, em]);
       if (existing.rows.length > 0) return res.status(409).json({ success: false, message: 'User already exists' });
       await pool.query(`
-        INSERT INTO public.users (full_name, age, email, mobile_number, role, is_banned)
-        VALUES ($1, $2, $3, $4, 'ROLE_USER', FALSE)
+        INSERT INTO public.users (full_name, age, gender, email, mobile_number, password_hash, role, is_banned)
+        VALUES ($1, $2, $3, $4, $5, $6, 'ROLE_USER', FALSE)
         ON CONFLICT (mobile_number) DO NOTHING;
-      `, [name.trim(), parseInt(age), em, m]);
+      `, [name.trim(), parseInt(age), normalizedGender, em, m, passHash]);
       await pool.query(`
-        INSERT INTO auth_schema.users (full_name, age, email, mobile_number, role, is_banned)
-        VALUES ($1, $2, $3, $4, 'ROLE_USER', FALSE)
+        INSERT INTO auth_schema.users (full_name, age, gender, email, mobile_number, password_hash, role, is_banned)
+        VALUES ($1, $2, $3, $4, $5, $6, 'ROLE_USER', FALSE)
         ON CONFLICT (mobile_number) DO NOTHING;
-      `, [name.trim(), parseInt(age), em, m]);
+      `, [name.trim(), parseInt(age), normalizedGender, em, m, passHash]);
     } catch (e) {
       console.error('[DB] Admin user create error:', e.message);
     }
@@ -5439,9 +5455,10 @@ app.post('/api/admin/users', async (req, res) => {
     if (USERS.some(u => u.mobile === m)) return res.status(409).json({ success: false, message: 'Mobile exists' });
   }
 
-  const nu = { name: name.trim(), age: parseInt(age), email: em, mobile: m, at: new Date().toLocaleDateString('en-IN'), banned: false };
+  const nu = { name: name.trim(), age: parseInt(age), gender: normalizedGender, email: em, mobile: m, password_hash: passHash, at: new Date().toLocaleDateString('en-IN'), banned: false };
   USERS.push(nu);
-  res.json({ success: true, message: 'User created', data: nu });
+  const { password_hash: _ph, ...safeNu } = nu;
+  res.json({ success: true, message: 'User created', data: safeNu });
 });
 
 app.patch('/api/admin/users/:mobile/ban', guardSuperAdminWrite, async (req, res) => {
@@ -5771,7 +5788,7 @@ app.post('/api/admin/coupons', guardSuperAdminWrite, async (req, res) => {
 
   const couponType = type === 'F' ? 'F' : 'P';
   const valNum = Number(val) || 0;
-  const maxNum = couponType === 'P' ? (Number(max) || 1e9) : valNum;
+  const maxNum = couponType === 'P' ? Math.min(9999999, Number(max) || 9999999) : valNum;
   const minNum = Number(min) || 0;
   const isOn = on !== undefined ? Boolean(on) : true;
 
@@ -5829,7 +5846,7 @@ app.put('/api/admin/coupons/:code', guardSuperAdminWrite, async (req, res) => {
 
   const couponType = type === 'F' ? 'F' : 'P';
   const valNum = Number(val) || 0;
-  const maxNum = couponType === 'P' ? (Number(max) || 1e9) : valNum;
+  const maxNum = couponType === 'P' ? Math.min(9999999, Number(max) || 9999999) : valNum;
   const minNum = Number(min) || 0;
   const isOn = on !== undefined ? Boolean(on) : true;
 

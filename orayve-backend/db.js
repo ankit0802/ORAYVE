@@ -208,6 +208,8 @@ export async function initDatabase() {
       ALTER TABLE public.users ADD COLUMN IF NOT EXISTS age INT;
       ALTER TABLE public.products ADD COLUMN IF NOT EXISTS target_gender VARCHAR(24) DEFAULT 'Unisex';
       ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS target_gender VARCHAR(24) DEFAULT 'Unisex';
+      ALTER TABLE public.products ADD COLUMN IF NOT EXISTS imgs JSONB DEFAULT '[]'::jsonb;
+      ALTER TABLE catalog_schema.products ADD COLUMN IF NOT EXISTS imgs JSONB DEFAULT '[]'::jsonb;
 
       CREATE TABLE IF NOT EXISTS public.user_wallets (
         wallet_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -416,10 +418,10 @@ export async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_upp_last_active ON public.user_preference_profiles (last_active_at DESC);
       CREATE INDEX IF NOT EXISTS idx_upp_mobile ON public.user_preference_profiles (user_mobile);
 
-      INSERT INTO public.coupons (code, type, val, max_discount, min_order, is_active)
+      INSERT INTO public.coupons (code, type, val, max_discount, min_order, discount_type, discount_value, max_discount_cap, min_order_amount, is_active)
       VALUES 
-        ('WELCOME15', 'P', 15, 500, 500, TRUE),
-        ('ORAYVE200', 'F', 200, 200, 999, TRUE)
+        ('WELCOME15', 'P', 15, 500, 500, 'P', 15, 500, 500, TRUE),
+        ('ORAYVE200', 'F', 200, 200, 999, 'F', 200, 200, 999, TRUE)
       ON CONFLICT (code) DO NOTHING;
     `);
 
