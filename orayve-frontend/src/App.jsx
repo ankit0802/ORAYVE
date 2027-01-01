@@ -5016,40 +5016,92 @@ export default function App() {
     };
   }, [coupons, view]);
 
+  // Real-time Multi-User Stock Verification against PostgreSQL
+  const verifyLiveStockForItems = async (itemsToCheck) => {
+    try {
+      const resp = await fetch('/api/catalog/check-stock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: itemsToCheck })
+      });
+      const json = await resp.json().catch(() => null);
+      if (json?.success && Array.isArray(json.data)) {
+        setProducts(prev => prev.map(p => {
+          const updates = json.data.filter(r => r.pid === p.id);
+          if (!updates.length) return p;
+          return {
+            ...p,
+            v: p.v.map(v => {
+              const u = updates.find(r => r.vid === v.id);
+              if (!u) return v;
+              return {
+                ...v,
+                stock: typeof u.totalStock === 'number' ? u.totalStock : v.stock,
+                ...(u.sizeStock && Object.keys(u.sizeStock).length ? { sizeStock: u.sizeStock } : {})
+              };
+            })
+          };
+        }));
+        const failed = json.data.find(r => !r.inStock);
+        return { ok: Boolean(json.allInStock), failedMessage: failed?.message || 'Selected item is out of stock' };
+      }
+    } catch {}
+    return { ok: true, failedMessage: '' };
+  };
+
   // Actions
-  const addToCart = (pid, vid = null, sizeOverride = null) => {
+  const addToCart = async (pid, vid = null, sizeOverride = null) => {
     const prod = products.find(p => p.id === pid);
     if (!prod) return;
     const variant = vid ? prod.v.find(v => v.id === vid) : getActiveVariant(prod);
-    if (variant.stock < 1) return showToast('Out of stock', true);
+    if (!variant) return;
 
     const sizes = getProductSizes(prod);
     const chosenSize = sizeOverride !== null
       ? sizeOverride
-      : (detailProduct?.id === pid && selectedSize ? selectedSize : (sizes[0] || ''));
+      : (detailProduct?.id === pid && selectedSize ? selectedSize : (sizes.find(sz => getSizeStock(prod, variant, sz) > 0) || sizes[0] || ''));
+
+    const localAvail = sizes.length > 0 ? getSizeStock(prod, variant, chosenSize) : Number(variant.stock || 0);
+    if (localAvail < 1) {
+      return showToast(chosenSize ? `${prod.title} (${chosenSize}) is out of stock` : 'Out of stock', true);
+    }
 
     const exist = cart.find(c => c.pid === pid && c.vid === variant.id && (c.size || '') === chosenSize);
-    if (exist) {
-      if (exist.q >= variant.stock) return showToast('Max stock reached', true);
-      setCart(cart.map(c => (c.pid === pid && c.vid === variant.id && (c.size || '') === chosenSize) ? { ...c, q: c.q + 1 } : c));
-    } else {
-      setCart([...cart, { pid, vid: variant.id, size: chosenSize, q: 1 }]);
+    const targetQty = exist ? exist.q + 1 : 1;
+    if (targetQty > localAvail) {
+      return showToast(`Only ${localAvail} left in stock${chosenSize ? ` for ${chosenSize}` : ''}`, true);
     }
+
+    // Real-time multi-user DB check before adding
+    const liveCheck = await verifyLiveStockForItems([{ pid, vid: variant.id, size: chosenSize, qty: targetQty }]);
+    if (!liveCheck.ok) {
+      return showToast(liveCheck.failedMessage, true);
+    }
+
+    setCart(prev => {
+      const cur = prev.find(c => c.pid === pid && c.vid === variant.id && (c.size || '') === chosenSize);
+      if (cur) {
+        return prev.map(c => (c.pid === pid && c.vid === variant.id && (c.size || '') === chosenSize) ? { ...c, q: cur.q + 1 } : c);
+      }
+      return [...prev, { pid, vid: variant.id, size: chosenSize, q: 1 }];
+    });
     showToast(chosenSize ? `Added (${chosenSize}) to your Orayve bag` : 'Added to your Orayve bag');
   };
 
   const updateCartQty = (pid, vid, delta, sizeKey = '') => {
     const prod = products.find(p => p.id === pid);
     const variant = prod?.v.find(v => v.id === vid);
-    const maxStock = variant?.stock || 99;
+    const sizes = prod ? getProductSizes(prod) : [];
 
     setCart(prev => {
       return prev.map(item => {
         if (item.pid === pid && item.vid === vid && (!sizeKey || (item.size || '') === sizeKey)) {
+          const itemSz = item.size || sizeKey || '';
+          const maxStock = sizes.length > 0 && itemSz ? getSizeStock(prod, variant, itemSz) : Number(variant?.stock ?? 0);
           const nextQ = delta === -99 ? 0 : item.q + delta;
-          if (nextQ > maxStock) {
-            showToast('Maximum available quantity reached', true);
-            return { ...item, q: maxStock };
+          if (delta > 0 && nextQ > maxStock) {
+            showToast(maxStock < 1 ? 'This item/size is now out of stock' : `Maximum ${maxStock} available in stock`, true);
+            return maxStock < 1 ? { ...item, q: 0 } : { ...item, q: maxStock };
           }
           return { ...item, q: Math.max(0, nextQ) };
         }
@@ -5231,11 +5283,19 @@ export default function App() {
     showToast(`Coupon ${cp.code.toUpperCase()} applied · Saving ${inr(previewDisc)}`);
   };
 
-  const proceedToCheckout = () => {
+  const proceedToCheckout = async () => {
     if (!currentUser) {
       setAuthModal('login');
       setAuthAfterRedirect(true);
       return;
+    }
+    if (cartSummary.items.length > 0) {
+      const liveCheck = await verifyLiveStockForItems(
+        cartSummary.items.map(i => ({ pid: i.p.id, vid: i.v.id, size: i.size || '', qty: i.q }))
+      );
+      if (!liveCheck.ok) {
+        return showToast(liveCheck.failedMessage, true);
+      }
     }
     fetch('/api/users/wallet')
       .then(r => r.json())
@@ -10302,8 +10362,14 @@ export default function App() {
                   ✓ Official GST Tax Invoice included. All taxes &amp; duties calculated per Indian CBIC guidelines.
                 </p>
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     if (!selectedAddrId) return showToast('Select or add a delivery address', true);
+                    const liveCheck = await verifyLiveStockForItems(
+                      cartSummary.items.map(i => ({ pid: i.p.id, vid: i.v.id, size: i.size || '', qty: i.q }))
+                    );
+                    if (!liveCheck.ok) {
+                      return showToast(liveCheck.failedMessage, true);
+                    }
                     setCheckoutStep(2);
                   }}
                   className="w-full py-3.5 rounded-xl bg-ink text-bone hover:bg-brass hover:text-ink font-bold text-sm transition shadow-lg cursor-pointer uppercase tracking-wider"

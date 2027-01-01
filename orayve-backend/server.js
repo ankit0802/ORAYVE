@@ -836,6 +836,75 @@ app.get('/api/catalog/products/:id', (req, res) => {
   res.json({ success: true, data: prod });
 });
 
+// Helper: Compute effective available stock for a variant + optional size from live DB row or memory
+function resolveVariantEffectiveStock(prod, variant, requestedSize = '', dbRow = null) {
+  const availableSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
+  const rawStock = dbRow ? Math.max(0, parseInt(dbRow.stock_quantity ?? 0, 10) || 0) : Math.max(0, parseInt(variant?.stock ?? 0, 10) || 0);
+  const rawSizeStock = dbRow ? dbRow.size_stock : variant?.sizeStock;
+  const hasDbSizeMap = rawSizeStock && typeof rawSizeStock === 'object' && !Array.isArray(rawSizeStock) && Object.keys(rawSizeStock).length > 0;
+
+  if (availableSizes.length > 0) {
+    const resolvedSize = requestedSize || availableSizes[0];
+    const sMap = hasDbSizeMap ? rawSizeStock : buildSizeStockMap(availableSizes, rawStock);
+    const sizeAvail = Math.max(0, parseInt(sMap[resolvedSize] ?? 0, 10) || 0);
+    return { available: sizeAvail, resolvedSize, sMap, totalStock: rawStock, hasDbSizeMap };
+  }
+  return { available: rawStock, resolvedSize: '', sMap: null, totalStock: rawStock, hasDbSizeMap: false };
+}
+
+// POST /api/catalog/check-stock (Real-time multi-user PostgreSQL stock check before Add to Bag / Payment)
+app.post('/api/catalog/check-stock', async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!items.length || items.length > 50) {
+    return res.status(400).json({ success: false, message: 'Valid items array required' });
+  }
+
+  const results = [];
+  let allInStock = true;
+
+  for (const item of items) {
+    const prod = PRODUCTS.find(p => p.id === item.pid);
+    if (!prod) {
+      allInStock = false;
+      results.push({ pid: item.pid, vid: item.vid, size: item.size || '', available: 0, inStock: false, message: 'Product not found' });
+      continue;
+    }
+    const variant = prod.v.find(v => v.id === item.vid) || prod.v[0];
+    const qty = Math.max(1, parseInt(item.qty || item.q || 1, 10) || 1);
+    let dbRow = null;
+    if (pool && variant?.sku) {
+      try {
+        const q = await pool.query('SELECT stock_quantity, size_stock FROM public.product_variants WHERE sku = $1 LIMIT 1;', [variant.sku]);
+        if (q.rows[0]) {
+          dbRow = q.rows[0];
+          variant.stock = Math.max(0, parseInt(dbRow.stock_quantity ?? 0, 10) || 0);
+          if (dbRow.size_stock && typeof dbRow.size_stock === 'object' && Object.keys(dbRow.size_stock).length > 0) {
+            variant.sizeStock = dbRow.size_stock;
+          }
+        }
+      } catch {}
+    }
+    const info = resolveVariantEffectiveStock(prod, variant, item.size ? String(item.size).trim() : '', dbRow);
+    const inStock = info.available >= qty;
+    if (!inStock) allInStock = false;
+    results.push({
+      pid: prod.id,
+      vid: variant.id,
+      sku: variant.sku,
+      title: prod.title,
+      color: variant.color,
+      size: info.resolvedSize,
+      available: info.available,
+      totalStock: info.totalStock,
+      sizeStock: info.sMap || {},
+      inStock,
+      message: inStock ? 'In stock' : `${prod.title}${info.resolvedSize ? ` (${info.resolvedSize})` : ''} is out of stock (Available: ${info.available})`
+    });
+  }
+
+  res.json({ success: true, allInStock, data: results });
+});
+
 // GET /api/catalog/cross-sell (Complete the Look / Smart Bag Pairings)
 app.get('/api/catalog/cross-sell', (req, res) => {
   const excludePids = new Set(String(req.query.pids || '').split(',').map(s => s.trim()).filter(Boolean));
@@ -1925,53 +1994,79 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     }
   }
 
-  // Recalculate totals server-side
+  // Recalculate totals & verify LIVE PostgreSQL stock atomically (FOR UPDATE row lock prevents multi-user race conditions)
   let subtotal = 0;
   let eligibleSub = 0;
   const processedItems = [];
+  let dbClient = null;
+  const lockedUpdates = [];
 
-  for (const item of items) {
-    const prod = PRODUCTS.find(p => p.id === item.pid);
-    if (!prod) continue;
-    const variant = prod.v.find(v => v.id === item.vid) || prod.v[0];
-    const qty = Math.min(20, Math.max(1, parseInt(item.qty || item.q || 1) || 1));
-
-    const availableSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
-    const requestedSize = item.size ? String(item.size).trim().slice(0, 40) : '';
-    const resolvedSize = requestedSize || (availableSizes.length ? availableSizes[0] : '');
-
-    // Verify stock (size-level when product has sizes)
-    if (availableSizes.length > 0) {
-      const sMap = variant.sizeStock && typeof variant.sizeStock === 'object' ? variant.sizeStock : buildSizeStockMap(availableSizes, variant.stock);
-      const sizeAvail = Number(sMap[resolvedSize] ?? 0);
-      if (sizeAvail < qty) {
-        return res.status(400).json({ success: false, message: `Insufficient stock for ${prod.title} (${variant.color}, Size ${resolvedSize})` });
-      }
-    } else if (variant.stock < qty) {
-      return res.status(400).json({ success: false, message: `Insufficient stock for ${prod.title} (${variant.color})` });
+  try {
+    if (pool) {
+      dbClient = await pool.connect();
+      await dbClient.query('BEGIN');
     }
 
-    subtotal += variant.price * qty;
-    if (prod.coupon) eligibleSub += variant.price * qty;
+    for (const item of items) {
+      const prod = PRODUCTS.find(p => p.id === item.pid);
+      if (!prod) continue;
+      const variant = prod.v.find(v => v.id === item.vid) || prod.v[0];
+      const qty = Math.min(20, Math.max(1, parseInt(item.qty || item.q || 1) || 1));
 
-    processedItems.push({
-      title: prod.title,
-      cat: prod.cat,
-      color: variant.color,
-      size: resolvedSize,
-      photo: variant.photo || (prod.imgs && prod.imgs[0]) || '',
-      sku: variant.sku,
-      hsn: prod.hsn,
-      price: variant.price,
-      qty,
-      pid: prod.id,
-      vid: variant.id
-    });
-  }
+      let dbRow = null;
+      if (dbClient && variant?.sku) {
+        const lockQ = await dbClient.query(
+          'SELECT stock_quantity, size_stock FROM public.product_variants WHERE sku = $1 FOR UPDATE;',
+          [variant.sku]
+        );
+        if (lockQ.rows[0]) dbRow = lockQ.rows[0];
+      }
 
-  if (processedItems.length === 0) {
-    return res.status(400).json({ success: false, message: 'No valid products in cart.' });
-  }
+      const requestedSize = item.size ? String(item.size).trim().slice(0, 40) : '';
+      const stockInfo = resolveVariantEffectiveStock(prod, variant, requestedSize, dbRow);
+
+      if (stockInfo.available < qty) {
+        if (dbClient) { await dbClient.query('ROLLBACK').catch(() => {}); dbClient.release(); dbClient = null; }
+        variant.stock = stockInfo.totalStock;
+        if (stockInfo.sMap) variant.sizeStock = stockInfo.sMap;
+        return res.status(409).json({
+          success: false,
+          code: 'OUT_OF_STOCK',
+          message: `Insufficient stock for ${prod.title} (${variant.color}${stockInfo.resolvedSize ? `, Size ${stockInfo.resolvedSize}` : ''}). Available: ${stockInfo.available}`
+        });
+      }
+
+      subtotal += variant.price * qty;
+      if (prod.coupon) eligibleSub += variant.price * qty;
+
+      if (stockInfo.sMap && stockInfo.resolvedSize) {
+        const nextSizeMap = { ...stockInfo.sMap, [stockInfo.resolvedSize]: Math.max(0, stockInfo.available - qty) };
+        const nextTotal = Object.values(nextSizeMap).reduce((s, n) => s + (Number(n) || 0), 0);
+        lockedUpdates.push({ prod, variant, qty, sku: variant.sku, nextTotal, nextSizeMap });
+      } else {
+        const nextTotal = Math.max(0, stockInfo.totalStock - qty);
+        lockedUpdates.push({ prod, variant, qty, sku: variant.sku, nextTotal, nextSizeMap: null });
+      }
+
+      processedItems.push({
+        title: prod.title,
+        cat: prod.cat,
+        color: variant.color,
+        size: stockInfo.resolvedSize,
+        photo: variant.photo || (prod.imgs && prod.imgs[0]) || '',
+        sku: variant.sku,
+        hsn: prod.hsn,
+        price: variant.price,
+        qty,
+        pid: prod.id,
+        vid: variant.id
+      });
+    }
+
+    if (processedItems.length === 0) {
+      if (dbClient) { await dbClient.query('ROLLBACK').catch(() => {}); dbClient.release(); dbClient = null; }
+      return res.status(400).json({ success: false, message: 'No valid products in cart.' });
+    }
 
   // Coupon discount computation (check PostgreSQL first, fallback to in-memory COUPONS)
   let discount = 0;
@@ -2047,6 +2142,7 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     const maxFromBill = Math.max(0, Math.floor(netBeforeAura * 0.70));
     const allowedLimit = Math.min(maxFromWallet, maxFromBill);
     if (requestedAura > userWalletBalance || requestedAura > allowedLimit) {
+      if (dbClient) { await dbClient.query('ROLLBACK').catch(() => {}); dbClient.release(); dbClient = null; }
       return res.status(400).json({
         success: false,
         message: `Insufficient or invalid Aura Points (${requestedAura} requested, max usable ${allowedLimit} Pts from balance ${userWalletBalance} Pts). Please adjust before paying.`
@@ -2065,6 +2161,7 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   if (actualAuraPoints > 0) {
     const debited = await debitWallet(mobile, actualAuraPoints, orderId, `Aura Points redemption for Order #${orderId}`);
     if (!debited) {
+      if (dbClient) { await dbClient.query('ROLLBACK').catch(() => {}); dbClient.release(); dbClient = null; }
       return res.status(409).json({ success: false, message: 'Insufficient Aura Points balance or concurrent redemption conflict.' });
     }
     ADMIN_NOTIFICATIONS.unshift({
@@ -2077,52 +2174,38 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     });
   }
 
-  // Decrement stock (including per-size stock) and increment sold counter in memory AND Neon PostgreSQL
-  for (const item of processedItems) {
-    const prod = PRODUCTS.find(p => p.id === item.pid);
-    let updatedSizeStock = null;
-    let updatedVariantStock = null;
-    if (prod) {
-      const v = prod.v.find(x => x.id === item.vid);
-      if (v) {
-        const prodSizes = getSizesForProduct(prod.cat, prod.title, prod.sizes);
-        if (prodSizes.length > 0 && item.size) {
-          if (!v.sizeStock || typeof v.sizeStock !== 'object') {
-            v.sizeStock = buildSizeStockMap(prodSizes, v.stock);
-          }
-          v.sizeStock[item.size] = Math.max(0, (Number(v.sizeStock[item.size]) || 0) - item.qty);
-          updatedSizeStock = v.sizeStock;
-          v.stock = Object.values(v.sizeStock).reduce((s, n) => s + (Number(n) || 0), 0);
-        } else {
-          v.stock = Math.max(0, v.stock - item.qty);
-        }
-        updatedVariantStock = v.stock;
-      }
-      prod.sold = (prod.sold || 0) + item.qty;
-    }
-
-    // Persist real-time stock reduction and sold count to Neon PostgreSQL
-    if (pool) {
-      if (updatedSizeStock !== null && updatedVariantStock !== null) {
-        pool.query(`
-          UPDATE public.product_variants 
-          SET stock_quantity = $1, size_stock = $2::jsonb
-          WHERE sku = $3;
-        `, [updatedVariantStock, JSON.stringify(updatedSizeStock), item.sku]).catch(e => console.error('[DB] Size stock update error:', e.message));
+  // Commit atomic stock deduction in Neon PostgreSQL AND sync memory
+  for (const lu of lockedUpdates) {
+    lu.variant.stock = lu.nextTotal;
+    if (lu.nextSizeMap) lu.variant.sizeStock = lu.nextSizeMap;
+    lu.prod.sold = (lu.prod.sold || 0) + lu.qty;
+    if (dbClient) {
+      if (lu.nextSizeMap) {
+        await dbClient.query(
+          'UPDATE public.product_variants SET stock_quantity = $1, size_stock = $2::jsonb WHERE sku = $3;',
+          [lu.nextTotal, JSON.stringify(lu.nextSizeMap), lu.sku]
+        );
       } else {
-        pool.query(`
-          UPDATE public.product_variants 
-          SET stock_quantity = GREATEST(0, stock_quantity - $1) 
-          WHERE sku = $2;
-        `, [item.qty, item.sku]).catch(e => console.error('[DB] Stock update error:', e.message));
+        await dbClient.query(
+          'UPDATE public.product_variants SET stock_quantity = $1 WHERE sku = $2;',
+          [lu.nextTotal, lu.sku]
+        );
       }
-
-      pool.query(`
-        UPDATE public.products 
-        SET total_units_sold = COALESCE(total_units_sold, 0) + $1 
-        WHERE title = $2;
-      `, [item.qty, item.title]).catch(e => console.error('[DB] Sold count update error:', e.message));
+      await dbClient.query(
+        'UPDATE public.products SET total_units_sold = COALESCE(total_units_sold, 0) + $1 WHERE title = $2;',
+        [lu.qty, lu.prod.title]
+      );
     }
+  }
+  if (dbClient) {
+    await dbClient.query('COMMIT');
+    dbClient.release();
+    dbClient = null;
+  }
+  } catch (txErr) {
+    if (dbClient) { await dbClient.query('ROLLBACK').catch(() => {}); dbClient.release(); dbClient = null; }
+    console.error('[Checkout Transaction Error]:', txErr.message);
+    return res.status(500).json({ success: false, message: 'Checkout transaction failed. No stock or points were deducted.' });
   }
 
   const gstBreakdown = computeServerGstDetails({
