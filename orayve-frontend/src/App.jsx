@@ -3645,9 +3645,9 @@ export default function App() {
   }, [currentUser, walletPoints, cartSummary.sub, cartSummary.disc]);
 
   const effectiveAuraDiscount = useMemo(() => {
-    if (!applyAuraPoints) return 0;
-    return Math.min(redeemedAuraPoints, maxAuraRedeemable);
-  }, [applyAuraPoints, redeemedAuraPoints, maxAuraRedeemable]);
+    if (!applyAuraPoints || walletPoints <= 0) return 0;
+    return Math.max(0, Math.min(Math.floor(walletPoints), redeemedAuraPoints, maxAuraRedeemable));
+  }, [applyAuraPoints, walletPoints, redeemedAuraPoints, maxAuraRedeemable]);
 
   const checkoutPayableTotal = useMemo(() => {
     return Math.max(0, cartSummary.total - effectiveAuraDiscount);
@@ -5237,6 +5237,16 @@ export default function App() {
       setAuthAfterRedirect(true);
       return;
     }
+    fetch('/api/users/wallet')
+      .then(r => r.json())
+      .then(res => {
+        if (res.success && res.data && typeof res.data.balancePoints === 'number') {
+          const freshBal = Math.max(0, res.data.balancePoints);
+          setWalletPoints(freshBal);
+          if (redeemedAuraPoints > freshBal) setRedeemedAuraPoints(0);
+        }
+      })
+      .catch(() => {});
     const userAddrs = addresses.filter(a => a.m === currentUser.mobile);
     if (userAddrs.length && !selectedAddrId) {
       setSelectedAddrId(userAddrs[0].id);
@@ -5250,6 +5260,11 @@ export default function App() {
     const addr = addresses.find(a => a.id === selectedAddrId);
     if (!addr) return showToast('Select or add a delivery address', true);
     if (!cartSummary.items.length) return showToast('Your bag is empty', true);
+    if (effectiveAuraDiscount < 0 || effectiveAuraDiscount > walletPoints || effectiveAuraDiscount > maxAuraRedeemable) {
+      setRedeemedAuraPoints(0);
+      setApplyAuraPoints(false);
+      return showToast('Aura Points selection exceeded your verified balance. Please review and try again.', true);
+    }
 
     const year = new Date().getFullYear();
     const rand = Math.floor(100000 + Math.random() * 900000);

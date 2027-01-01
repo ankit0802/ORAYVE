@@ -449,9 +449,37 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
 
   if (process.env.FAST2SMS_API_KEY) channels.push('SMS');
 
-  // 1. Automatic Email Dispatch (Resend API or Nodemailer SMTP / Gmail App Password)
+  // 1. Automatic Email Dispatch (HTTPS APIs: Resend / Brevo / Gmail Apps Script Webhook, or Nodemailer SMTP)
   if (resolvedEmail) {
-    if (process.env.RESEND_API_KEY) {
+    const mappedResendAttachments = (Array.isArray(attachments) ? attachments : []).map(a => ({
+      filename: a.filename,
+      content: Buffer.isBuffer(a.content) ? a.content.toString('base64') : String(a.content || '')
+    }));
+
+    if (process.env.GMAIL_WEBHOOK_URL) {
+      try {
+        const gwRes = await fetch(process.env.GMAIL_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: resolvedEmail,
+            senderName: 'Orayve India',
+            subject: subject || 'Orayve India Order Update',
+            text: messageBody || '',
+            html: htmlBody || '',
+            attachments: mappedResendAttachments
+          })
+        });
+        if (gwRes.ok) {
+          emailSent = true;
+          channels.push('EMAIL');
+        } else {
+          emailErr = `GMAIL_WEBHOOK_HTTP_${gwRes.status}`;
+        }
+      } catch (e) {
+        emailErr = e.message || 'GMAIL_WEBHOOK_ERROR';
+      }
+    } else if (process.env.RESEND_API_KEY) {
       try {
         const emRes = await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -464,15 +492,45 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
             to: [resolvedEmail],
             subject: subject || 'ORAYVE Order Update',
             text: messageBody || '',
-            ...(htmlBody ? { html: htmlBody } : {})
+            ...(htmlBody ? { html: htmlBody } : {}),
+            ...(mappedResendAttachments.length ? { attachments: mappedResendAttachments } : {})
           })
         });
         if (emRes.ok) {
           emailSent = true;
           channels.push('EMAIL');
+        } else {
+          emailErr = `RESEND_HTTP_${emRes.status}`;
         }
       } catch (e) {
+        emailErr = e.message || 'RESEND_ERROR';
         console.warn('[Email/Resend] Dispatch failed:', e.message);
+      }
+    } else if (process.env.BREVO_API_KEY) {
+      try {
+        const brRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': process.env.BREVO_API_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            sender: { name: 'Orayve India', email: process.env.BREVO_FROM_EMAIL || process.env.GMAIL_USER || 'orayveindia@gmail.com' },
+            to: [{ email: resolvedEmail }],
+            subject: subject || 'Orayve India Order Update',
+            textContent: messageBody || '',
+            ...(htmlBody ? { htmlContent: htmlBody } : {}),
+            ...(mappedResendAttachments.length ? { attachment: mappedResendAttachments.map(a => ({ name: a.filename, content: a.content })) } : {})
+          })
+        });
+        if (brRes.ok) {
+          emailSent = true;
+          channels.push('EMAIL');
+        } else {
+          emailErr = `BREVO_HTTP_${brRes.status}`;
+        }
+      } catch (e) {
+        emailErr = e.message || 'BREVO_ERROR';
       }
     } else if ((process.env.SMTP_USER && process.env.SMTP_PASS) || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)) {
       try {
@@ -482,6 +540,9 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
           host: process.env.SMTP_HOST || 'smtp.gmail.com',
           port: parseInt(process.env.SMTP_PORT || '465', 10),
           secure: (process.env.SMTP_PORT || '465') === '465',
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 10000,
           auth: { user: smtpUser, pass: smtpPass }
         });
         await transporter.sendMail({
@@ -1959,7 +2020,11 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
   // Rule 1: Max 80% of user's wallet points can be redeemed in one bill.
   // Rule 2: Cannot pay 100% of bill with points (min 30% gateway payment required, i.e. max 70% of bill can be covered by points).
   let actualAuraPoints = 0;
-  const requestedAura = Math.max(0, parseInt(auraPoints || 0));
+  const rawRequestedAura = parseInt(auraPoints || 0, 10);
+  if (rawRequestedAura < 0) {
+    return res.status(400).json({ success: false, message: 'Aura Points cannot be negative.' });
+  }
+  const requestedAura = Math.max(0, rawRequestedAura || 0);
 
   if (requestedAura > 0) {
     let userWalletBalance = 0;
@@ -1981,7 +2046,13 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
     const maxFromWallet = Math.floor(userWalletBalance * 0.80);
     const maxFromBill = Math.max(0, Math.floor(netBeforeAura * 0.70));
     const allowedLimit = Math.min(maxFromWallet, maxFromBill);
-    actualAuraPoints = Math.min(requestedAura, allowedLimit);
+    if (requestedAura > userWalletBalance || requestedAura > allowedLimit) {
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient or invalid Aura Points (${requestedAura} requested, max usable ${allowedLimit} Pts from balance ${userWalletBalance} Pts). Please adjust before paying.`
+      });
+    }
+    actualAuraPoints = requestedAura;
   }
 
   const finalTotal = Math.max(0, netBeforeAura - actualAuraPoints);
