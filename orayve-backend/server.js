@@ -10,6 +10,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
+import nodemailer from 'nodemailer';
 import { pool, initDatabase } from './db.js';
 import { encryptAes256Gcm, decryptAes256Gcm, verifyRazorpaySignature } from './crypto.js';
 import { DEFAULT_HERITAGE_ARTICLES } from './heritageSeed.js';
@@ -377,7 +378,7 @@ let ORDERS = [];
 let ADMIN_NOTIFICATIONS = [];
 let ORDER_NOTIFICATIONS = [];
 
-async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody }) {
+async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = '', eventType, subject, messageBody, htmlBody = '', whatsappText = '' }) {
   const cleanMob = String(userMobile || '').replace(/[^0-9]/g, '').slice(-10);
   if (!cleanMob) return null;
   let resolvedEmail = String(userEmail || '').trim();
@@ -386,32 +387,110 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
     if (matchedU?.email) resolvedEmail = matchedU.email;
   }
   const id = `onotif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-  let channel = process.env.FAST2SMS_API_KEY ? 'IN_APP+SMS' : 'IN_APP';
-  let deliveryStatus = 'DELIVERED';
+  const channels = ['IN_APP'];
+  let emailSent = false;
+  let waSent = false;
 
-  if (resolvedEmail && process.env.RESEND_API_KEY) {
+  if (process.env.FAST2SMS_API_KEY) channels.push('SMS');
+
+  // 1. Automatic Email Dispatch (Resend API or Nodemailer SMTP / Gmail App Password)
+  if (resolvedEmail) {
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const emRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            from: process.env.RESEND_FROM_EMAIL || 'ORAYVE Atelier <orders@orayve.in>',
+            to: [resolvedEmail],
+            subject: subject || 'ORAYVE Order Update',
+            text: messageBody || '',
+            ...(htmlBody ? { html: htmlBody } : {})
+          })
+        });
+        if (emRes.ok) {
+          emailSent = true;
+          channels.push('EMAIL');
+        }
+      } catch (e) {
+        console.warn('[Email/Resend] Dispatch failed:', e.message);
+      }
+    } else if ((process.env.SMTP_USER && process.env.SMTP_PASS) || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)) {
+      try {
+        const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
+        const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST || 'smtp.gmail.com',
+          port: parseInt(process.env.SMTP_PORT || '465', 10),
+          secure: (process.env.SMTP_PORT || '465') === '465',
+          auth: { user: smtpUser, pass: smtpPass }
+        });
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || `ORAYVE Atelier <${smtpUser}>`,
+          to: resolvedEmail,
+          subject: subject || 'ORAYVE Order Update',
+          text: messageBody || '',
+          ...(htmlBody ? { html: htmlBody } : {})
+        });
+        emailSent = true;
+        channels.push('EMAIL');
+      } catch (e) {
+        console.warn('[Email/SMTP] Dispatch failed:', e.message);
+      }
+    }
+  }
+
+  // 2. Automatic WhatsApp Dispatch (Meta WhatsApp Cloud API or Custom Webhook)
+  const waBody = whatsappText || messageBody || '';
+  if (process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) {
     try {
-      const emRes = await fetch('https://api.resend.com/emails', {
+      const waRes = await fetch(`https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+          'Authorization': `Bearer ${process.env.WHATSAPP_CLOUD_TOKEN}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'ORAYVE Atelier <orders@orayve.in>',
-          to: [resolvedEmail],
-          subject: subject || 'ORAYVE Order Update',
-          text: messageBody || ''
+          messaging_product: 'whatsapp',
+          to: `91${cleanMob}`,
+          type: 'text',
+          text: { body: waBody }
         })
       });
-      if (emRes.ok) {
-        channel = channel === 'IN_APP+SMS' ? 'IN_APP+SMS+EMAIL' : 'IN_APP+EMAIL';
-        deliveryStatus = 'EMAIL_SENT';
+      if (waRes.ok) {
+        waSent = true;
+        channels.push('WHATSAPP');
       }
     } catch (e) {
-      console.warn('[Email] Dispatch skipped/failed:', e.message);
+      console.warn('[WhatsApp/Cloud] Dispatch failed:', e.message);
+    }
+  } else if (process.env.WHATSAPP_WEBHOOK_URL) {
+    try {
+      const whRes = await fetch(process.env.WHATSAPP_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: `91${cleanMob}`, orderNumber, eventType, message: waBody })
+      });
+      if (whRes.ok) {
+        waSent = true;
+        channels.push('WHATSAPP');
+      }
+    } catch (e) {
+      console.warn('[WhatsApp/Webhook] Dispatch failed:', e.message);
     }
   }
+
+  const channel = channels.join('+');
+  const deliveryStatus = emailSent && waSent
+    ? 'EMAIL+WHATSAPP_SENT'
+    : emailSent
+    ? 'EMAIL_SENT'
+    : waSent
+    ? 'WHATSAPP_SENT'
+    : 'DELIVERED';
 
   const rec = {
     id,
@@ -2023,13 +2102,28 @@ app.post('/api/checkout/place-order', requireAuth, checkoutLimiter, async (req, 
       console.error('[DB] Order insert error:', e.message);
     }
   }
+  const billLines = processedItems.map(it =>
+    `• ${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''}) x${it.qty} = ₹${it.price * it.qty}`
+  ).join('\n');
+  const billHtmlRows = processedItems.map(it =>
+    `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;">${it.title} (${it.color}${it.size ? `, Size: ${it.size}` : ''})</td><td style="padding:6px 8px;border-bottom:1px solid #eee;">${it.qty}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;">₹${it.price * it.qty}</td></tr>`
+  ).join('');
+  const billHtml = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#FAF8F5;color:#1C1B29;border:1px solid #C5A059;border-radius:12px;">
+    <h2 style="margin:0 0 6px;">ORAYVE Official GST Tax Invoice</h2>
+    <p style="margin:0 0 14px;font-size:13px;color:#555;">Order <b>${orderId}</b> · Invoice <b>${invNumber}</b> · AWB: ${trackingAwb}</p>
+    <table style="width:100%;border-collapse:collapse;background:#fff;font-size:13px;"><thead><tr style="background:#F3EFE7;text-align:left;"><th style="padding:8px;">Item</th><th style="padding:8px;">Qty</th><th style="padding:8px;">Amount</th></tr></thead><tbody>${billHtmlRows}</tbody></table>
+    <p style="margin:14px 0 0;font-size:15px;"><b>Total Paid: ₹${finalTotal}</b> (Incl. GST)</p>
+  </div>`;
+
   dispatchOrderNotification({
     orderNumber: orderId,
     userMobile: mobile,
     userEmail: req.user?.email || '',
     eventType: 'ORDER_CONFIRMED',
-    subject: `Order Confirmed · ${orderId}`,
-    messageBody: `Your ORAYVE order ${orderId} for ₹${finalTotal} (${processedItems.length} item${processedItems.length > 1 ? 's' : ''}) is confirmed. Tracking AWB: ${trackingAwb}.`
+    subject: `ORAYVE Order & GST Bill · ${orderId}`,
+    messageBody: `Your ORAYVE order ${orderId} (Invoice ${invNumber}) for ₹${finalTotal} is confirmed. Tracking AWB: ${trackingAwb}.\n\n${billLines}`,
+    htmlBody: billHtml,
+    whatsappText: `*ORAYVE Official GST Tax Invoice*\nOrder: ${orderId}\nInvoice: ${invNumber}\nAWB: ${trackingAwb}\n\n${billLines}\n\n*Total Paid: ₹${finalTotal}*\nThank you for choosing ORAYVE!`
   });
   res.json({ success: true, message: `Order ${orderId} placed successfully!`, data: orderRecord });
 });
