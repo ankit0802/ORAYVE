@@ -2845,6 +2845,9 @@ export default function App() {
 
   const [waInboxMessages, setWaInboxMessages] = useState([]);
   const [waReplyDrafts, setWaReplyDrafts] = useState({});
+  const [selectedWaMobile, setSelectedWaMobile] = useState('');
+  const [waSearchQuery, setWaSearchQuery] = useState('');
+  const [isSendingWaReply, setIsSendingWaReply] = useState(false);
   const fetchWaInbox = useCallback(async () => {
     try {
       const r = await fetch('/api/admin/whatsapp-messages');
@@ -2853,7 +2856,7 @@ export default function App() {
     } catch {}
   }, []);
   useEffect(() => {
-    if (adminLoggedIn && view === 'admin' && adminTab === 'notifications') {
+    if (adminLoggedIn && view === 'admin' && (adminTab === 'whatsapp' || adminTab === 'notifications')) {
       fetchWaInbox();
     }
   }, [adminLoggedIn, view, adminTab, fetchWaInbox]);
@@ -6001,12 +6004,28 @@ export default function App() {
                             onClick={() => {
                               setMenuOpen(false);
                               setView('admin');
+                              setAdminTab('whatsapp');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'whatsapp' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'hover:bg-bone'}`}
+                          >
+                            <span className="flex items-center gap-2"><MessageSquare className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp Centre</span>
+                            {waInboxMessages.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                                {waInboxMessages.length}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setView('admin');
                               setAdminTab('notifications');
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'notifications' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span className="flex items-center gap-2"><Bell className="w-3.5 h-3.5 text-brass" /> WhatsApp &amp; Alerts</span>
+                            <span className="flex items-center gap-2"><Bell className="w-3.5 h-3.5 text-brass" /> Notifications &amp; Logs</span>
                             {adminNotifications.length > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-brass text-ink text-[10px] font-bold">
                                 {adminNotifications.length}
@@ -12199,7 +12218,8 @@ export default function App() {
                 title: 'Audit & Governance',
                 icon: 'shield',
                 items: [
-                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: 'bell', label: 'WhatsApp & Alerts', desc: '2-Way Inbox & Audit Feed', badge: waInboxMessages.length + adminNotifications.length },
+                  { key: 'whatsapp:inbox', tab: 'whatsapp', sub: 'inbox', icon: 'sparkles', label: 'WhatsApp Centre', desc: '2-Way Customer Chat', badge: waInboxMessages.length },
+                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: 'bell', label: 'Notifications & Logs', desc: 'Settlements & purge feed', badge: adminNotifications.length },
                   ...(adminRole === 'SUPER_ADMIN' ? [
                     { key: 'staff:roles', tab: 'staff', sub: 'roles', icon: 'crown', label: 'Admins & Staff Roles', desc: 'Access control & passwords', badge: staffList.length }
                   ] : [])
@@ -14777,76 +14797,6 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* WhatsApp 2-Way Customer Inbox & Queries */}
-                  <div className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-xs space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-2.5">
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700">WhatsApp Cloud API</span>
-                        <h4 className="serif text-base font-bold text-ink">Customer WhatsApp Queries &amp; 2-Way Inbox ({waInboxMessages.length})</h4>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={fetchWaInbox}
-                        className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100 transition cursor-pointer"
-                      >
-                        Refresh Inbox
-                      </button>
-                    </div>
-                    {waInboxMessages.length === 0 ? (
-                      <p className="text-xs text-ink/60">
-                        No incoming customer WhatsApp messages yet. Once Meta Webhook is pointed to <code className="font-mono bg-bone px-1.5 py-0.5 rounded">/api/webhooks/whatsapp</code>, customer replies and queries appear here for 1-click reply.
-                      </p>
-                    ) : (
-                      <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-                        {waInboxMessages.map(wm => (
-                          <div key={wm.id} className={`p-3 rounded-xl border text-xs space-y-2 ${wm.direction === 'INBOUND' ? 'bg-emerald-50/50 border-emerald-200' : 'bg-bone/50 border-ink/10'}`}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${wm.direction === 'INBOUND' ? 'bg-emerald-600 text-white' : 'bg-ink text-bone'}`}>
-                                  {wm.direction === 'INBOUND' ? 'Customer Query' : 'Sent Reply'}
-                                </span>
-                                <b className="text-ink">{wm.customer_name || `+91 ${wm.customer_mobile}`}</b>
-                                <span className="font-mono text-[11px] text-ink/60">+91 {wm.customer_mobile}</span>
-                              </div>
-                              <span className="text-[10px] text-ink/50">{wm.created_at ? new Date(wm.created_at).toLocaleString('en-IN') : ''}</span>
-                            </div>
-                            <p className="text-ink font-medium">{wm.message_text}</p>
-                            {wm.direction === 'INBOUND' && (
-                              <div className="flex gap-2 pt-1">
-                                <input
-                                  value={waReplyDrafts[wm.customer_mobile] || ''}
-                                  onChange={e => setWaReplyDrafts(prev => ({ ...prev, [wm.customer_mobile]: e.target.value }))}
-                                  placeholder={`Reply to +91 ${wm.customer_mobile}...`}
-                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs bg-white outline-none focus:border-emerald-500"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    const msg = (waReplyDrafts[wm.customer_mobile] || '').trim();
-                                    if (!msg) return showToast('Enter a reply message first', true);
-                                    const res = await fetch('/api/admin/whatsapp-reply', {
-                                      method: 'POST',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({ mobile: wm.customer_mobile, name: wm.customer_name, message: msg })
-                                    });
-                                    const json = await res.json().catch(() => ({}));
-                                    if (!res.ok || !json.success) return showToast(json.message || 'Failed to send reply', true);
-                                    setWaReplyDrafts(prev => ({ ...prev, [wm.customer_mobile]: '' }));
-                                    showToast(`WhatsApp reply sent to +91 ${wm.customer_mobile}`);
-                                    fetchWaInbox();
-                                  }}
-                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition cursor-pointer shrink-0"
-                                >
-                                  Send Reply
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
                   {/* Notification Feed */}
                   {adminNotifications.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-ink/10 p-12 text-center shadow-sm">
@@ -14936,6 +14886,356 @@ export default function App() {
                   )}
                 </div>
               )}
+
+              {/* Tab 8B: Dedicated WhatsApp Centre (WhatsApp Web Split-Pane UI) */}
+              {adminTab === 'whatsapp' && (() => {
+                const groupedMap = new Map();
+                (Array.isArray(waInboxMessages) ? waInboxMessages : []).forEach((m) => {
+                  const mobile = String(m.customer_mobile || '').trim();
+                  if (!mobile) return;
+                  if (!groupedMap.has(mobile)) {
+                    groupedMap.set(mobile, {
+                      mobile,
+                      name: m.customer_name || 'ORAYVE Customer',
+                      messages: [],
+                      latestAt: m.created_at || 0,
+                      lastMessage: m,
+                    });
+                  }
+                  const entry = groupedMap.get(mobile);
+                  if (m.customer_name && entry.name === 'ORAYVE Customer') {
+                    entry.name = m.customer_name;
+                  }
+                  entry.messages.push(m);
+                  const mTime = new Date(m.created_at || 0).getTime();
+                  const eTime = new Date(entry.latestAt || 0).getTime();
+                  if (mTime >= eTime) {
+                    entry.latestAt = m.created_at;
+                    entry.lastMessage = m;
+                  }
+                });
+
+                const threads = Array.from(groupedMap.values())
+                  .map((t) => ({
+                    ...t,
+                    messages: [...t.messages].sort(
+                      (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+                    ),
+                  }))
+                  .sort((a, b) => new Date(b.latestAt || 0).getTime() - new Date(a.latestAt || 0).getTime());
+
+                const q = String(waSearchQuery || '').trim().toLowerCase();
+                const qDigits = q.replace(/\D/g, '');
+                const filteredThreads = threads.filter((t) => {
+                  if (!q) return true;
+                  const nameMatch = String(t.name || '').toLowerCase().includes(q);
+                  const mobileStr = String(t.mobile || '').toLowerCase();
+                  const mobileDigits = mobileStr.replace(/\D/g, '');
+                  const mobileMatch = mobileStr.includes(q) || (qDigits && mobileDigits.includes(qDigits));
+                  return nameMatch || mobileMatch;
+                });
+
+                const activeThread =
+                  threads.find((t) => t.mobile === selectedWaMobile) ||
+                  (typeof window !== 'undefined' && window.innerWidth >= 1024 ? filteredThreads[0] || threads[0] : null);
+
+                const activeDraft = activeThread ? waReplyDrafts[activeThread.mobile] || '' : '';
+
+                const handleSendWaReply = async () => {
+                  if (!activeThread || isSendingWaReply) return;
+                  const text = String(waReplyDrafts[activeThread.mobile] || '').trim();
+                  if (!text) return;
+                  setIsSendingWaReply(true);
+                  try {
+                    const res = await fetch(`${API_BASE_URL}/api/admin/whatsapp-reply`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        mobile: activeThread.mobile,
+                        name: activeThread.name,
+                        message: text,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                      setWaReplyDrafts((prev) => ({ ...prev, [activeThread.mobile]: '' }));
+                      showToast(`WhatsApp reply sent to ${activeThread.name || activeThread.mobile}`);
+                      fetchWaInbox();
+                    } else {
+                      showToast(data.message || 'Failed to send WhatsApp reply', true);
+                    }
+                  } catch {
+                    showToast('Network error sending WhatsApp reply', true);
+                  } finally {
+                    setIsSendingWaReply(false);
+                  }
+                };
+
+                const formatWaTime = (ts) => {
+                  if (!ts) return '';
+                  try {
+                    return new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+                  } catch {
+                    return '';
+                  }
+                };
+
+                const formatWaDate = (ts) => {
+                  if (!ts) return '';
+                  try {
+                    return new Date(ts).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+                  } catch {
+                    return '';
+                  }
+                };
+
+                return (
+                  <div className="bg-white rounded-2xl border border-ink/10 shadow-sm overflow-hidden flex flex-col lg:flex-row h-[calc(100vh-220px)] min-h-[480px] max-h-[720px]">
+                    {/* Left Pane: Customer List + Name/Mobile Search */}
+                    <div
+                      className={`${
+                        selectedWaMobile ? 'hidden lg:flex' : 'flex'
+                      } w-full lg:w-[340px] xl:w-[380px] flex-col border-r border-ink/10 bg-white h-full shrink-0`}
+                    >
+                      {/* Top Header */}
+                      <div className="px-4 py-3.5 bg-[#008069] text-white flex items-center justify-between shrink-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                            <MessageSquare className="w-4 h-4 text-white" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold leading-tight truncate">WhatsApp Centre</h3>
+                            <p className="text-[11px] text-white/80 truncate">
+                              {threads.length} {threads.length === 1 ? 'Conversation' : 'Conversations'} · Live Cloud API
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={fetchWaInbox}
+                          title="Refresh WhatsApp Chats"
+                          className="p-2 rounded-full hover:bg-white/15 transition shrink-0"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* Search Bar (Name or Mobile Number) */}
+                      <div className="p-2.5 bg-[#F0F2F5] border-b border-ink/10 shrink-0">
+                        <div className="relative flex items-center">
+                          <Search className="w-4 h-4 text-ink/40 absolute left-3.5 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={waSearchQuery}
+                            onChange={(e) => setWaSearchQuery(e.target.value)}
+                            placeholder="Search by customer name or mobile..."
+                            style={{ paddingLeft: '2.5rem' }}
+                            className="w-full !pl-10 pr-8 py-2 rounded-xl bg-white border border-ink/10 text-xs text-ink placeholder:text-ink/40 focus:outline-none focus:border-[#008069]"
+                          />
+                          {waSearchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setWaSearchQuery('')}
+                              className="absolute right-2.5 text-ink/40 hover:text-ink"
+                              aria-label="Clear search"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Customer Conversation List */}
+                      <div className="flex-1 overflow-y-auto divide-y divide-ink/5">
+                        {filteredThreads.length === 0 ? (
+                          <div className="p-8 text-center text-xs text-ink/50 space-y-2">
+                            <MessageSquare className="w-8 h-8 mx-auto text-ink/20" />
+                            <p className="font-semibold text-ink/70">
+                              {waSearchQuery ? 'No matching customers found' : 'No WhatsApp conversations yet'}
+                            </p>
+                            <p className="text-[11px]">
+                              {waSearchQuery
+                                ? 'Try searching another name or 10-digit mobile number.'
+                                : 'Customer replies and automated order confirmations will appear here.'}
+                            </p>
+                          </div>
+                        ) : (
+                          filteredThreads.map((thread) => {
+                            const isSelected = activeThread?.mobile === thread.mobile;
+                            const lastMsg = thread.lastMessage || {};
+                            const isInbound = lastMsg.direction === 'INBOUND';
+                            const initials = String(thread.name || 'C')
+                              .trim()
+                              .split(/\s+/)
+                              .slice(0, 2)
+                              .map((w) => w[0]?.toUpperCase() || '')
+                              .join('') || 'C';
+
+                            return (
+                              <button
+                                key={thread.mobile}
+                                type="button"
+                                onClick={() => setSelectedWaMobile(thread.mobile)}
+                                className={`w-full text-left px-3.5 py-3 flex items-center gap-3 transition ${
+                                  isSelected ? 'bg-[#F0F2F5]' : 'hover:bg-[#F5F6F6]'
+                                }`}
+                              >
+                                <div
+                                  className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    isInbound ? 'bg-[#25D366]/15 text-[#008069]' : 'bg-ink/10 text-ink/70'
+                                  }`}
+                                >
+                                  {initials}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-ink truncate">{thread.name}</span>
+                                    <span className="text-[10px] text-ink/45 shrink-0">
+                                      {formatWaDate(thread.latestAt)}
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] font-mono text-[#008069] font-medium truncate">
+                                    +{thread.mobile}
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                                    <p className="text-[11px] text-ink/60 truncate">
+                                      {lastMsg.direction !== 'INBOUND' ? 'You: ' : ''}
+                                      {lastMsg.message_text || ''}
+                                    </p>
+                                    {isInbound && (
+                                      <span className="w-2 h-2 rounded-full bg-[#25D366] shrink-0" title="Last message from customer" />
+                                    )}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right Pane: Active Chat Window */}
+                    <div
+                      className={`${
+                        selectedWaMobile ? 'flex' : 'hidden lg:flex'
+                      } flex-1 flex-col bg-[#EFEAE2] h-full min-w-0`}
+                    >
+                      {!activeThread ? (
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-ink/60 space-y-3">
+                          <div className="w-16 h-16 rounded-full bg-white/80 flex items-center justify-center shadow-sm">
+                            <MessageSquare className="w-8 h-8 text-[#008069]" />
+                          </div>
+                          <h4 className="serif text-lg font-bold text-ink">Orayve India WhatsApp Web</h4>
+                          <p className="text-xs max-w-sm">
+                            Select a customer from the left panel or search by name/mobile number to view order messages and reply directly.
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Chat Header */}
+                          <div className="px-4 py-3 bg-[#F0F2F5] border-b border-ink/10 flex items-center justify-between gap-3 shrink-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedWaMobile('')}
+                                className="lg:hidden p-1.5 -ml-1 rounded-lg hover:bg-ink/10 text-ink shrink-0"
+                                aria-label="Back to chats"
+                              >
+                                <ChevronLeft className="w-5 h-5" />
+                              </button>
+                              <div className="w-10 h-10 rounded-full bg-[#008069] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                                {String(activeThread.name || 'C').slice(0, 2).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-ink truncate">{activeThread.name}</div>
+                                <div className="text-[11px] font-mono text-ink/60 truncate">
+                                  +{activeThread.mobile} · {activeThread.messages.length} messages
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={fetchWaInbox}
+                              className="px-3 py-1.5 rounded-lg bg-white border border-ink/10 text-[11px] font-semibold text-ink hover:bg-bone flex items-center gap-1.5 shrink-0"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                            </button>
+                          </div>
+
+                          {/* Chat Messages Area */}
+                          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
+                            {activeThread.messages.map((msg) => {
+                              const isInbound = msg.direction === 'INBOUND';
+                              return (
+                                <div
+                                  key={msg.id || `${msg.created_at}-${msg.message_text?.slice(0, 12)}`}
+                                  className={`flex ${isInbound ? 'justify-start' : 'justify-end'}`}
+                                >
+                                  <div
+                                    className={`max-w-[85%] sm:max-w-[72%] px-3.5 py-2 rounded-xl shadow-sm text-xs leading-relaxed whitespace-pre-wrap break-words ${
+                                      isInbound
+                                        ? 'bg-white text-ink rounded-tl-none border border-ink/5'
+                                        : 'bg-[#D9FDD3] text-ink rounded-tr-none border border-[#25D366]/20'
+                                    }`}
+                                  >
+                                    <p>{msg.message_text}</p>
+                                    <div className="flex items-center justify-end gap-1.5 mt-1 text-[10px] text-ink/45">
+                                      <span>{formatWaDate(msg.created_at)} {formatWaTime(msg.created_at)}</span>
+                                      {!isInbound && (
+                                        <span className="text-[#008069] font-bold">
+                                          ✓✓ {msg.status === 'FAILED' ? 'Failed' : ''}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Bottom Reply Composer */}
+                          <div className="p-3 bg-[#F0F2F5] border-t border-ink/10 shrink-0">
+                            {adminRole !== 'SUPER_ADMIN' ? (
+                              <div className="text-center text-[11px] text-ink/60 py-1.5">
+                                Read-only view. Super Admin access is required to send WhatsApp replies.
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={activeDraft}
+                                  onChange={(e) =>
+                                    setWaReplyDrafts((prev) => ({
+                                      ...prev,
+                                      [activeThread.mobile]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      e.preventDefault();
+                                      handleSendWaReply();
+                                    }
+                                  }}
+                                  placeholder={`Message ${activeThread.name}...`}
+                                  className="flex-1 px-4 py-2.5 rounded-full bg-white border border-ink/10 text-xs text-ink placeholder:text-ink/40 focus:outline-none focus:border-[#008069]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isSendingWaReply || !activeDraft.trim()}
+                                  onClick={handleSendWaReply}
+                                  className="px-5 py-2.5 rounded-full bg-[#008069] hover:bg-[#006d59] disabled:opacity-45 text-white text-xs font-bold transition shrink-0"
+                                >
+                                  {isSendingWaReply ? 'Sending...' : 'Send'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Tab 9: Administrative Governance & Staff Hierarchy (Super Admin Only) */}
               {adminTab === 'staff' && adminRole === 'SUPER_ADMIN' && (
