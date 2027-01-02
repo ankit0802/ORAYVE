@@ -14947,7 +14947,7 @@ export default function App() {
                   if (!text) return;
                   setIsSendingWaReply(true);
                   try {
-                    const res = await fetch(`${API_BASE}/api/admin/whatsapp-reply`, {
+                    const res = await fetch('/api/admin/whatsapp-reply', {
                       method: 'POST',
                       credentials: 'include',
                       headers: { 'Content-Type': 'application/json' },
