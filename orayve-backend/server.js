@@ -580,11 +580,22 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
           text: { body: waBody }
         })
       });
+      const waJson = await waRes.json().catch(() => ({}));
       if (waRes.ok) {
         waSent = true;
         channels.push('WHATSAPP');
+        saveWhatsappMessage({
+          waMessageId: waJson?.messages?.[0]?.id || '',
+          mobile: cleanMob,
+          name: '',
+          direction: 'OUTBOUND',
+          text: waBody,
+          status: 'SENT'
+        }).catch(() => {});
       } else {
-        waErr = `WA_HTTP_${waRes.status}`;
+        const metaCode = waJson?.error?.code ? `_${waJson.error.code}` : '';
+        waErr = `WA_HTTP_${waRes.status}${metaCode}`;
+        console.warn(`[WhatsApp/Cloud] Order ${orderNumber} dispatch failed (${waRes.status}):`, waJson?.error?.message || JSON.stringify(waJson));
       }
     } catch (e) {
       waErr = e.message || 'WA_ERR';
