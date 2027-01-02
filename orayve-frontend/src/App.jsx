@@ -6006,7 +6006,7 @@ export default function App() {
                             }}
                             className={`w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center justify-between transition ${adminTab === 'notifications' ? 'bg-amber-50 text-brass font-bold' : 'hover:bg-bone'}`}
                           >
-                            <span className="flex items-center gap-2"><Bell className="w-3.5 h-3.5 text-brass" /> Audit &amp; Settlement Logs</span>
+                            <span className="flex items-center gap-2"><Bell className="w-3.5 h-3.5 text-brass" /> WhatsApp &amp; Alerts</span>
                             {adminNotifications.length > 0 && (
                               <span className="px-1.5 py-0.5 rounded-full bg-brass text-ink text-[10px] font-bold">
                                 {adminNotifications.length}
@@ -12199,7 +12199,7 @@ export default function App() {
                 title: 'Audit & Governance',
                 icon: 'shield',
                 items: [
-                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: 'bell', label: 'Notifications & Logs', desc: 'Settlements & purge feed', badge: adminNotifications.length },
+                  { key: 'notifications:logs', tab: 'notifications', sub: 'logs', icon: 'bell', label: 'WhatsApp & Alerts', desc: '2-Way Inbox & Audit Feed', badge: waInboxMessages.length + adminNotifications.length },
                   ...(adminRole === 'SUPER_ADMIN' ? [
                     { key: 'staff:roles', tab: 'staff', sub: 'roles', icon: 'crown', label: 'Admins & Staff Roles', desc: 'Access control & passwords', badge: staffList.length }
                   ] : [])
