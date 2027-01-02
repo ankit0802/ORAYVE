@@ -12,8 +12,15 @@ export const pool = connectionString
   ? new Pool({
       connectionString,
       ssl: connectionString.includes('neon.tech') ? { rejectUnauthorized: true } : undefined,
+      idleTimeoutMillis: 30000,
     })
   : null;
+
+if (pool) {
+  pool.on('error', (err) => {
+    console.warn('[DB Pool] Idle client error (handled):', err?.message || err);
+  });
+}
 
 export async function initDatabase() {
   if (!pool) {
