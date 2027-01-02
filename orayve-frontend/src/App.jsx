@@ -7838,10 +7838,10 @@ export default function App() {
 
           {/* ORAYVE ATELIER PRIVILEGES: THE PRIVATE VAULT, AURA CLUB & CURATED LOOK */}
           <div className={`${(mobileSectionFocused || onlyWishlist || searchQuery.trim() || selectedCat !== 'All Categories') ? 'block' : 'hidden'} w-full max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-1.5`}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3.5">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-3.5">
               
               {/* Card 1: The Private Vault & AI Stylist (Light Warm Champagne Theme) */}
-              <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EDE2CF] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
+              <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EDE2CF] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[96px] sm:min-h-[160px]">
                 {/* Soft Warm Atelier Backdrop */}
                 <img
                   src="https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=85"
@@ -7852,35 +7852,35 @@ export default function App() {
 
                 {/* Card Content (z-10) */}
                 <div className="relative z-10 flex flex-col justify-between h-full">
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
-                      <VaultCrest className="w-3 h-3 text-brass" />
-                      <span>Vault Drops</span>
+                  <div className="flex items-center justify-between gap-1 mb-0.5 sm:mb-1">
+                    <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[7px] sm:text-[10px] font-black tracking-wider sm:tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
+                      <VaultCrest className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-brass shrink-0" />
+                      <span className="truncate">Vault</span>
                     </span>
-                    <span className="text-[8px] sm:text-[10px] font-mono text-brass font-bold tracking-tight">
+                    <span className="hidden sm:inline text-[10px] font-mono text-brass font-bold tracking-tight">
                       No. 01/12
                     </span>
                   </div>
 
                   <div className="space-y-0.5 my-auto">
-                    <h3 className="serif text-xs sm:text-base font-bold text-ink truncate flex items-center gap-1">
-                      <span>The Private Vault</span>
+                    <h3 className="serif text-[11px] sm:text-base font-bold text-ink truncate">
+                      <span>Private Vault</span>
                     </h3>
-                    <p className="text-[9px] sm:text-xs text-ink/70 font-medium truncate">
+                    <p className="hidden sm:block text-xs text-ink/70 font-medium truncate">
                       Numbered Atelier Mastercrafts
                     </p>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1 sm:gap-2 pt-1.5 sm:pt-2 mt-auto">
+                  <div className="flex flex-row items-center gap-1 sm:gap-2 pt-1.5 sm:pt-2 mt-auto">
                     <button
                       type="button"
                       onClick={() => {
                         setShowVaultCollection(true);
                         fetchVaultCollection();
                       }}
-                      className="w-full sm:flex-1 py-1 sm:py-1.5 rounded-lg bg-ink text-bone text-[10px] sm:text-xs font-bold hover:bg-brass transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      className="w-full sm:flex-1 py-1 sm:py-1.5 px-1.5 rounded-lg bg-ink text-bone text-[9px] sm:text-xs font-bold hover:bg-brass transition shadow-xs flex items-center justify-center gap-1 cursor-pointer active:scale-95 truncate"
                     >
-                      <KeyRound className="w-3 h-3 text-gold" />
+                      <KeyRound className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gold shrink-0" />
                       <span>Explore</span>
                     </button>
                     <button
@@ -7889,7 +7889,7 @@ export default function App() {
                         setShowAiStylist(true);
                         if (!stylistBundle) fetchStylistRecommendation('black-tie');
                       }}
-                      className="w-full sm:w-auto py-1 sm:py-1.5 px-2 rounded-lg border border-brass/40 bg-white/85 text-ink text-[10px] sm:text-xs font-bold hover:bg-white transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 shadow-2xs"
+                      className="hidden sm:flex w-auto py-1.5 px-2 rounded-lg border border-brass/40 bg-white/85 text-ink text-xs font-bold hover:bg-white transition items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 shadow-2xs"
                     >
                       <Sparkles className="w-3 h-3 text-brass" />
                       <span>Stylist</span>
@@ -7900,7 +7900,7 @@ export default function App() {
 
               {/* Card 2: Aura Club Wallet & Privileges (Light Warm Champagne Theme) */}
               {view !== 'admin' && (
-                <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EADBC4] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
+                <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F4ECE0] to-[#EADBC4] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[96px] sm:min-h-[160px]">
                   {/* Soft Warm Cognac Leather Backdrop */}
                   <img
                     src="https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=800&q=85"
@@ -7911,21 +7911,22 @@ export default function App() {
 
                   {/* Card Content (z-10) */}
                   <div className="relative z-10 flex flex-col justify-between h-full">
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
-                        <AuraMark className="w-2.5 h-2.5 text-brass" />
-                        <span>Aura Club</span>
+                    <div className="flex items-center justify-between gap-1 mb-0.5 sm:mb-1">
+                      <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[7px] sm:text-[10px] font-black tracking-wider sm:tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
+                        <AuraMark className="w-2.5 h-2.5 text-brass shrink-0" />
+                        <span className="truncate">Aura Club</span>
                       </span>
-                      <span className="text-[8px] sm:text-[10px] font-mono text-brass font-bold tracking-tight">
+                      <span className="hidden sm:inline text-[10px] font-mono text-brass font-bold tracking-tight">
                         1 PT = ₹1
                       </span>
                     </div>
 
                     <div className="space-y-0.5 my-auto">
-                      <h3 className="serif text-xs sm:text-base font-bold text-ink truncate">
-                        Balance: <span className="text-brass font-sans font-extrabold">{currentUser ? walletPoints.toLocaleString('en-IN') : 0} Pts</span>
+                      <h3 className="serif text-[11px] sm:text-base font-bold text-ink truncate">
+                        <span className="hidden sm:inline">Balance: </span>
+                        <span className="text-brass font-sans font-extrabold">{currentUser ? walletPoints.toLocaleString('en-IN') : 0} Pts</span>
                       </h3>
-                      <p className="text-[9px] sm:text-xs text-ink/70 font-medium truncate">
+                      <p className="hidden sm:block text-xs text-ink/70 font-medium truncate">
                         100% Instant Refund Credits
                       </p>
                     </div>
@@ -7937,10 +7938,10 @@ export default function App() {
                           if (currentUser) setShowWalletPassbook(true);
                           else setAuthModal('login');
                         }}
-                        className="w-full py-1 sm:py-1.5 rounded-lg bg-white/90 hover:bg-ink hover:text-bone text-ink text-[10px] sm:text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer text-center border border-brass/35 active:scale-95"
+                        className="w-full py-1 sm:py-1.5 px-1.5 rounded-lg bg-white/90 hover:bg-ink hover:text-bone text-ink text-[9px] sm:text-xs font-bold transition shadow-xs flex items-center justify-center gap-1 cursor-pointer text-center border border-brass/35 active:scale-95 truncate"
                       >
-                        <AuraMark className="w-3 h-3 text-brass" />
-                        <span>{currentUser ? 'Aura Passbook' : 'Sign in to Access'}</span>
+                        <AuraMark className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-brass shrink-0" />
+                        <span className="truncate">{currentUser ? 'Passbook' : 'Sign In'}</span>
                       </button>
                     </div>
                   </div>
@@ -7948,7 +7949,7 @@ export default function App() {
               )}
 
               {/* Card 3: Curated Look & AI Luxury Stylist (Light Warm Champagne Theme) */}
-              <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2.5 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F5EFE4] to-[#EBDDC8] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[145px] sm:min-h-[160px]">
+              <div className="rounded-xl sm:rounded-2xl border border-brass/30 hover:border-brass/60 p-2 sm:p-4 bg-gradient-to-br from-[#FBF8F2] via-[#F5EFE4] to-[#EBDDC8] text-ink shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between relative overflow-hidden group min-h-[96px] sm:min-h-[160px]">
                 <img
                   src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=800&q=85"
                   alt="Curated Look AI Stylist"
@@ -7956,21 +7957,21 @@ export default function App() {
                   loading="lazy"
                 />
                 <div className="relative z-10 flex flex-col justify-between h-full">
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[8px] sm:text-[10px] font-black tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
-                      <Sparkles className="w-2.5 h-2.5 text-brass" />
-                      <span>Curated Look</span>
+                  <div className="flex items-center justify-between gap-1 mb-0.5 sm:mb-1">
+                    <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.5 rounded-full bg-white/90 text-brass text-[7px] sm:text-[10px] font-black tracking-wider sm:tracking-widest uppercase border border-brass/30 shadow-2xs truncate">
+                      <Sparkles className="w-2.5 h-2.5 text-brass shrink-0" />
+                      <span className="truncate">Curated</span>
                     </span>
-                    <span className="text-[8px] sm:text-[10px] font-mono text-brass font-bold tracking-tight">
+                    <span className="hidden sm:inline text-[10px] font-mono text-brass font-bold tracking-tight">
                       AI STYLIST
                     </span>
                   </div>
 
                   <div className="space-y-0.5 my-auto">
-                    <h3 className="serif text-xs sm:text-base font-bold text-ink truncate">
-                      AI Luxury Stylist
+                    <h3 className="serif text-[11px] sm:text-base font-bold text-ink truncate">
+                      AI Stylist
                     </h3>
-                    <p className="text-[9px] sm:text-xs text-ink/70 font-medium truncate">
+                    <p className="hidden sm:block text-xs text-ink/70 font-medium truncate">
                       Personalised Atelier Ensembles
                     </p>
                   </div>
@@ -7982,10 +7983,11 @@ export default function App() {
                         setShowAiStylist(true);
                         if (!stylistBundle) fetchStylistRecommendation('black-tie');
                       }}
-                      className="w-full py-1 sm:py-1.5 rounded-lg bg-ink text-bone hover:bg-brass hover:text-ink text-[10px] sm:text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer text-center active:scale-95"
+                      className="w-full py-1 sm:py-1.5 px-1.5 rounded-lg bg-ink text-bone hover:bg-brass hover:text-ink text-[9px] sm:text-xs font-bold transition shadow-xs flex items-center justify-center gap-1 cursor-pointer text-center active:scale-95 truncate"
                     >
-                      <Sparkles className="w-3 h-3 text-gold" />
-                      <span>Curate My Look →</span>
+                      <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gold shrink-0" />
+                      <span className="sm:hidden">Curate</span>
+                      <span className="hidden sm:inline">Curate My Look →</span>
                     </button>
                   </div>
                 </div>
