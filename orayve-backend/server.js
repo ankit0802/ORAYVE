@@ -7100,6 +7100,141 @@ app.get('/api/admin/order-notifications', async (req, res) => {
 });
 
 // ============================================================================
+// WHATSAPP CLOUD API WEBHOOK (PUBLIC) & ADMIN 2-WAY INBOX APIS
+// ============================================================================
+let WHATSAPP_MESSAGES = [];
+const WA_VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'orayve_wa_verify_2027';
+
+async function saveWhatsappMessage({ waMessageId = '', mobile, name = '', direction = 'INBOUND', text, status = 'RECEIVED' }) {
+  const cleanMob = String(mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  if (!cleanMob || !text) return null;
+  const rec = {
+    id: `wamsg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    wa_message_id: String(waMessageId || ''),
+    customer_mobile: cleanMob,
+    customer_name: String(name || '').trim() || `Customer +91 ${cleanMob}`,
+    direction,
+    message_text: String(text || '').slice(0, 2000),
+    status,
+    created_at: new Date().toISOString()
+  };
+  WHATSAPP_MESSAGES.unshift(rec);
+  if (WHATSAPP_MESSAGES.length > 400) WHATSAPP_MESSAGES.length = 400;
+  if (pool) {
+    pool.query(`
+      INSERT INTO public.whatsapp_messages (id, wa_message_id, customer_mobile, customer_name, direction, message_text, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7);
+    `, [rec.id, rec.wa_message_id, rec.customer_mobile, rec.customer_name, rec.direction, rec.message_text, rec.status]).catch(() => {});
+  }
+  return rec;
+}
+
+// Meta Webhook Verification: GET /api/webhooks/whatsapp
+app.get('/api/webhooks/whatsapp', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+  if (mode === 'subscribe' && token === WA_VERIFY_TOKEN && challenge) {
+    return res.status(200).send(String(challenge));
+  }
+  return res.status(403).send('Verification failed');
+});
+
+// Meta Incoming WhatsApp Messages & Statuses: POST /api/webhooks/whatsapp
+app.post('/api/webhooks/whatsapp', async (req, res) => {
+  try {
+    const entries = Array.isArray(req.body?.entry) ? req.body.entry : [];
+    for (const entry of entries) {
+      const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+      for (const ch of changes) {
+        const val = ch?.value || {};
+        const contacts = Array.isArray(val.contacts) ? val.contacts : [];
+        const messages = Array.isArray(val.messages) ? val.messages : [];
+        for (const msg of messages) {
+          const fromRaw = msg.from || '';
+          const contact = contacts.find(c => c.wa_id === fromRaw) || contacts[0];
+          const custName = contact?.profile?.name || '';
+          const msgBody = msg.text?.body || msg.button?.text || `[${msg.type || 'message'}]`;
+          await saveWhatsappMessage({
+            waMessageId: msg.id || '',
+            mobile: fromRaw,
+            name: custName,
+            direction: 'INBOUND',
+            text: msgBody,
+            status: 'RECEIVED'
+          });
+          ADMIN_NOTIFICATIONS.unshift({
+            id: `notif_wa_${Date.now()}`,
+            title: '💬 New WhatsApp Customer Query',
+            message: `${custName || fromRaw}: "${String(msgBody).slice(0, 120)}"`,
+            type: 'WHATSAPP',
+            date: 'Just now',
+            unread: true
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[WhatsApp Webhook Error]:', e.message);
+  }
+  res.status(200).send('EVENT_RECEIVED');
+});
+
+// Admin: GET /api/admin/whatsapp-messages
+app.get('/api/admin/whatsapp-messages', async (req, res) => {
+  let list = WHATSAPP_MESSAGES.slice(0, 150);
+  if (pool) {
+    try {
+      const q = await pool.query('SELECT * FROM public.whatsapp_messages ORDER BY created_at DESC LIMIT 150;');
+      if (q.rows.length > 0) list = q.rows;
+    } catch {}
+  }
+  res.json({ success: true, data: list });
+});
+
+// Super Admin: POST /api/admin/whatsapp-reply
+app.post('/api/admin/whatsapp-reply', guardSuperAdminWrite, async (req, res) => {
+  const cleanMob = String(req.body?.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+  const text = String(req.body?.message || '').trim();
+  if (cleanMob.length !== 10 || !text) {
+    return res.status(400).json({ success: false, message: 'Valid 10-digit mobile and reply message required' });
+  }
+  if (!process.env.WHATSAPP_CLOUD_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) {
+    return res.status(400).json({ success: false, message: 'WHATSAPP_CLOUD_TOKEN and WHATSAPP_PHONE_NUMBER_ID are not configured on server' });
+  }
+  try {
+    const waRes = await fetch(`https://graph.facebook.com/v20.0/${String(process.env.WHATSAPP_PHONE_NUMBER_ID).trim()}/messages`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${String(process.env.WHATSAPP_CLOUD_TOKEN).trim()}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: `91${cleanMob}`,
+        type: 'text',
+        text: { body: text }
+      })
+    });
+    const waJson = await waRes.json().catch(() => ({}));
+    if (!waRes.ok) {
+      return res.status(400).json({ success: false, message: waJson?.error?.message || `Meta API HTTP ${waRes.status}` });
+    }
+    const saved = await saveWhatsappMessage({
+      waMessageId: waJson?.messages?.[0]?.id || '',
+      mobile: cleanMob,
+      name: req.body?.name || '',
+      direction: 'OUTBOUND',
+      text,
+      status: 'SENT'
+    });
+    res.json({ success: true, message: 'WhatsApp reply sent', data: saved });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message || 'Failed to send WhatsApp reply' });
+  }
+});
+
+// ============================================================================
 // KANPUR HERITAGE & CRAFT ENCYCLOPEDIA (DB + IN-MEMORY CACHE + SUPER ADMIN CRUD)
 // ============================================================================
 let HERITAGE_ARTICLES = DEFAULT_HERITAGE_ARTICLES.map(a => ({ ...a }));

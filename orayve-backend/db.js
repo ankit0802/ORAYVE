@@ -232,6 +232,18 @@ export async function initDatabase() {
       );
       CREATE INDEX IF NOT EXISTS idx_ord_notif_mob ON public.order_notifications (user_mobile, created_at DESC);
 
+      CREATE TABLE IF NOT EXISTS public.whatsapp_messages (
+        id VARCHAR(64) PRIMARY KEY,
+        wa_message_id VARCHAR(128),
+        customer_mobile VARCHAR(32) NOT NULL,
+        customer_name VARCHAR(120),
+        direction VARCHAR(16) NOT NULL DEFAULT 'INBOUND',
+        message_text TEXT NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'RECEIVED',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_wa_msg_mob ON public.whatsapp_messages (customer_mobile, created_at DESC);
+
       CREATE TABLE IF NOT EXISTS public.user_wallets (
         wallet_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         user_mobile VARCHAR(20) UNIQUE NOT NULL,

@@ -2843,6 +2843,21 @@ export default function App() {
     } catch {}
   }, [adminNotifications]);
 
+  const [waInboxMessages, setWaInboxMessages] = useState([]);
+  const [waReplyDrafts, setWaReplyDrafts] = useState({});
+  const fetchWaInbox = useCallback(async () => {
+    try {
+      const r = await fetch('/api/admin/whatsapp-messages');
+      const j = await r.json().catch(() => null);
+      if (j?.success && Array.isArray(j.data)) setWaInboxMessages(j.data);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (adminLoggedIn && view === 'admin' && adminTab === 'notifications') {
+      fetchWaInbox();
+    }
+  }, [adminLoggedIn, view, adminTab, fetchWaInbox]);
+
   const refreshLiveNotifications = () => {
     fetch('/api/admin/notifications')
       .then(r => r.json())
@@ -14760,6 +14775,76 @@ export default function App() {
                         <div className="text-xs font-semibold text-ink/80 mt-0.5">Last Placed Order Source</div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* WhatsApp 2-Way Customer Inbox & Queries */}
+                  <div className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-xs space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-2.5">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700">WhatsApp Cloud API</span>
+                        <h4 className="serif text-base font-bold text-ink">Customer WhatsApp Queries &amp; 2-Way Inbox ({waInboxMessages.length})</h4>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={fetchWaInbox}
+                        className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100 transition cursor-pointer"
+                      >
+                        Refresh Inbox
+                      </button>
+                    </div>
+                    {waInboxMessages.length === 0 ? (
+                      <p className="text-xs text-ink/60">
+                        No incoming customer WhatsApp messages yet. Once Meta Webhook is pointed to <code className="font-mono bg-bone px-1.5 py-0.5 rounded">/api/webhooks/whatsapp</code>, customer replies and queries appear here for 1-click reply.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                        {waInboxMessages.map(wm => (
+                          <div key={wm.id} className={`p-3 rounded-xl border text-xs space-y-2 ${wm.direction === 'INBOUND' ? 'bg-emerald-50/50 border-emerald-200' : 'bg-bone/50 border-ink/10'}`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${wm.direction === 'INBOUND' ? 'bg-emerald-600 text-white' : 'bg-ink text-bone'}`}>
+                                  {wm.direction === 'INBOUND' ? 'Customer Query' : 'Sent Reply'}
+                                </span>
+                                <b className="text-ink">{wm.customer_name || `+91 ${wm.customer_mobile}`}</b>
+                                <span className="font-mono text-[11px] text-ink/60">+91 {wm.customer_mobile}</span>
+                              </div>
+                              <span className="text-[10px] text-ink/50">{wm.created_at ? new Date(wm.created_at).toLocaleString('en-IN') : ''}</span>
+                            </div>
+                            <p className="text-ink font-medium">{wm.message_text}</p>
+                            {wm.direction === 'INBOUND' && (
+                              <div className="flex gap-2 pt-1">
+                                <input
+                                  value={waReplyDrafts[wm.customer_mobile] || ''}
+                                  onChange={e => setWaReplyDrafts(prev => ({ ...prev, [wm.customer_mobile]: e.target.value }))}
+                                  placeholder={`Reply to +91 ${wm.customer_mobile}...`}
+                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs bg-white outline-none focus:border-emerald-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const msg = (waReplyDrafts[wm.customer_mobile] || '').trim();
+                                    if (!msg) return showToast('Enter a reply message first', true);
+                                    const res = await fetch('/api/admin/whatsapp-reply', {
+                                      method: 'POST',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ mobile: wm.customer_mobile, name: wm.customer_name, message: msg })
+                                    });
+                                    const json = await res.json().catch(() => ({}));
+                                    if (!res.ok || !json.success) return showToast(json.message || 'Failed to send reply', true);
+                                    setWaReplyDrafts(prev => ({ ...prev, [wm.customer_mobile]: '' }));
+                                    showToast(`WhatsApp reply sent to +91 ${wm.customer_mobile}`);
+                                    fetchWaInbox();
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition cursor-pointer shrink-0"
+                                >
+                                  Send Reply
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Notification Feed */}
