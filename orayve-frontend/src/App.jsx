@@ -5800,9 +5800,9 @@ export default function App() {
             {adminLoggedIn ? (
               <>
                 {/* Admin Header Quick Context Pill (Desktop) */}
-                <div className="hidden lg:flex items-center gap-2 text-xs text-bone/75 font-medium">
-                  <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <div className="hidden lg:flex items-center gap-2 text-xs text-ink/80 font-medium">
+                  <span className="px-2.5 py-1 rounded-full bg-ink/5 border border-ink/10 text-[11px] flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span>Live Management Console</span>
                   </span>
                 </div>
@@ -5831,13 +5831,13 @@ export default function App() {
                       updateSyncTimestamp();
                       showToast('Database refreshed');
                     }}
-                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-bone border border-brass/30 transition text-[10px] sm:text-[11px] font-mono shadow-sm shrink-0 cursor-pointer"
+                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white hover:bg-bone text-ink border border-ink/15 transition text-[10px] sm:text-[11px] font-mono shadow-sm shrink-0 cursor-pointer"
                     title="Click to refresh live data from database"
                   >
-                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                    <span className="hidden md:inline text-bone/60">Updated:</span>
-                    <span className="font-bold text-bone hidden xs:inline">{lastUpdatedTime}</span>
-                    <RefreshCw className="w-3 h-3 text-gold/80 hover:text-gold shrink-0" />
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                    <span className="hidden md:inline text-ink/60">Updated:</span>
+                    <span className="font-bold text-ink hidden xs:inline">{lastUpdatedTime}</span>
+                    <RefreshCw className="w-3 h-3 text-brass hover:text-ink shrink-0" />
                   </button>
 
                   {/* View Storefront Toggle */}
@@ -5846,10 +5846,10 @@ export default function App() {
                       setView(view === 'admin' ? 'store' : 'admin');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-brass/40 text-bone hover:bg-white/10 transition text-[10px] sm:text-xs font-bold cursor-pointer shrink-0"
+                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white border border-ink/15 text-ink hover:bg-bone transition text-[10px] sm:text-xs font-bold shadow-sm cursor-pointer shrink-0"
                     title="Switch to customer storefront"
                   >
-                    <Store className="w-3.5 h-3.5 text-gold" />
+                    <Store className="w-3.5 h-3.5 text-brass" />
                     <span className="hidden xs:inline">Store</span>
                   </button>
 
@@ -5859,11 +5859,11 @@ export default function App() {
                       onClick={() => setMenuOpen(!menuOpen)}
                       aria-label="Admin options menu"
                       aria-expanded={menuOpen}
-                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition text-bone shadow-xs shrink-0 cursor-pointer active:scale-95 ${
-                        menuOpen ? 'border-gold bg-white/25 ring-2 ring-gold/40' : 'border-brass/50 bg-white/10 hover:bg-white/20'
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition text-ink shadow-sm shrink-0 cursor-pointer active:scale-95 ${
+                        menuOpen ? 'border-brass bg-amber-50 ring-2 ring-brass/30' : 'border-ink/15 bg-white hover:bg-bone'
                       }`}
                     >
-                      <MoreVertical className="w-4 h-4" />
+                      <MoreVertical className="w-4 h-4 text-ink" />
                     </button>
 
                     {menuOpen && (
