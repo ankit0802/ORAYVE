@@ -637,11 +637,14 @@ async function dispatchOrderNotification({ orderNumber, userMobile, userEmail = 
   if (ORDER_NOTIFICATIONS.length > 500) ORDER_NOTIFICATIONS.length = 500;
 
   if (pool) {
-    pool.query(`
-      INSERT INTO public.order_notifications (id, order_number, user_mobile, user_email, channel, event_type, subject, message_body, delivery_status, is_read)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE);
-    `, [rec.id, rec.order_number, rec.user_mobile, rec.user_email, rec.channel, rec.event_type, rec.subject, rec.message_body, rec.delivery_status])
-      .catch(e => console.error('[DB] Order notification insert error:', e.message));
+    try {
+      await pool.query(`
+        INSERT INTO public.order_notifications (id, order_number, user_mobile, user_email, channel, event_type, subject, message_body, delivery_status, is_read)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE);
+      `, [rec.id, rec.order_number, rec.user_mobile, rec.user_email, rec.channel, rec.event_type, rec.subject, rec.message_body, rec.delivery_status]);
+    } catch (e) {
+      console.error('[DB] Order notification insert error:', e.message);
+    }
   }
   return rec;
 }

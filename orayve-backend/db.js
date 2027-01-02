@@ -222,14 +222,16 @@ export async function initDatabase() {
         order_number VARCHAR(64),
         user_mobile VARCHAR(32) NOT NULL,
         user_email VARCHAR(255),
-        channel VARCHAR(24) NOT NULL DEFAULT 'IN_APP',
+        channel VARCHAR(64) NOT NULL DEFAULT 'IN_APP',
         event_type VARCHAR(48) NOT NULL,
         subject VARCHAR(255) NOT NULL,
         message_body TEXT NOT NULL,
-        delivery_status VARCHAR(32) NOT NULL DEFAULT 'DELIVERED',
+        delivery_status VARCHAR(128) NOT NULL DEFAULT 'DELIVERED',
         is_read BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
+      ALTER TABLE public.order_notifications ALTER COLUMN channel TYPE VARCHAR(64);
+      ALTER TABLE public.order_notifications ALTER COLUMN delivery_status TYPE VARCHAR(128);
       CREATE INDEX IF NOT EXISTS idx_ord_notif_mob ON public.order_notifications (user_mobile, created_at DESC);
 
       CREATE TABLE IF NOT EXISTS public.whatsapp_messages (
