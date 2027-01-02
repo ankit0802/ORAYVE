@@ -14947,7 +14947,7 @@ export default function App() {
                   if (!text) return;
                   setIsSendingWaReply(true);
                   try {
-                    const res = await fetch(`${API_BASE_URL}/api/admin/whatsapp-reply`, {
+                    const res = await fetch(`${API_BASE}/api/admin/whatsapp-reply`, {
                       method: 'POST',
                       credentials: 'include',
                       headers: { 'Content-Type': 'application/json' },
@@ -14957,16 +14957,16 @@ export default function App() {
                         message: text,
                       }),
                     });
-                    const data = await res.json();
+                    const data = await res.json().catch(() => ({}));
                     if (res.ok && data.success) {
                       setWaReplyDrafts((prev) => ({ ...prev, [activeThread.mobile]: '' }));
                       showToast(`WhatsApp reply sent to ${activeThread.name || activeThread.mobile}`);
                       fetchWaInbox();
                     } else {
-                      showToast(data.message || 'Failed to send WhatsApp reply', true);
+                      showToast(data.message || `Failed to send WhatsApp reply (HTTP ${res.status})`, true);
                     }
-                  } catch {
-                    showToast('Network error sending WhatsApp reply', true);
+                  } catch (err) {
+                    showToast(err?.message || 'Network error sending WhatsApp reply', true);
                   } finally {
                     setIsSendingWaReply(false);
                   }
